@@ -97,15 +97,10 @@ cv.addEventListener('pointermove', e => {
     kx: g0.x + ddx * kk, ky: g0.y + ddy * kk,
   };
 });
-// 指をはなしたとき：短いタップなら移動先を決める（歩いている途中なら止まる）
+// 指をはなしたとき（タップで移動はしない。押したままずらすスティックだけ）
 function endPointer(e, tapAllowed) {
   if (!ptr || e.pointerId !== ptr.id) return;
-  if (tapAllowed && !ptr.drag && performance.now() - ptr.t0 < TAP_MS) {
-    const g = toGame(e);
-    if (target) target = null;                       // walking to a tapped spot: a tap stops you
-    else target = { x: g.x + camX, y: g.y + camY };
-  }
-  ptr = null; stick = null;
+  ptr = null; stick = null; target = null;
 }
 cv.addEventListener('pointerup', e => endPointer(e, true));
 cv.addEventListener('pointercancel', e => endPointer(e, false));

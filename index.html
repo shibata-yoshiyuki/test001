@@ -191,7 +191,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 
 <!-- 3. play (full screen) -->
 <section id="play" class="play" hidden>
-  <canvas id="game" aria-label="ゲーム画面。タップでその場所へ移動、押したままずらすとその方向へ移動"></canvas>
+  <canvas id="game" aria-label="ゲーム画面。押したままずらすとその方向へ移動"></canvas>
   <div class="hud-top">
     <div class="chip">部屋 <span class="code" id="room-code"></span> <span id="mode-chip"></span> <button id="copy">招待リンクをコピー</button> <span id="copy-msg" role="status"></span></div>
     <div class="chip"><ul class="plist" id="plist" aria-label="参加者"></ul><span id="count" hidden></span></div>
@@ -217,7 +217,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-01h';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-01i';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
