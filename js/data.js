@@ -41,7 +41,7 @@ const CHAR_STATS = [
   { w: 'bow',    life: 2, spd: 2, atk: 3, note: '遠くまで届く矢。敵を貫く' },                  // 新藤さん
   { w: 'whip',   life: 3, spd: 2, atk: 3, note: '鞭で、少し離れた敵を打つ。前の細い範囲に届く' },   // 武田さん
   { w: 'axe',    life: 3, spd: 2, atk: 2, note: '投げた斧がブーメランのように戻る' },          // 菊地さん
-  { w: 'rocket', life: 2, spd: 1, atk: 2, note: '少し先で爆発するロケット。まとめて大ダメージ' },   // 馬淵さん
+  { w: 'rocket', life: 2, spd: 1, atk: 1, note: '少し先で爆発するロケット。まとめて大ダメージ' },   // 馬淵さん
 ];
 const LEVEL_NAMES = ['', '遅い', 'ふつう', '早い', 'とても早い'];
 const SPD_MULT = [1, .82, 1, 1.18, 1.35], ATK_MULT = [1, 1.35, 1, .78, .62];
