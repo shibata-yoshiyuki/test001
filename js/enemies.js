@@ -334,7 +334,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     const helpers = [...enemies.values()].filter(o => o.sc === SC && !o.boss && o.type === 14).length;
     if (helpers && e.hp < e.maxHp) {             // the small slimes heal it while they live
       e.hp = Math.min(e.maxHp, Math.round((e.hp + helpers * .5 * dt) * 100) / 100);
-      e.healT = (e.healT || 0) - dt; if (e.healT <= 0) { e.healT = 1.2; sendBossFx('aheal', e.x, e.y); }
+      e.healT = (e.healT || 0) - dt; if (e.healT <= 0) { e.healT = .9; sendBossFx('aheal', e.x, e.y, { pts: [...enemies.values()].filter(o => o.sc === SC && !o.boss && o.type === 14).slice(0, 6).map(o => [Math.round(o.x), Math.round(o.y)]) }); }
     }
     e.cd -= dt;
     if (tgt && e.cd <= 0) {

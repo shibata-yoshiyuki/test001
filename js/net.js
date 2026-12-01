@@ -130,7 +130,7 @@ function stepAuras(now) {
         if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); }
       }
       if (!healed.length) return;
-      const m = { t: 'heal', slot, x: Math.round(src.x), y: Math.round(src.y), healed };
+      const m = { t: 'heal', slot, x: Math.round(src.x), y: Math.round(src.y), healed, r: AURA_R };
       broadcast(m); if (SC === curScene) onHealFx(m);
     });
   }

@@ -51,6 +51,36 @@ function drawWaves(now) {   // little moving highlights on visible sea tiles
     ctx.fillRect(wx, wy, 4, 1); ctx.fillRect(wx + 1, wy - 1, 2, 1);
   }
 }
+// キラッと光る星（size 0-3 でまたたく）
+function drawSparkle(x, y, size, col) {
+  const s = Math.round(size) + 1, X = Math.round(x), Y = Math.round(y);
+  ctx.fillStyle = col; ctx.fillRect(X - s, Y, s * 2 + 1, 1); ctx.fillRect(X, Y - s, 1, s * 2 + 1);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(X, Y, 1, 1);
+}
+// 回復したとき：回復した人のまわりに星がまたたいて「+1」が浮かぶ／回復の届く範囲の輪
+function drawHeals(now) {
+  healFx = healFx.filter(h => now - h.t < (h.k === 'ring' ? 600 : 1100));
+  for (const h of healFx) {
+    const q = (now - h.t) / (h.k === 'ring' ? 600 : 1100);
+    ctx.save();
+    if (h.k === 'ring') {
+      ctx.globalAlpha = (1 - q) * .8; ctx.strokeStyle = '#a8ffb8'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r * (.5 + .5 * q), h.r * .6 * (.5 + .5 * q), 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore(); continue;
+    }
+    const p = h.slot === me.slot ? { x: me.x, y: me.y } : (o => o && (o.sc || 'island') === curScene ? { x: o.dx, y: o.dy } : null)(otherBySlot(h.slot));
+    if (!p) { ctx.restore(); continue; }
+    ctx.globalAlpha = q < .7 ? 1 : (1 - q) / .3;
+    for (let i = 0; i < 7; i++) {                  // stars circling up around the person
+      const a = i / 7 * Math.PI * 2 + q * 4, rr = 11 + 3 * Math.sin(i + q * 6);
+      drawSparkle(p.x + Math.cos(a) * rr, p.y - 14 + Math.sin(a) * rr * .7 - q * 12, (now / 80 + i * 1.3) % 4, i % 2 ? '#b8ffc4' : '#fff6a8');
+    }
+    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#103a18'; ctx.fillText('+1', p.x + 1, p.y - 39 - q * 12);
+    ctx.fillStyle = '#7dff95'; ctx.fillText('+1', p.x, p.y - 40 - q * 12);
+    ctx.restore();
+  }
+}
 // 雷の遺跡の暗さ：人のまわりだけ見える
 const darkCv = document.createElement('canvas');
 function drawDark(list, now) {
@@ -379,7 +409,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -389,7 +419,7 @@ function frame(now) {
         ctx.globalAlpha = 1; ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(b.x, b.y, r * q, r * .7 * q, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore(); continue;
       }
-      if (b.k === 'tmark' || b.k === 'zap') continue;   // the ruins' floor: drawn on top of the dark (below)
+      if (b.k === 'tmark' || b.k === 'zap' || b.k === 'aheal') continue;   // drawn on top of everything (below)
       if (b.k === 'blast') {                      // a rocket bursts
         const p = (now - b.t) / 420, rr = b.r * (.35 + .65 * p);
         ctx.save(); ctx.globalAlpha = (1 - p) * .55; ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, rr, rr * .8, 0, 0, Math.PI * 2); ctx.fill();
@@ -424,7 +454,6 @@ function frame(now) {
         for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 4 + 24 * p; ctx.fillStyle = i % 2 ? '#ffd34a' : '#ff6a2a'; ctx.fillRect(Math.round(b.x + Math.cos(a) * r) - 2, Math.round(b.y - 6 + Math.sin(a) * r * .7) - 2, 4, 4); }
       }
       else if (b.k === 'gust') { ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r0 = 14 + 70 * p; ctx.beginPath(); ctx.moveTo(b.x + Math.cos(a) * r0, b.y - 16 + Math.sin(a) * r0 * .7); ctx.lineTo(b.x + Math.cos(a) * (r0 + 14), b.y - 16 + Math.sin(a) * (r0 + 14) * .7); ctx.stroke(); } }
-      else if (b.k === 'aheal') { ctx.fillStyle = '#7fd8ff'; for (let i = 0; i < 6; i++) ctx.fillRect(Math.round(b.x - 15 + i * 6), Math.round(b.y - 30 - p * 20 - (i % 2) * 6), 3, 3); }
       else if (b.k === 'quake') { ctx.strokeStyle = '#d7ff8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(b.x, b.y, 10 + 40 * p, (10 + 40 * p) * .6, 0, 0, Math.PI * 2); ctx.stroke(); }
       else if (b.k === 'tele' || b.k === 'summon' || b.k === 'rage') {
         ctx.fillStyle = b.k === 'summon' ? '#cfd8ff' : '#c45cff';
@@ -593,6 +622,19 @@ function frame(now) {
       else if (b.k === 'zap') { const p = (now - b.t) / 450; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 3, b.y - 26); ctx.lineTo(b.x + 3, b.y - 14); ctx.lineTo(b.x - 2, b.y - 10); ctx.lineTo(b.x + 2, b.y + 2); ctx.stroke(); ctx.fillStyle = 'rgba(255, 225, 74, .5)'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); ctx.restore(); }
     }
     if (FLOW.length) drawFlow(now);
+    drawHeals(now);
+    for (const b of bossFx) if (b.k === 'aheal') {   // 大海スライム being healed: light from each small slime to it, sparkles all around it
+      const q = (now - b.t) / 850;
+      ctx.save(); ctx.globalAlpha = q < .6 ? 1 : (1 - q) / .4;
+      if (b.pts) for (const [px, py] of b.pts) {
+        ctx.strokeStyle = 'rgba(40, 120, 160, .8)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(b.x, b.y - 24); ctx.stroke();
+        ctx.strokeStyle = '#bff4ff'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.lineDashOffset = -now / 30; ctx.beginPath(); ctx.moveTo(px, py - 6); ctx.lineTo(b.x, b.y - 24); ctx.stroke(); ctx.setLineDash([]);
+        drawSparkle(px, py - 14, (now / 90) % 4, '#c8f4ff');
+      }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + q * 2.5, rr = 30 + 10 * Math.sin(q * Math.PI + i); drawSparkle(b.x + Math.cos(a) * rr, b.y - 24 + Math.sin(a) * rr * .8, (now / 80 + i) % 4, i % 2 ? '#c8f4ff' : '#ffffff'); }
+      ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#0d3a1a'; ctx.fillText('+', b.x + 1, b.y - 57 - q * 14); ctx.fillStyle = '#7dff95'; ctx.fillText('+', b.x, b.y - 58 - q * 14);
+      ctx.restore();
+    }
     sparks = sparks.filter(sp => now - sp.t < 300);
     for (const sp of sparks) {
       const k = (now - sp.t) / 300, r = 3 + k * 7;

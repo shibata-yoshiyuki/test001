@@ -102,7 +102,7 @@ function performAttack(a, fromPeer) {
       if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].heal) continue;
       const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); }
     }
-    const m = { t: 'heal', slot: a.slot, x: Math.round(a.x), y: Math.round(a.y), healed };
+    const m = { t: 'heal', slot: a.slot, x: Math.round(a.x), y: Math.round(a.y), healed, r: RELICS[ch].heal };
     if (healed.length) { broadcast(m); if (SC === curScene) onHealFx(m); }
   }
   if (W.kind === 'melee') resolveMelee(att, W2, now);
@@ -130,7 +130,7 @@ function doCombo(key, x, y, by, now) {
   const healIn = r => {                       // friends in range (r = Infinity: everyone here) get one life back
     const healed = [];
     for (const p of alivePlayers()) { if (Math.hypot(p.x - x, (p.y - y) / .6) > r) continue; const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); } }
-    if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed }; broadcast(m); if (SC === curScene) onHealFx(m); }
+    if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed, r: r === Infinity ? 0 : r }; broadcast(m); if (SC === curScene) onHealFx(m); }
   };
   let r = 130;
   if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
@@ -189,12 +189,11 @@ function releaseCast() {
   else { onCastX({ slot: me.slot, why: 'release' }); if (hostConn && hostConn.open) hostConn.send({ t: 'castx' }); }
 }
 // 回復したときの表示（全員のブラウザで動く）
+let healFx = [];                        // what a heal looks like: sparkles and "+1" on each person healed, a ring where it came from
 function onHealFx(d) {
   const now = performance.now(), healed = Array.isArray(d.healed) ? d.healed : [];
-  for (const sl of healed) {
-    const p = sl === me.slot ? me : otherBySlot(sl);
-    if (p) for (let i = 0; i < 6; i++) sparks.push({ x: (p === me ? me.x : p.dx) + (Math.random() - .5) * 14, y: (p === me ? me.y : p.dy) - 12 - Math.random() * 14, t: now + i * 40, col: '255, 160, 200' });
-  }
+  if (+d.r > 0) healFx.push({ k: 'ring', x: +d.x, y: +d.y, r: +d.r, t: now });
+  for (const sl of healed) healFx.push({ k: 'p', slot: sl, t: now });
   if (healed.includes(me.slot)) toast(d.slot === me.slot ? 'いやしの力：' + healed.length + '人のライフが1回復した' : slotName(d.slot) + 'のいやしの力でライフが1回復した');
 }
 // ナイフ・刀：前の扇形に当たったか
