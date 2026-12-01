@@ -61,6 +61,16 @@ function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village be
   }
   clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = [];
 }
+// ボスの部屋：入口（出口）の反対側の、端のほうの場所（入ってきた人と重ならないように）
+function bossSpot() {
+  const ex = EXITS.find(e => e.ent) || EXITS[0];
+  const [dx, dy] = { n: [0, 1], s: [0, -1], e: [-1, 0], w: [1, 0] }[ex ? ex.side : 's'] || [0, -1];   // away from the way in
+  for (const f of [.62, .56, .5, .44, .38, .3, .2]) {
+    const s = standableNear(WORLD_W / 2 + dx * WORLD_W / 2 * f, WORLD_H / 2 + dy * WORLD_H / 2 * f, 10);
+    if (s && reach[Math.floor(s.y / TILE)] && reach[Math.floor(s.y / TILE)][Math.floor(s.x / TILE)]) return s;
+  }
+  return { x: WORLD_W / 2, y: WORLD_H / 2 };
+}
 // マップの中央あたりで、敵が立てて、歩いて行ける場所
 function middleSpot() {
   for (let i = 0; i < 200; i++) {
@@ -148,7 +158,7 @@ function stepArea(sc, A, ch, inside, now) {
     if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : SCENES[sc].gateSpawn ? 2500 : 6000); }
   }
   if (A.phase === 'done' && A.peaceful && inside.some(fresh)) { A.peaceful = false; A.phase = 'intro'; A.until = now + 4000; }   // a newcomer: the enemies come back
-  const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside), true, ch, kind === 'bossroom' ? { x: WORLD_W / 2, y: WORLD_H / 2 - 5 * TILE } : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
+  const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside), true, ch, kind === 'bossroom' ? bossSpot() : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
     if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {
