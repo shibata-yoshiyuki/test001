@@ -39,7 +39,7 @@ function startWaveA(A, ch, n, now) {
   const types = CH_WAVES[ch][A.waveIdx]; A.waveIdx++;
   const count = Math.round((3 + ch + A.waveIdx * 2) * (1 + 0.5 * (n - 1)));
   A.queue = []; for (let i = 0; i < count; i++) A.queue.push({ type: pickOne(types), mult: A.tier || 1 });
-  A.phase = 'fight'; A.nextSpawn = now;
+  A.phase = 'fight'; A.nextSpawn = now; A.rush = true;
 }
 function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets the clear
   A.phase = 'done'; A.peaceful = false; reviveAll(now);
@@ -60,6 +60,15 @@ function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village be
     if (!sendTo(sl, m)) setTimeout(() => onWarp(m), 0);
   }
   clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = [];
+}
+// マップの中央あたりで、敵が立てて、歩いて行ける場所
+function middleSpot() {
+  for (let i = 0; i < 200; i++) {
+    const x = WORLD_W * (.5 + (Math.random() - .5) * .5), y = WORLD_H * (.5 + (Math.random() - .5) * .5);
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    if (reach[ty] && reach[ty][tx] && canStandE(x, y, 4)) return { x, y };
+  }
+  return null;                          // (spawnEnemy picks somewhere else)
 }
 // 新ストーリー：敵の強さ（その場にいる人の中で、いちばん多く持っている秘宝の数に合わせて強くなる）
 function tierOf(inside) { return storyId === 'new' ? 1 + .35 * Math.max(0, ...inside.map(([, st]) => relicCount(st.cleared))) : 1; }
@@ -107,8 +116,12 @@ function stepArea(sc, A, ch, inside, now) {
   if (kind !== 'waves')                           // no waves to wait for: a downed player gets up after a while
     for (const [, st] of inside) if (st.down && st.downUntil > now + 60000) st.downUntil = now + 8000;
   if (kind === 'hub' || kind === 'maze') {        // 草原: a few weak monsters / 迷いの森: they keep coming
+    const dungeon = !!SCENES[sc].mobs;               // the new story's dungeons: livelier than the old maze
     if (A.phase === 'idle') {
-      A.phase = kind; A.inst++; A.nextSpawn = now + (kind === 'maze' ? 1500 : 2500);
+      A.phase = kind; A.inst++; A.nextSpawn = now + (dungeon ? 1300 : kind === 'maze' ? 1500 : 2500);
+      if (dungeon) for (let i = 0; i < 5 + 2 * inside.length; i++) {   // monsters are already there, around the middle of the map
+        const at = middleSpot(); spawnEnemy(pickOne(SCENES[sc].mobs), tierOf(inside), false, 0, at);
+      }
       CHEST_SPOTS.forEach((c, k) => {       // a chest anyone has opened is gone for good (this room, and everyone's records)
         const key = sc + ':' + k;
         if (!roomChests.has(key) && !inside.some(([, st]) => st.chests.has(key))) spawnPickup('tchest', c.x, c.y, c.heart ? { key, heart: 1 } : { key });
@@ -117,8 +130,8 @@ function stepArea(sc, A, ch, inside, now) {
     const lv = Math.max(0, ...inside.map(([, st]) => st.cleared || 0));
     const types = SCENES[sc].mobs || (kind === 'maze' ? [0, 1, 1] : lv >= 2 ? [0, 1, 1] : lv >= 1 ? [0, 0, 1] : [0]);
     if (now >= A.nextSpawn) {
-      A.nextSpawn = now + (kind === 'maze' ? 2200 : 3500);
-      if (mainLeft(sc) < (kind === 'maze' ? 3 : 2) + inside.length) spawnEnemy(pickOne(types), tierOf(inside));
+      A.nextSpawn = now + (dungeon ? 1300 : kind === 'maze' ? 2200 : 3500);
+      if (mainLeft(sc) < (dungeon ? 6 + 2 * inside.length : (kind === 'maze' ? 3 : 2) + inside.length)) spawnEnemy(pickOne(types), tierOf(inside));
     }
     if (SCENES[sc].vents) stepVents(A, now);
     if (SCENES[sc].panels) stepPanels(A, now);
@@ -132,16 +145,19 @@ function stepArea(sc, A, ch, inside, now) {
   if (A.phase === 'idle') {
     A.inst++; A.waveIdx = 0; A.queue = []; A.bossName = ''; A.visitors = new Set(); A.tier = tierOf(inside);
     A.peaceful = !inside.some(fresh);                // everyone here has beaten it already: no attack, just passing through
-    if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : 6000); }
+    if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : SCENES[sc].gateSpawn ? 2500 : 6000); }
   }
   if (A.phase === 'done' && A.peaceful && inside.some(fresh)) { A.peaceful = false; A.phase = 'intro'; A.until = now + 4000; }   // a newcomer: the enemies come back
   const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside), true, ch, kind === 'bossroom' ? { x: WORLD_W / 2, y: WORLD_H / 2 - 5 * TILE } : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
     if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {
-      const q = A.queue.shift(), gates = SCENES[sc].gateSpawn ? EXITS.filter(ex => ex.ent) : [];
-      spawnEnemy(q.type, q.mult, false, 0, gates.length ? pickOne(gates).ent : null);   // 城の広場: in through one of the four gates
-      A.nextSpawn = now + 600;
+      const gates = SCENES[sc].gateSpawn ? EXITS.filter(ex => ex.ent) : [];
+      if (gates.length) {                  // 城の広場: in through the gates (never in the middle). A wave starts with one at every gate at once
+        const n = A.rush ? Math.min(gates.length, A.queue.length) : 1;
+        for (let i = 0; i < n; i++) { const q = A.queue.shift(), g = A.rush ? gates[i] : pickOne(gates); spawnEnemy(q.type, q.mult, false, 0, g.ent); }
+        A.rush = false; A.nextSpawn = now + 450;
+      } else { const q = A.queue.shift(); spawnEnemy(q.type, q.mult); A.nextSpawn = now + 600; }
     }
     if (!A.queue.length && !mainLeft(sc)) {
       reviveAll(now);
