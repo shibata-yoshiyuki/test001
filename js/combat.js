@@ -13,7 +13,7 @@ function addShot(d, trusted) {
   else { if (!(slot >= 1 && slot <= MAX)) return null; W = WEAPONS[d.w]; if (!W || W.kind !== 'shot' || (d.w === 'windblade' && !d.ch)) return null; }
   const v = Math.hypot(+d.vx, +d.vy) || 1;
   const sh = { id, sc: d.sc || SC, slot, w: slot === 0 ? 'enemy' : d.w, x: +d.x, y: +d.y, vx: d.vx / v * W.spd, vy: d.vy / v * W.spd, dist: 0,
-    spd: W.spd * relicOf(d.ch, 'spd', 1), rng: W.rng * relicOf(d.ch, 'rng', 1), dmg: W.dmg * chargeMult(d.ch), ch: relicOf(d.ch, 'name', '') ? d.ch : '', pierce: !!W.pierce || !!d.ch, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
+    spd: W.spd * relicOf(d.ch, 'spd', 1), rng: W.rng * relicOf(d.ch, 'rng', 1), dmg: W.dmg * chargeMult(d.ch), ch: relicOf(d.ch, 'name', '') ? d.ch : '', pierce: (!!W.pierce || !!d.ch) && !W.blast, blast: W.blast ? W.blast * (d.ch ? 1.3 : 1) : 0, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
   if (!isFinite(sh.x) || !isFinite(sh.y)) return null;
   shots.set(id, sh);
   return sh;
@@ -271,6 +271,16 @@ function nearestFoe(sh, maxD) {    // for homing shots
   return best;
 }
 
+// 親：ロケットの爆発。まわりの敵全部（対戦では撃った人以外のプレイヤー）に当たる
+function explodeShot(sh) {
+  const r = sh.blast, now = performance.now();
+  sendBossFx('blast', sh.x, sh.y, { r: Math.round(r), sid: sh.id });
+  if (mode !== 'pvp') {
+    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - sh.x, (e.y - D.hh / 2 - (sh.y - 12)) / .8) <= r + D.hw) hitEnemy(e, sh.slot, sh.dmg, '', true, sh.ch); }
+  } else {
+    for (const t of playerTargets()) if (t.slot !== sh.slot && Math.hypot(t.x - sh.x, (t.y - sh.y) / .8) <= r + 6) damagePlayer(t.slot, t.x - sh.x, t.y - sh.y, sh.slot, '', now, true);
+  }
+}
 // ---- 弾 ----------------------------------------------------------
 // 飛んでいる弾を動かして、当たりを調べる（親）
 function stepShots(dt, now) {
@@ -292,6 +302,7 @@ function stepShots(dt, now) {
       sh.vx = (ox - sh.x) / d * sh.spd; sh.vy = (oy - sh.y) / d * sh.spd;
     }
     sh.x += sh.vx * dt; sh.y += sh.vy * dt; sh.dist += sh.spd * dt; sh.spin += dt * 18;
+    if (sh.blast && (obstacleAt(sh.x, sh.y) || sh.dist > sh.rng)) { if (isHost) explodeShot(sh); shots.delete(sh.id); continue; }   // a rocket: bursts at a tree or at the end of its flight
     if (obstacleAt(sh.x, sh.y)) {  // trees and rocks stop shots
       if (sh.boom && !sh.back) { sh.back = true; sh.hits.clear(); } else { shots.delete(sh.id); continue; }
     }
@@ -306,6 +317,7 @@ function stepShots(dt, now) {
         if (e.sc !== SC || sh.hits.has('e' + e.id)) continue;
         const D = eDims(e);
         if (Math.abs(sh.x - e.x) <= D.hw + 3 && oy >= e.y - D.hh - 6 && oy <= e.y + 4) {
+          if (sh.blast) { explodeShot(sh); shots.delete(sh.id); break; }   // a rocket bursts on the first enemy it meets
           sh.hits.add('e' + e.id);
           hitEnemy(e, sh.slot, sh.dmg, sh.id, sh.pierce, sh.ch);
           if (!sh.pierce) break;
@@ -316,6 +328,7 @@ function stepShots(dt, now) {
     for (const t of playerTargets()) {
       if (t.slot === sh.slot || sh.hits.has('p' + t.slot)) continue;
       if (Math.abs(sh.x - t.x) <= 9 && oy >= t.y - 30 && oy <= t.y + 2) {
+        if (sh.blast) { explodeShot(sh); shots.delete(sh.id); break; }
         if (damagePlayer(t.slot, sh.vx, sh.vy, sh.slot, sh.id, now, sh.pierce)) { sh.hits.add('p' + t.slot); if (!sh.pierce) break; }
       }
     }

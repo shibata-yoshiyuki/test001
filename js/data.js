@@ -22,6 +22,10 @@ const WEAPONS = {
   red:    { name: '赤い杖',     icon: 'red_magic_staff',   kind: 'shot', spd: 170, rng: 150, cd: 500, dmg: 0.5, spread: [-0.3, 0, 0.3], proj: 'orbR' },
   green:  { name: '緑の杖',     icon: 'green_magic_staff', kind: 'shot', spd: 125, rng: 260, cd: 450, dmg: 0.5, homing: true, proj: 'orbG' },
   fist:   { name: 'げんこつ',   icon: 'knife',             kind: 'melee', reach: 24, arc: 1.1, cd: 320, dmg: 1 },
+  // 鞭：前の細い範囲に、少し離れた所まで届く
+  whip:   { name: '鞭',         icon: 'knife',             kind: 'melee', reach: 58, arc: .42, cd: 430, dmg: 1.5, whip: true },
+  // ロケット砲（ロケットランチャー）：少し先まで飛んで（敵・木に当たるか、届ききったら）爆発。爆発のまわりの敵全部に当たる
+  rocket: { name: 'ロケット砲', icon: 'knife',             kind: 'shot', spd: 175, rng: 112, cd: 1100, dmg: 3, proj: 'rocket', blast: 34 },
   // いやしの杖：ピンクの弾を撃つ。持っているキャラは、近くの仲間（自分も）のライフを10秒ごとに1回復する（CHAR_STATS の aura）
   windblade: { name: '風の刃', icon: 'knife', kind: 'shot', spd: 190, rng: 210, cd: 0, dmg: 2, pierce: true, proj: 'wind' },   // only from a charged attack with the wind treasure
   heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
@@ -35,9 +39,9 @@ const CHAR_STATS = [
   { w: 'hammer', life: 5, spd: 1, atk: 1, note: 'ライフが多い力持ち。周り全部をたたく' },      // 北村さん
   { w: 'heal',   life: 3, spd: 2, atk: 2, note: '近くの仲間のライフを10秒ごとに1回復', aura: true },   // 山田さん
   { w: 'bow',    life: 2, spd: 2, atk: 3, note: '遠くまで届く矢。敵を貫く' },                  // 新藤さん
-  { w: 'fist',   life: 4, spd: 2, atk: 4, note: 'げんこつの連打。近づいて戦う' },              // 武田さん
+  { w: 'whip',   life: 4, spd: 2, atk: 3, note: '鞭で、少し離れた敵を打つ。前の細い範囲に届く' },   // 武田さん
   { w: 'axe',    life: 3, spd: 3, atk: 2, note: '投げた斧がブーメランのように戻る' },          // 菊地さん
-  { w: 'knife',  life: 3, spd: 4, atk: 3, note: 'とても足が速い。すばやく切りこむ' },          // 馬淵さん
+  { w: 'rocket', life: 3, spd: 4, atk: 2, note: '少し先で爆発するロケット。まとめて大ダメージ' },   // 馬淵さん
 ];
 const LEVEL_NAMES = ['', '遅い', 'ふつう', '早い', 'とても早い'];
 const SPD_MULT = [1, .82, 1, 1.18, 1.35], ATK_MULT = [1, 1.35, 1, .78, .62];

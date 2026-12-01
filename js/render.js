@@ -353,6 +353,14 @@ function frame(now) {
         ctx.globalAlpha = 1; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(sx, sy - 12, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         if (sh.proj !== 'arrow' && sh.proj !== 'axe') continue;
       }
+      if (sh.proj === 'rocket') {
+        ctx.save(); ctx.translate(sx, sy - 12); ctx.rotate(ang);
+        ctx.fillStyle = (now / 60 | 0) % 2 ? '#ffd34a' : '#ff6a2a'; ctx.fillRect(-9, -2, 4, 4); ctx.fillRect(-12, -1, 3, 2);   // flame
+        ctx.fillStyle = '#3a3446'; ctx.fillRect(-6, -3, 11, 6); ctx.fillStyle = '#9aa2ad'; ctx.fillRect(-5, -2, 9, 4);
+        ctx.fillStyle = '#d23a2a'; ctx.fillRect(4, -2, 3, 4); ctx.fillStyle = '#3a3446'; ctx.fillRect(-6, -4, 3, 1); ctx.fillRect(-6, 3, 3, 1);
+        ctx.restore();
+        if (!sh.ch) continue;
+      }
       if (sh.proj === 'arrow' || sh.proj === 'axe') {
         const im = W_IMGS[sh.proj === 'arrow' ? 'arrow' : 'throwing_axe'];
         if (im.complete && im.naturalWidth) {
@@ -371,7 +379,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -382,6 +390,13 @@ function frame(now) {
         ctx.restore(); continue;
       }
       if (b.k === 'tmark' || b.k === 'zap') continue;   // the ruins' floor: drawn on top of the dark (below)
+      if (b.k === 'blast') {                      // a rocket bursts
+        const p = (now - b.t) / 420, rr = b.r * (.35 + .65 * p);
+        ctx.save(); ctx.globalAlpha = (1 - p) * .55; ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, rr, rr * .8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1 - p; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, rr * .45, rr * .36, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q = rr * 1.05; ctx.fillStyle = i % 2 ? '#ffd34a' : '#5a5560'; ctx.fillRect(Math.round(b.x + Math.cos(a) * q) - 2, Math.round(b.y - 8 + Math.sin(a) * q * .8) - 2, 4, 4); }
+        ctx.restore(); continue;
+      }
       if (b.k === 'combo') {                      // a combo: a big ring in its colour
         const p = (now - b.t) / 750, col = (COMBOS[b.c] || {}).col || '255,255,255', rr = b.r * (.3 + .7 * p);
         ctx.save(); ctx.globalAlpha = (1 - p) * .35; ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.fill();
@@ -439,6 +454,13 @@ function frame(now) {
           ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy - 22, 6, 0, Math.PI * 2); ctx.stroke();
           ctx.strokeStyle = '#ffd6ea'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy - 22, 6, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
         }
+      } else if (f.kind === 'melee' && W.whip) {
+        const p = k / 170, len = W.reach * (f.ch ? 1.3 : 1) * Math.sin(Math.min(1, p) * Math.PI), ux = Math.cos(f.base), uy = Math.sin(f.base);
+        ctx.globalAlpha = 1 - p * .5; ctx.strokeStyle = f.ch ? 'rgb(' + relicOf(f.ch, 'col', '255, 154, 58') + ')' : '#8a5a2b'; ctx.lineWidth = f.ch ? 3 : 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        for (let i = 1; i <= 10; i++) { const t = i / 10, wav = Math.sin(t * Math.PI * 2 + k / 25) * 4 * t; ctx.lineTo(cx + ux * len * t - uy * wav, cy + uy * len * t + ux * wav); }
+        ctx.stroke();
+        ctx.fillStyle = '#fff3c4'; ctx.fillRect(Math.round(cx + ux * len) - 1, Math.round(cy + uy * len) - 1, 3, 3);
       } else if (f.kind === 'melee') {
         const p = k / 170, r = W.reach * (f.ch ? 1.3 : 1) * (0.65 + 0.35 * p);
         ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? 'rgb(' + relicOf(f.ch, 'col', '255, 154, 58') + ')' : f.w === 'katana' ? '#d8f6ff' : '#ffffff'; ctx.lineWidth = f.ch ? 5 : f.w === 'katana' ? 3 : 2;

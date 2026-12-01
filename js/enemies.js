@@ -58,6 +58,7 @@ function moveEnemy(e, D, vx, vy, spd, dt, noDetour) {
 function sendBossFx(k, x, y, extra) { const m = { t: 'bfx', k, x: Math.round(x), y: Math.round(y), ...(extra || {}) }; broadcast(m); if (SC === curScene) onBossFx(m); }
 // ボスの演出の表示
 function onBossFx(d) {
+  if (d.sid) shots.delete(String(d.sid));                             // a rocket that burst
   bossFx.push({ k: d.k, x: d.x, y: d.y, r: +d.r || 0, c: d.c ? String(d.c) : '', pts: Array.isArray(d.pts) ? d.pts.slice(0, 8) : null, t: performance.now() });
   if (d.k === 'gust' && mode === 'story' && !me.down) {             // 大怪鳥's wing beat: blown away from the bird
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
