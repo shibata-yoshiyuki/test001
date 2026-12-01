@@ -213,7 +213,8 @@ function storyUI(g) {
   if (!g.ch) {
     if (arrived) {
       banner(place, 1800);
-      if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
+      if (g.sc === START_SC && !save.talked && storyId === 'new') say(STORY_NEW.OPENING, () => { save.talked = true; writeSave(); toast('下の扉から城の広場へ出よう'); });   // the story begins
+      else if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
       else if (SCENES[g.sc] && SCENES[g.sc].village) toast('村の人に話しかけると、冒険のヒントが聞けるかも');
       else if (SCENES[g.sc] && SCENES[g.sc].arriveMsg) toast(SCENES[g.sc].arriveMsg);
       else if (AREA_KIND[g.sc] === 'maze') toast('迷路だ！ 敵がどんどんわいてくる。奥の出口を目指そう');
@@ -230,6 +231,10 @@ function storyUI(g) {
   else if (g.ph === 'fight') banner('WAVE ' + g.w + ' / ' + g.nw, 1500);
   else if (g.ph === 'rest') banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500);
   else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }]); }
+  else if (g.ph === 'done' && C && storyId === 'new' && g.ch === 1) {   // the castle is saved: back to the king, who tells you about the treasures
+    banner(chLabel(g.ch) + ' クリア！', 4000);
+    say(C.outro, () => { goTo(START_SC, 'portal'); setTimeout(() => say(STORY_NEW.AFTER_DEFENSE, () => toast('下の扉から城の広場へ。東西南北の町で、秘宝のうわさを聞こう')), 900); });
+  }
   else if (g.ph === 'done' && C) { banner(chLabel(g.ch) + ' クリア！', 4000); say(C.outro); }
   else if (g.ph === 'over') banner('全滅……', 3500);
 }
