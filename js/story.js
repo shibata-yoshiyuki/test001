@@ -38,14 +38,16 @@ function stepAreas(now) {             // host, story
 function startWaveA(A, ch, n, now) {
   const types = CH_WAVES[ch][A.waveIdx]; A.waveIdx++;
   const count = Math.round((3 + ch + A.waveIdx * 2) * (1 + 0.5 * (n - 1)));
-  A.queue = []; for (let i = 0; i < count; i++) A.queue.push({ type: pickOne(types), mult: 1 });
+  A.queue = []; for (let i = 0; i < count; i++) A.queue.push({ type: pickOne(types), mult: A.tier || 1 });
   A.phase = 'fight'; A.nextSpawn = now;
 }
 function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets the clear
   A.phase = 'done'; A.peaceful = false; reviveAll(now);
-  for (const [sl, st] of inside) {
-    if (!st.down) st.life = Math.min(lifeMaxOf(st), st.life + 1);
-    st.cleared = Math.max(st.cleared || 0, ch);
+  for (const [, st] of inside) if (!st.down) st.life = Math.min(lifeMaxOf(st), st.life + 1);
+  // a treasure of the new story is shared by everyone in the room, wherever they are
+  const who = storyId === 'new' && ch >= 2 ? [...stats.entries()] : inside;
+  for (const [sl, st] of who) {
+    st.cleared = addCh(st.cleared, ch);
     const m = { t: 'sclear', ch }; if (!sendTo(sl, m)) onStoryClear(m);
   }
 }
@@ -59,9 +61,27 @@ function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village be
   }
   clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = [];
 }
+// 新ストーリー：敵の強さ（その場にいる人の中で、いちばん多く持っている秘宝の数に合わせて強くなる）
+function tierOf(inside) { return storyId === 'new' ? 1 + .35 * Math.max(0, ...inside.map(([, st]) => relicCount(st.cleared))) : 1; }
+// 溶岩洞：足もとが赤く光って（1秒）、炎が噴き出す
+function stepVents(A, now) {
+  A.vents = A.vents || [];
+  if (now >= (A.nextVent || 0)) {
+    A.nextVent = now + 2600;
+    for (const p of alivePlayers()) if (Math.random() < .7) {
+      const x = p.x + (Math.random() - .5) * 70, y = p.y + (Math.random() - .5) * 46;
+      if (walkable(x, y)) { A.vents.push({ x, y, t: now + 1000 }); sendBossFx('mark', x, y); }
+    }
+  }
+  for (const v of A.vents) if (now >= v.t) {
+    sendBossFx('boom', v.x, v.y);
+    for (const p of alivePlayers()) if (Math.hypot(p.x - v.x, (p.y - v.y) * 1.4) < 26) damagePlayer(p.slot, p.x - v.x, p.y - v.y, 0, '', now);
+  }
+  A.vents = A.vents.filter(v => now < v.t);
+}
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
-  const fresh = ([, st]) => (st.cleared || 0) < ch;
+  const fresh = ([, st]) => !hasCh(st.cleared, ch);
   const alive = inside.filter(([, st]) => !st.down);
   if (A.phase === 'over') { if (now >= A.until) wipeOut(sc, A, inside, now); return; }
   if (!['idle', 'done'].includes(A.phase) && !alive.length) { A.phase = 'over'; A.until = now + 4000; A.queue = []; clearPlace(sc, true); return; }
@@ -76,11 +96,12 @@ function stepArea(sc, A, ch, inside, now) {
       });
     }
     const lv = Math.max(0, ...inside.map(([, st]) => st.cleared || 0));
-    const types = kind === 'maze' ? [0, 1, 1] : lv >= 2 ? [0, 1, 1] : lv >= 1 ? [0, 0, 1] : [0];
+    const types = SCENES[sc].mobs || (kind === 'maze' ? [0, 1, 1] : lv >= 2 ? [0, 1, 1] : lv >= 1 ? [0, 0, 1] : [0]);
     if (now >= A.nextSpawn) {
       A.nextSpawn = now + (kind === 'maze' ? 2200 : 3500);
-      if (mainLeft(sc) < (kind === 'maze' ? 3 : 2) + inside.length) spawnEnemy(pickOne(types), 1);
+      if (mainLeft(sc) < (kind === 'maze' ? 3 : 2) + inside.length) spawnEnemy(pickOne(types), tierOf(inside));
     }
+    if (SCENES[sc].vents) stepVents(A, now);
     return;
   }
   if (kind === 'mid') {                           // the side room: one sleeping mid-boss per visitor, each drops a weapon chest
@@ -89,12 +110,12 @@ function stepArea(sc, A, ch, inside, now) {
     return;
   }
   if (A.phase === 'idle') {
-    A.inst++; A.waveIdx = 0; A.queue = []; A.bossName = ''; A.visitors = new Set();
+    A.inst++; A.waveIdx = 0; A.queue = []; A.bossName = ''; A.visitors = new Set(); A.tier = tierOf(inside);
     A.peaceful = !inside.some(fresh);                // everyone here has beaten it already: no attack, just passing through
     if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : 6000); }
   }
   if (A.phase === 'done' && A.peaceful && inside.some(fresh)) { A.peaceful = false; A.phase = 'intro'; A.until = now + 4000; }   // a newcomer: the enemies come back
-  const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, 1 + 0.5 * (inside.length - 1), true, ch, kind === 'bossroom' ? { x: WORLD_W / 2, y: WORLD_H / 2 - 5 * TILE } : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
+  const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside), true, ch, kind === 'bossroom' ? { x: WORLD_W / 2, y: WORLD_H / 2 - 5 * TILE } : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
     if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {
@@ -114,8 +135,9 @@ function stepArea(sc, A, ch, inside, now) {
 // 章クリアを記録する（クリアした本人のブラウザ）
 function onStoryClear(d) {
   const ch = d.ch | 0;
-  if (ch > save.cleared) { save.cleared = Math.min(LAST_CH, ch); }
+  save.cleared = clampCleared(addCh(save.cleared, ch));
   writeSave();
+  if (storyId === 'new') for (const k in RELICS) if (RELICS[k].ch === ch) setRelic(k);   // a new treasure goes onto your weapon right away
   toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
 // 全滅してお城に戻されたとき
@@ -141,7 +163,7 @@ function storyUI(g) {
   const C = CH[g.ch], place = PLACE_NAME[g.sc] || '', goal = storyGoal();
   const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
-    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && save.cleared >= 1 ? '　▶ ' + STORY_NEW.freeGoal : '');
+    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && hasCh(save.cleared, 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph;
   const key = g.sc + ':' + g.ph + ':' + g.w;
@@ -153,6 +175,7 @@ function storyUI(g) {
       banner(place, 1800);
       if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
       else if (SCENES[g.sc] && SCENES[g.sc].village) toast('村の人に話しかけると、冒険のヒントが聞けるかも');
+      else if (SCENES[g.sc] && SCENES[g.sc].arriveMsg) toast(SCENES[g.sc].arriveMsg);
       else if (AREA_KIND[g.sc] === 'maze') toast('迷路だ！ 敵がどんどんわいてくる。奥の出口を目指そう');
       else if (AREA_KIND[g.sc] === 'mid') toast('番人が眠っている。近づくと目を覚ますぞ（倒すとケーキとメロンソーダを落とす。倒さなくても先へ進めます）');
     }
@@ -222,7 +245,28 @@ function doInteract() {
   if (talkTo === 'king') {
     say(kingLines(save.cleared));
     if (!save.talked) { save.talked = true; writeSave(); }
-  } else say(talkTo.lines.map(t => ({ n: talkTo.n, t })));
+  } else {
+    const who = talkTo;
+    say(who.lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
+  }
+}
+// ---- 町の人から聞いたこと（隠れた入口） ----------------------------
+// 聞いたことは部屋のみんなで共有（親が全員に知らせる）。聞いた人のブラウザに記録が残る
+const roomInfo = new Set();          // what someone in this room has heard
+function infoKnown(k) { return !k || save.info.includes(k) || roomInfo.has(k); }
+function learnInfo(k) {
+  if (isHost) shareInfo(k);
+  else { onInfo({ k }); if (hostConn && hostConn.open) hostConn.send({ t: 'info', k }); }
+}
+function shareInfo(k) {              // host: tell everyone
+  if (!INFO_TEXT[k]) return;
+  for (const { conn } of conns.values()) if (conn.open) conn.send({ t: 'info', k });
+  onInfo({ k });
+}
+function onInfo(d) {
+  const k = String(d.k || ''); if (!INFO_TEXT[k]) return;
+  roomInfo.add(k);
+  if (!save.info.includes(k)) { save.info.push(k); writeSave(); toast(INFO_TEXT[k]); }
 }
 
 // ---- 移動と案内（矢印） ------------------------------------------
@@ -231,7 +275,11 @@ let talkTo = null, exitCool = 0, lockMsgAt = 0;
 function fightPlace() { return !!FIELD_CH[curScene] || !!AREA_KIND[curScene]; }
 function safePlace() { return !fightPlace() || (SCENES[curScene].village && storyPh === 'done'); }   // a saved town is safe again
 // the guide: which place to head for next (shown in the top chip everywhere), and which exit the yellow arrow on 草原 points to
-function storyGoal() { return !save.talked ? START_SC : save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1] || ''; }
+function storyGoal() {
+  if (!save.talked) return START_SC;
+  if (storyId === 'new') return hasCh(save.cleared, 1) ? '' : CH_PLACE[1];   // after the castle defense: any order
+  return save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1] || '';
+}
 // 次の目的地へ行くには、どの場所に進めばよいか
 function nextHop(goal) {
   if (!goal || goal === curScene) return '';
@@ -268,7 +316,7 @@ function checkExits(px, py, now) {
   if (mode !== 'story' || now < exitCool || dlgOpen) return;
   for (const ex of EXITS) {
     if (me.x < ex.x0 || me.x >= ex.x1 || me.y < ex.y0 || me.y >= ex.y1) continue;
-    if (ex.need && save.cleared < ex.need) {          // the fence: beat this chapter's boss first
+    if (ex.need && !hasCh(save.cleared, ex.need)) {          // the fence: beat this chapter's boss first
       me.x = px; me.y = py; target = null;
       if (now > lockMsgAt) { toast('柵でふさがれている。' + BOSS_NAMES[CH_BOSS[ex.need]] + 'を倒すと通れるようになる'); lockMsgAt = now + 2500; }
       return;
@@ -280,6 +328,21 @@ function checkExits(px, py, now) {
     goTo(START_SC, FIELD_CH[curScene] === LAST_CH ? 'portal4' : 'portal');
 }
 
-// ---- 武器の持ちかえ ----------------------------------------------
-// 武器はキャラごとに決まっていて、持ちかえはない（Qキー・ボタンは何もしない）
-function cycleWeapon() {}
+// ---- 秘宝（新ストーリー） ------------------------------------------
+// 持っている秘宝（部屋で手に入れたもの。記録の印でわかる）
+function ownedRelics() { return storyId === 'new' ? Object.keys(RELICS).filter(k => hasCh(save.cleared, RELICS[k].ch)) : []; }
+// 秘宝を武器に付ける（'' で外す）。親にも知らせる
+function setRelic(r) {
+  me.relic = r || '';
+  if (isHost) { const st = stats.get(me.slot); if (st) st.relic = me.relic && hasCh(st.cleared, RELICS[me.relic].ch) ? me.relic : ''; }
+  else if (hostConn && hostConn.open) hostConn.send({ t: 'relic', r: me.relic });
+}
+// 「秘宝」ボタン・Qキー：付ける秘宝を順番に切りかえ（なし → 炎 → …）
+function cycleWeapon() {
+  if (mode !== 'story' || storyId !== 'new') return;
+  const list = ownedRelics(); if (!list.length) { toast('まだ秘宝を持っていません'); return; }
+  const all = ['', ...list], r = all[(all.indexOf(me.relic || '') + 1) % all.length];
+  setRelic(r);
+  toast(r ? RELICS[r].name + 'を武器に付けた。攻撃ボタンを長押しして離すと、ため攻撃（' + RELICS[r].text + '）' : '秘宝を外した');
+}
+$('swap').addEventListener('click', cycleWeapon);

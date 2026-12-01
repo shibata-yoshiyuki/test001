@@ -59,7 +59,7 @@ function sendBossFx(k, x, y) { const m = { t: 'bfx', k, x: Math.round(x), y: Mat
 // ボスの演出の表示
 function onBossFx(d) {
   bossFx.push({ k: d.k, x: d.x, y: d.y, t: performance.now() });
-  if (d.k === 'rage') toast('魔王が怒った！ 攻撃が激しくなる！');
+  if (d.k === 'rage') toast((storyId === 'new' && mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
 
@@ -257,6 +257,33 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     e.cd -= dt;
     if (tgt && e.cd <= 0 && best < 260) { e.act = 1; e.stT = 0.5; e.cd = rage ? 2 : 3; }
     return { vx: ux, vy: uy, spd: rage ? 30 : 22 };
+  }
+  if (T.key === 'fire_demon') {                  // 炎の魔人: fire bursting under you, a line of fire, fireball fans, a ring; enraged: faster, calls fire slimes
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    stepBombs(e, ps, now);
+    if (e.act === 1) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.5 : 2.2; e.pat = ((e.pat || 0) + 1) % 4; e.act = 1; e.stT = .35;   // a short stop with "!" before each move
+      const b = Math.atan2(uy, ux); e.bombs = e.bombs || [];
+      if (e.pat === 0) {                                                       // fire under everyone's feet
+        for (const p of ps) for (let i = 0; i < (rage ? 3 : 2); i++) {
+          const x = p.x + (i ? (Math.random() - .5) * 80 : 0), y = p.y + (i ? (Math.random() - .5) * 54 : 0);
+          e.bombs.push({ x, y, t: now + 1000 }); sendBossFx('mark', x, y);
+        }
+      } else if (e.pat === 1) {                                                // a line of fire running toward someone
+        for (let i = 1; i <= (rage ? 7 : 5); i++) {
+          const x = e.x + Math.cos(b) * 30 * i, y = e.y + Math.sin(b) * 22 * i;
+          e.bombs.push({ x, y, t: now + 800 + i * 120 }); sendBossFx('mark', x, y);
+        }
+      } else if (e.pat === 2) {                                                // a fan of fireballs
+        for (const da of rage ? [-.5, -.3, -.15, 0, .15, .3, .5] : [-.4, -.2, 0, .2, .4]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), rage ? 150 : 125, 250);
+      } else {                                                                 // a ring, and fire slimes when angry
+        ringShots(e, rage ? 16 : 12, 85);
+        if (rage && [...enemies.values()].filter(o => o.sc === SC && !o.boss).length < 4) { sendBossFx('summon', e.x, e.y); spawnMinion(11, e, e.lv); spawnMinion(11, e, e.lv); }
+      }
+    }
+    return { vx: ux, vy: uy, spd: rage ? 28 : 20 };
   }
   // fallback: chase and alternate ring / 3-way
   e.cd -= dt;

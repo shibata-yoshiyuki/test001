@@ -71,6 +71,8 @@ const ENEMY_TYPES = [
   { key: 'big_zombie',  name: 'ゾンビ巨人',   hp: 16, spd: 18, fw: 32, fh: 36, sc: 1, hw: 9,  hh: 26, mid: true },
   { key: 'orc_shaman',  name: 'オーク呪術師', hp: 14, spd: 24, fw: 16, fh: 23, sc: 2, hw: 11, hh: 30, mid: true, shooter: true },
   { key: 'orc_warrior', name: 'オーク兵',     hp: 2,  spd: 34, fw: 16, fh: 23, sc: 1, hw: 5,  hh: 16 },   // 9: attacks the town
+  { key: 'fire_demon',  name: '炎の魔人',     hp: 30, spd: 20, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },   // 10: boss of 炎の神殿
+  { key: 'fire_slime',  name: '炎のスライム', hp: 2,  spd: 30, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 11: 溶岩洞
 ];
 const ENEMY_IMGS = ENEMY_TYPES.map(t => { const im = new Image(); im.src = 'assets/enemies/' + t.key + '.png'; return im; });
 const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
@@ -79,6 +81,7 @@ const LAST_WAVE = 4;
 const BOSS_NAMES = ['キングスライム', 'ゴブリンキング', 'ガイコツ大将', '大まじない師', '魔王'];
 const BOSS_HP = [14, 16, 20, 16, 48];   // 北の魔王 (index 4) is the toughest
 BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
+BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
 const WAVE_BOSS = [0, 1, 2, 4];   // wave 1..4 -> enemy type (wave 4 = 魔王, the last boss)
 // 協力モード：WAVEごとのボスの種類
 function bossTypeFor(w) { return WAVE_BOSS[(w - 1) % WAVE_BOSS.length]; }

@@ -4,6 +4,15 @@
 // villagers (NPC_DEFS), map definitions (THEMES / SCENES), and the save in localStorage
 // (loaded 3/12: may use anything from the files loaded before it)
 // ================================================================================================
+let START_SC = 'castle', HUB = 'f1', storyId = 'old';   // which story is being played (useStory() in story2-data.js switches)
+// クリアの記録 c に、章 ch のクリアが入っているか（旧ストーリーは「何章まで」、新ストーリーは章ごとの印＝順番自由）
+function hasCh(c, ch) { return storyId === 'new' ? !!((c | 0) & (1 << (ch - 1))) : (c | 0) >= ch; }
+// クリアの記録 c に、章 ch のクリアを足す
+function addCh(c, ch) { return storyId === 'new' ? (c | 0) | (1 << (ch - 1)) : Math.max(c | 0, ch); }
+// 記録として正しい値にそろえる
+function clampCleared(c) { return Math.max(0, Math.min(storyId === 'new' ? 255 : LAST_CH, c | 0)); }
+// 新ストーリー：手に入れた秘宝の数（序章のぶんを除いた印の数）
+function relicCount(c) { let n = 0; for (let b = (c | 0) >> 1; b; b >>= 1) n += b & 1; return n; }
 let KINGDOM = 'ドット王国';
 let LAST_CH = 5, KEY_CH = 4;      // KEY_CH: the boss whose map shows the way to the demon castle
 let CH = {
@@ -56,9 +65,9 @@ let SAVE_KEY = 'dotwalk_story_v1';
 function loadSave() {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (v && typeof v === 'object') return { v: 2, cleared: Math.max(0, Math.min(LAST_CH, v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)])), weapons: (Array.isArray(v.weapons) ? v.weapons : []).filter((w, i, a) => STORY_WEAPONS.includes(w) && a.indexOf(w) === i), talked: !!v.talked, chests: (Array.isArray(v.chests) ? v.chests : []).filter(k => typeof k === 'string').slice(0, 200), hearts: Math.max(0, Math.min(3, v.hearts | 0)) };
+    if (v && typeof v === 'object') return { v: 2, cleared: clampCleared(v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)]), info: (Array.isArray(v.info) ? v.info : []).filter(k => typeof k === 'string').slice(0, 20), weapons: (Array.isArray(v.weapons) ? v.weapons : []).filter((w, i, a) => STORY_WEAPONS.includes(w) && a.indexOf(w) === i), talked: !!v.talked, chests: (Array.isArray(v.chests) ? v.chests : []).filter(k => typeof k === 'string').slice(0, 200), hearts: Math.max(0, Math.min(3, v.hearts | 0)) };
   } catch (e) {}
-  return { v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0 };
+  return { v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [] };
 }
 let save = loadSave();
 // ストーリーの記録を保存
@@ -157,5 +166,4 @@ const SCENES = {
 
 // ---- 旧ストーリー（章が順番に進む）の設定をまとめて覚えておく ----------------
 // 章ごとの設定（CH など）は、遊ぶストーリーに合わせて useStory() が入れかえる。場所ごとの表（SCENES・LINKS など）は両方のぶんが入っている
-let START_SC = 'castle', HUB = 'f1', storyId = 'old';
 const STORY_OLD = { KINGDOM, LAST_CH, KEY_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, MID_FOR_CH, CH_POOL, SAVE_KEY, CH_PLACE, START_SC, HUB };

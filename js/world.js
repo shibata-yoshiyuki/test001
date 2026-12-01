@@ -54,10 +54,10 @@ function loadScene(sc) {              // show this place (and make it the active
 }
 
 // ---- マップを作る ------------------------------------------------
-function addExits(sc, carve, bridge, short) {   // exits on the map edge toward other places (+ a road to the middle)
+function addExits(sc, carve, bridge, short, hiddenCells) {   // exits on the map edge toward other places (+ a road to the middle)
   const L = LINKS[sc]; if (!L) return;
   const cx = MAP_W / 2 | 0, cy = MAP_H / 2 | 0;
-  for (const [side, to, need, pos0] of L) {
+  for (const [side, to, need, pos0, hid] of L) {
     const pos = pos0 === undefined ? .5 : pos0, ns = side === 'n' || side === 's';
     const px = ns ? Math.round(MAP_W * pos) : cx, py = ns ? cy : Math.round(MAP_H * pos);
     let rect, ent; const cells = [];
@@ -71,8 +71,9 @@ function addExits(sc, carve, bridge, short) {   // exits on the map edge toward 
       if (short && Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y) > 1) continue;   // the maze: only through the border
       if (bridge && !land[y][x]) bridge.set(x + ',' + y, ns ? 'v' : 'h');                         // over the water: a stone bridge
       land[y][x] = true; beach[y][x] = false; obst[y][x] = 0; carve.add(x + ',' + y);
+      if (hid && hiddenCells) hiddenCells.add(x + ',' + y);   // a hidden way: no paving, just a gap in the trees
     }
-    EXITS.push({ x0: rect[0], y0: rect[1], x1: rect[2], y1: rect[3], to, need, side, ent });
+    EXITS.push({ x0: rect[0], y0: rect[1], x1: rect[2], y1: rect[3], to, need, side, ent, hid });
     ENTS[to] = ent;
   }
 }
@@ -98,6 +99,8 @@ function buildWorld(sc, paint) {
     return (v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy;
   };
   const noise = noiseOf(grid);
+  let s3 = (S.seed * 31 + 7) % 2147483647; const pgrid = []; for (let i = 0; i < gw * gh; i++) pgrid.push((s3 = (s3 * 16807) % 2147483647) / 2147483647);
+  const pool = noiseOf(pgrid);
   const isLand = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && land[y][x];
   let s2 = S.oseed; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
   let start = [MAP_W / 2 | 0, MAP_H / 2 | 0];
@@ -108,7 +111,8 @@ function buildWorld(sc, paint) {
     for (let x = 0; x < MAP_W; x++) {
       const d = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y);
       const inBay = S.bay && x > MAP_W * .6 - noise(x, y) * 4 && y < MAP_H * .42 + noise(x, y) * 3;   // 城の広場: a bay with the demon castle
-      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay);
+      const inPool = S.pools && pool(x, y) > S.pools && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6;   // 溶岩洞: lava pools
+      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay && !inPool);
     }
   }
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
@@ -336,11 +340,12 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
       land[y].push(true); beach[y].push(false); obst[y].push(edge ? 2 : 0); reach[y].push(!edge);
     }
   }
-  const road = new Set(), paved = new Set();
+  const road = new Set(), paved = new Set(), hiddenCells = new Set();
   for (let x = 2; x < w - 2; x++) for (let y = cy - 1; y <= cy + 1; y++) road.add(x + ',' + y);
-  addExits(sc, paved);
+  addExits(sc, paved, null, false, hiddenCells);
+  for (const k of hiddenCells) paved.delete(k);       // a hidden way stays grass (only a gap in the trees)
   for (const k of paved) { road.add(k); const [x, y] = k.split(',').map(Number); if (!(x < ox + 2 || y < oy + 2 || x >= ox + 30 || y >= oy + 20)) paved.delete(k); }   // stone path through the woods
-  for (const k of road) { const [x, y] = k.split(',').map(Number); obst[y][x] = 0; reach[y][x] = true; }
+  for (const k of [...road, ...hiddenCells]) { const [x, y] = k.split(',').map(Number); obst[y][x] = 0; reach[y][x] = true; }
   const houses = S.houses || [];
   houses.forEach(([hx0, hy0], i) => {
     const hx = hx0 + ox, hy = hy0 + oy;
@@ -502,6 +507,7 @@ const OB_SPRITES = {
   thunder: { 1: [ROCK_SPRITES[0], ROCK_SPRITES[0]], 2: DARK_TREES },
   fire: { 1: DARK_ROCKS, 2: DEAD_TREES },
   water: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: TREE_SPRITES },
+  lava: { 1: DARK_ROCKS, 2: DARK_ROCKS },
   village: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
 };
 const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42', '#2f5a2a']].map(([roof, dark]) => makeSprite(48, 46, g => {

@@ -70,8 +70,8 @@ function drawEnemy(e, x, y, now) {
       ctx.save(); ctx.strokeStyle = 'rgba(255, 80, 80, .7)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(e.jx1 || x, e.jy1 || y, 30, 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    if (T.key === 'big_demon' && e.rage) {      // enraged aura
-      ctx.save(); ctx.globalAlpha = .25 + .15 * Math.sin(now / 120); ctx.fillStyle = '#ff2a2a';
+    if ((T.key === 'big_demon' || T.key === 'fire_demon') && e.rage) {      // enraged aura
+      ctx.save(); ctx.globalAlpha = .25 + .15 * Math.sin(now / 120); ctx.fillStyle = T.key === 'fire_demon' ? '#ffa22a' : '#ff2a2a';
       ctx.beginPath(); ctx.ellipse(x, y - 4, D.hw + 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
   }
@@ -182,6 +182,8 @@ function frame(now) {
     checkExits(prevX, prevY, now);
     camX = Math.round(me.x - VW / 2); camY = Math.round(me.y - 16 - VH / 2);
     if (atkHeld) fire(undefined, undefined, true);
+    if (me.chargeAt && (me.down || dlgOpen)) me.chargeAt = 0;
+    if (me.chargeAt && !atkHeld && !rmbHeld) { const full = now - me.chargeAt >= CHARGE_MS; me.chargeAt = 0; if (full) fireCharged(); }   // let go: a charged attack when full
     if (me.castUntil && now < me.castUntil && !atkHeld && !rmbHeld) releaseCast();   // heal staff: let go too early = failed
     if (isHost) {                    // the host runs every place someone is in
       const places = new Set([curScene]);
@@ -203,16 +205,18 @@ function frame(now) {
       if (WELL && Math.hypot(me.x - WELL.x, me.y - WELL.y) < Math.min(best, 28)) { interact = 'talk'; talkTo = 'well'; }
     }
     const inTown = mode === 'story' && safePlace();
-    const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + (talkTo === 'well') + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + save.weapons.length;
+    const relics = mode === 'story' ? ownedRelics() : [];
+    const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + (talkTo === 'well') + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
       else if (inTown) { $('atk-name').textContent = talkTo === 'well' ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
-        $('atk-ammo').textContent = '攻撃';
+        $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
-      $('swap').hidden = true;   // (weapons are fixed per character)
+      $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
+      $('swap').textContent = '秘宝：' + (me.relic ? RELICS[me.relic].short : 'なし');
     }
     { // the boss's life bar (a real boss in this place only, not a mid-boss)
       let bo = null; for (const e of enemies.values()) if (e.boss && (!isHost || e.sc === curScene)) { bo = e; break; }
@@ -258,6 +262,12 @@ function frame(now) {
       if (sh.sc && sh.sc !== curScene) continue;
       const sx = Math.round(sh.x), sy = Math.round(sh.y), ang = Math.atan2(sh.vy, sh.vx);
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(sx - 2, sy - 1, 5, 2);
+      if (sh.ch && RELICS[sh.ch]) {                 // charged with a treasure: a big glowing ball
+        const col = RELICS[sh.ch].col; ctx.save();
+        ctx.globalAlpha = .4; ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.arc(sx, sy - 12, 8 + Math.sin(now / 50), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(sx, sy - 12, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        if (sh.proj !== 'arrow' && sh.proj !== 'axe') continue;
+      }
       if (sh.proj === 'arrow' || sh.proj === 'axe') {
         const im = W_IMGS[sh.proj === 'arrow' ? 'arrow' : 'throwing_axe'];
         if (im.complete && im.naturalWidth) {
@@ -320,14 +330,15 @@ function frame(now) {
           ctx.strokeStyle = '#ffd6ea'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy - 22, 6, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
         }
       } else if (f.kind === 'melee') {
-        const p = k / 170, r = W.reach * (0.65 + 0.35 * p);
-        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.w === 'katana' ? '#d8f6ff' : '#ffffff'; ctx.lineWidth = f.w === 'katana' ? 3 : 2;
+        const p = k / 170, r = W.reach * (f.ch ? 1.3 : 1) * (0.65 + 0.35 * p);
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? '#ff9a3a' : f.w === 'katana' ? '#d8f6ff' : '#ffffff'; ctx.lineWidth = f.ch ? 5 : f.w === 'katana' ? 3 : 2;
         const a0 = f.base - W.arc, a1 = f.base - W.arc + (W.arc * 2) * Math.min(1, p * 1.8);
         ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
       } else if (k >= W.delay) {
         const p = (k - W.delay) / 260;
-        ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(cx, cy + 10, W.radius * (0.3 + 0.7 * p), W.radius * (0.3 + 0.7 * p) * .6, 0, 0, Math.PI * 2); ctx.stroke();
+        const rr = W.radius * (f.ch ? 1.3 : 1) * (0.3 + 0.7 * p);
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? '#ff9a3a' : '#ffe9a8'; ctx.lineWidth = f.ch ? 5 : 3;
+        ctx.beginPath(); ctx.ellipse(cx, cy + 10, rr, rr * .6, 0, 0, Math.PI * 2); ctx.stroke();
       } else {                     // wind-up: hammer raised
         const im = W_IMGS.big_hammer;
         if (im.complete) { ctx.translate(cx, cy - 6); ctx.rotate(-0.6 + k / W.delay * 1.2); ctx.drawImage(im, -5, -30, 10, 37); }
@@ -382,12 +393,12 @@ function frame(now) {
       if (talkTo === n) { const b = (now / 300 | 0) % 2, top = n.y - (im && im.height || 28) - 8 - b; ctx.fillStyle = '#fff'; ctx.fillRect(n.x + 4, top, 9, 7); ctx.fillStyle = '#222'; ctx.fillRect(n.x + 6, top + 3, 1, 1); ctx.fillRect(n.x + 8, top + 3, 1, 1); ctx.fillRect(n.x + 10, top + 3, 1, 1); }
     } });
     if (mode === 'story') for (const ex of EXITS) {          // a signpost beside every way out
-      if (!ex.ent) continue;
+      if (!ex.ent || (ex.hid && !infoKnown(ex.hid))) continue;   // a hidden way: no sign until someone has heard about it
       const ns = ex.side === 'n' || ex.side === 's', side = !ns ? 0 : walkable(ex.ent.x + 30, ex.ent.y) ? 30 : walkable(ex.ent.x + 20, ex.ent.y) ? 20 : walkable(ex.ent.x - 20, ex.ent.y) ? -20 : 0;   // beside the road, never inside a wall
       const sx = Math.round(ex.ent.x + side), sy = Math.round(ex.ent.y + (ns ? 0 : -26));
-      const kind = FIELD_CH[ex.to] && save.cleared < FIELD_CH[ex.to] ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
+      const kind = FIELD_CH[ex.to] && !hasCh(save.cleared, FIELD_CH[ex.to]) ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
       drawables.push({ y: sy, draw: () => {
-        const name = PLACE_NAME[ex.to] || '', locked = ex.need && save.cleared < ex.need;
+        const name = PLACE_NAME[ex.to] || '', locked = ex.need && !hasCh(save.cleared, ex.need);
         ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
         const tw = Math.max(34, wOf(name) + 6, label ? wOf(label) + 6 : 0);
         const top = kind ? 10 : 0;                       // marked signs have a second row on top
@@ -413,7 +424,18 @@ function frame(now) {
       } });
     } }
     if (mode === 'story') for (const ex of EXITS) {          // exits: small blinking arrows at every exit, and a fence while locked for you
-      const locked = ex.need && save.cleared < ex.need, mx = (ex.x0 + ex.x1) / 2, my = (ex.y0 + ex.y1) / 2;
+      const locked = ex.need && !hasCh(save.cleared, ex.need), mx = (ex.x0 + ex.x1) / 2, my = (ex.y0 + ex.y1) / 2;
+      if (ex.hid) {                                          // a hidden way: nothing to see until you hear about it, then it glows
+        if (infoKnown(ex.hid)) drawables.push({ y: -1e9, draw: () => {
+          const gx = ex.ent.x, gy = ex.ent.y + (ex.side === 's' ? 12 : ex.side === 'n' ? -12 : 0), k = .5 + .5 * Math.sin(now / 220);
+          ctx.save(); ctx.globalAlpha = .35 + .25 * k; ctx.fillStyle = '#ff8a2a';
+          ctx.beginPath(); ctx.ellipse(gx, gy, 26, 16, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = .9; ctx.fillStyle = '#ffd36b';
+          for (let i = 0; i < 6; i++) { const q = (now / 700 + i / 6) % 1; ctx.fillRect(Math.round(gx - 18 + i * 7), Math.round(gy + 6 - q * 26), 2, 2); }
+          ctx.restore();
+        } });
+        continue;
+      }
       if (locked) drawables.push({ y: ex.y1, draw: () => {
         const vertical = ex.side === 'e' || ex.side === 'w', fx0 = ex.side === 'e' ? ex.x0 + 4 : ex.side === 'w' ? ex.x1 - 8 : ex.x0, fy0 = ex.side === 's' ? ex.y0 + 4 : ex.side === 'n' ? ex.y1 - 8 : ex.y0;
         ctx.fillStyle = '#5a3d22';
@@ -424,6 +446,13 @@ function frame(now) {
         ctx.fillStyle = 'rgba(255, 248, 200, .8)';
         for (let i = 0; i < 3; i++) { const ax = Math.round(mx + dx * (b * 2) - dx * 6), ay = Math.round(my + dy * (b * 2) - dy * 6); ctx.fillRect(ax + dx * i - Math.abs(dy) * i, ay + dy * i - Math.abs(dx) * i, 1 + Math.abs(dy) * i * 2, 1 + Math.abs(dx) * i * 2); } }
     }
+    if (me.chargeAt && me.relic) drawables.push({ y: 1e9, draw: () => {   // charging: a ring over my head fills up, then glows
+      const p = Math.min(1, (now - me.chargeAt) / CHARGE_MS), x = Math.round(me.x), y = Math.round(me.y) - 44, col = RELICS[me.relic].col;
+      ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 6, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
+      if (p >= 1) { ctx.globalAlpha = .3 + .25 * Math.sin(now / 60); ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.ellipse(me.x, me.y - 2, 13, 6, 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    } });
     drawables.sort((a, b) => a.y - b.y).forEach(d => d.draw());
     sparks = sparks.filter(sp => now - sp.t < 300);
     for (const sp of sparks) {

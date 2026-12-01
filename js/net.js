@@ -24,7 +24,7 @@ function onHostConnection(conn) {
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
     const stt = freshStat(), sv = (storyId === 'new' ? conn.metadata.sv2 : conn.metadata.sv) || {};   // the guest's record of the story being played
-    stt.cleared = Math.max(0, Math.min(LAST_CH, sv.c | 0));
+    stt.cleared = clampCleared(sv.c);
     stt.owned = new Set(['knife', ...(Array.isArray(sv.w) ? sv.w.filter(w => STORY_WEAPONS.includes(w)) : [])]);
     setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
     stt.chests = new Set(Array.isArray(sv.k) ? sv.k.filter(k => typeof k === 'string').slice(0, 200) : []);
@@ -33,6 +33,10 @@ function onHostConnection(conn) {
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
     conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sid: storyId, sc: startSc });
     for (const key of roomChests) { conn.send({ t: 'chestgone', key }); stt.chests.add(key); }   // chests already opened in this room
+    if (mode === 'story') {
+      for (const k of roomInfo) conn.send({ t: 'info', k });                                      // hidden ways someone here has heard about
+      for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && storyId === 'new') shareInfo(k);
+    }
     toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
     renderList();
   });
@@ -40,9 +44,11 @@ function onHostConnection(conn) {
     const rec = conns.get(conn.peer); if (!rec) return;
     if (d.t === 'atk') {                        // a guest attacked: the host decides with its own weapon record
       const sst = stats.get(rec.slot);
-      withMap((sst && sst.sc) || 'island', () => performAttack({ id: String(d.id), slot: rec.slot, w: String(d.w), x: +d.x, y: +d.y, ax: +d.ax || 0, ay: +d.ay || 0 }, conn.peer));
+      withMap((sst && sst.sc) || 'island', () => performAttack({ id: String(d.id), slot: rec.slot, w: String(d.w), x: +d.x, y: +d.y, ax: +d.ax || 0, ay: +d.ay || 0, ch: String(d.ch || '') }, conn.peer));
       return;
     }
+    if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
+    if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasCh(st.cleared, RELICS[d.r].ch) ? String(d.r) : ''; return; }
     if (d.t === 'castx') { const sst = stats.get(rec.slot); withMap((sst && sst.sc) || 'island', () => cancelCast(rec.slot, 'release')); return; }
     if (d.t !== 's') return;
     rec.last = performance.now();

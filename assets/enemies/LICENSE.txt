@@ -7,3 +7,7 @@
                https://creativecommons.org/publicdomain/zero/1.0/
 
 使っているもの: swampy, goblin, skelet, necromancer, big_demon, ogre, masked_orc, big_zombie, orc_shaman, orc_warrior（各4コマを横並びの1枚にまとめ直しています）
+
+色を変えて作ったもの（新ストーリー・炎の地方）:
+  fire_demon.png : big_demon をオレンジ・黄色に色変え（炎の魔人）
+  fire_slime.png : swampy をオレンジ・赤に色変え（炎のスライム）

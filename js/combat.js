@@ -13,11 +13,13 @@ function addShot(d, trusted) {
   else { if (!(slot >= 1 && slot <= MAX)) return null; W = WEAPONS[d.w]; if (!W || W.kind !== 'shot') return null; }
   const v = Math.hypot(+d.vx, +d.vy) || 1;
   const sh = { id, sc: d.sc || SC, slot, w: slot === 0 ? 'enemy' : d.w, x: +d.x, y: +d.y, vx: d.vx / v * W.spd, vy: d.vy / v * W.spd, dist: 0,
-    spd: W.spd, rng: W.rng, dmg: W.dmg, pierce: !!W.pierce, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
+    spd: W.spd * (d.ch ? 1.15 : 1), rng: W.rng * (d.ch ? 1.2 : 1), dmg: W.dmg * chargeMult(d.ch), ch: d.ch && RELICS[d.ch] ? d.ch : '', pierce: !!W.pierce || !!d.ch, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
   if (!isFinite(sh.x) || !isFinite(sh.y)) return null;
   shots.set(id, sh);
   return sh;
 }
+// ため攻撃の威力の倍率（秘宝なしは1）
+function chargeMult(ch) { return ch && typeof RELICS !== 'undefined' && RELICS[ch] ? RELICS[ch].mult : 1; }
 // draw / spawn what an attack looks like (everyone runs this; the host also decides the hits)
 function attackFx(a) {
   const W = WEAPONS[a.w]; if (!W) return;
@@ -26,9 +28,10 @@ function attackFx(a) {
   if (W.kind === 'shot') {
     (W.spread || [0]).forEach((da, i) => {
       const c = Math.cos(base + da), sn = Math.sin(base + da);
-      addShot({ id: a.id + ':' + a.w + ':' + i, slot: a.slot, w: a.w, x: a.x + c * 8, y: a.y + sn * 6, vx: c, vy: sn });
+      addShot({ id: a.id + ':' + a.w + ':' + i, slot: a.slot, w: a.w, x: a.x + c * 8, y: a.y + sn * 6, vx: c, vy: sn, ch: a.ch });
     });
-  } else fx.push({ kind: W.kind, w: a.w, slot: a.slot, x: a.x, y: a.y, base, t: now, sc: SC });
+  } else fx.push({ kind: W.kind, w: a.w, slot: a.slot, x: a.x, y: a.y, base, t: now, sc: SC, ch: a.ch });
+  if (a.ch && RELICS[a.ch]) for (let i = 0; i < 8; i++) sparks.push({ x: a.x + (Math.random() - .5) * 18, y: a.y - 10 - Math.random() * 16, t: now + i * 25, col: RELICS[a.ch].col });
 }
 // 攻撃ボタン（会話中は文を進める／村では話しかける）
 function fire(aimX, aimY, held) {
@@ -39,11 +42,14 @@ function fire(aimX, aimY, held) {
   const W = WEAPONS[me.w];
   if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w) || now < (me.castUntil || 0)) return;
   if (W.kind === 'heal' && held) return;            // the heal staff starts only on a new press
+  const charging = mode === 'story' && me.relic && W.kind !== 'heal';   // a treasure on the weapon: hold to charge, no auto-fire
+  if (held && charging) return;
   if (aimX !== undefined) {
     const n = Math.hypot(aimX, aimY);
     if (n > 0.5) { me.aimX = aimX / n; me.aimY = aimY / n; me.dir = faceOf(aimX, aimY); }
   }
   me.lastShot = now; me.atkT = now;
+  if (charging) me.chargeAt = now;                  // keep holding: a charged attack when you let go (see frame())
   if (W.kind === 'heal') { me.castUntil = now + W.cast; me.castId = me.slot + '-' + (shotSeq + 1) + '-' + (now | 0); target = null; }   // praying: keep the button down, stand still
   const a = { id: me.slot + '-' + (++shotSeq) + '-' + (now | 0), slot: me.slot, w: me.w, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: me.aimX, ay: me.aimY };
   if (isHost) performAttack(a, null);
@@ -51,6 +57,15 @@ function fire(aimX, aimY, held) {
     attackFx(a);                                   // show it right away
     if (hostConn && hostConn.open) hostConn.send({ t: 'atk', ...a });
   }
+}
+// ため攻撃を出す（長押しを離したとき）
+function fireCharged() {
+  const now = performance.now();
+  if (screen !== 'play' || !peer || me.down || !me.relic || dlgOpen) return;
+  me.lastShot = now; me.atkT = now;
+  const a = { id: me.slot + '-' + (++shotSeq) + '-' + (now | 0), slot: me.slot, w: me.w, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: me.aimX, ay: me.aimY, ch: me.relic };
+  if (isHost) performAttack(a, null);
+  else { attackFx(a); if (hostConn && hostConn.open) hostConn.send({ t: 'atk', ...a }); }
 }
 // host: resolve an attack with the weapon the host has on record
 function performAttack(a, fromPeer) {
@@ -60,11 +75,16 @@ function performAttack(a, fromPeer) {
   st.weapon = wk;
   if (now - st.lastAtk < cdOf(st.c, wk) * 0.75) return;      // too fast: ignore
   st.lastAtk = now;
-  const att = { ...a, w: wk };
-  broadcast({ t: 'atk', ...att }, wk === a.w ? fromPeer : null);   // the attacker already drew it, unless the weapon differs
+  // a charged attack counts only with a treasure this player has and has put on, and not too often
+  const R = a.ch && typeof RELICS !== 'undefined' && RELICS[a.ch];
+  const ch = R && st.relic === a.ch && hasCh(st.cleared, R.ch) && now - (st.lastCh || 0) > CHARGE_MS * .8 ? a.ch : '';
+  if (ch) st.lastCh = now;
+  const att = { ...a, w: wk, ch };
+  broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);
-  if (W.kind === 'melee') resolveMelee(att, W, now);
-  else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W)), W.delay); }
+  const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
+  if (W.kind === 'melee') resolveMelee(att, W2, now);
+  else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W2)), W.delay); }
   else if (W.kind === 'heal') { const sc = SC; st.castUntil = now + W.cast; st.castId = att.id; setTimeout(() => withMap(sc, () => resolveHeal(att, W)), W.cast); }
   syncFromStats();
 }

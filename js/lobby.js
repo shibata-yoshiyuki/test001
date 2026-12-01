@@ -68,7 +68,7 @@ function renderSaveInfo() {
     let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
     const c = v && v.v === 2 ? v.cleared | 0 : v ? 1 : 0;
     const line = document.createElement('span'); line.style.display = 'block';
-    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c >= 1 ? '序章クリア' : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
+    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
     if (v) {
       const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
       let armed = 0;
@@ -94,12 +94,14 @@ function createRoom(tries, m, sid) {
     stats.clear(); stats.set(1, freshStat());
     mode = m;
     for (const k in AREAS) delete AREAS[k];
+    roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
     roomChests.clear();
     loadScene(m === 'story' ? START_SC : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y;
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.hearts);
     if (m === 'story') { const st = stats.get(1); st.cleared = save.cleared; st.chests = new Set(save.chests); }
+    setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
     p.on('connection', onHostConnection);
     enterPlay();
@@ -117,8 +119,8 @@ $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(
 // そのストーリーの自分の記録（部屋に入るときに親に送る）
 function svOf(D) {
   let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
-  if (!v || typeof v !== 'object') return { c: 0, w: [], k: [], h: 0 };
-  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], w: [], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0 };
+  if (!v || typeof v !== 'object') return { c: 0, w: [], k: [], h: 0, info: [] };
+  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], w: [], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0, info: Array.isArray(v.info) ? v.info.filter(k => typeof k === 'string') : [] };
 }
 function joinRoom() {
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
@@ -128,7 +130,7 @@ function joinRoom() {
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
-    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(STORY_OLD), sv2: svOf(STORY_NEW) } });   // both records: the host's story decides which one counts
+    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(STORY_OLD), sv2: svOf(STORY_NEW), info: svOf(STORY_NEW).info } });   // both records: the host's story decides which one counts
     slowMsg = setTimeout(() => { if (!hostConn) lobbyMsg('部屋の親につないでいます…（時間がかかっています。親の画面が開いたままか確認してください）'); }, 8000);
     giveUp = setTimeout(() => {
       if (hostConn) return;
@@ -149,6 +151,7 @@ function joinRoom() {
         if (mode === 'story') useStory(d.sid === 'new' ? 'new' : 'old');
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; lastHostMsg = performance.now();
+        setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
         enterPlay();
         return;
       }
@@ -166,6 +169,7 @@ function joinRoom() {
       else if (d.t === 'note') toast(String(d.text));
       else if (d.t === 'warp') onWarp(d);
       else if (d.t === 'chestgone') onChestGone(d);
+      else if (d.t === 'info') onInfo(d);
     });
     conn.on('close', () => { if (hostConn === conn) endRoom('親が部屋を閉じたため、部屋が終了しました。'); });
   });
@@ -196,10 +200,10 @@ function endRoom(msg) {
   conns.clear(); others = new Map(); me.held.clear(); target = null; stick = null; ptr = null;
   shots.clear(); sparks = []; stats.clear(); atkHeld = false;
   enemies = new Map(); bossFx = []; game.queue = []; game.phase = 'wait'; lastUI = ''; banner(''); $('mode-chip').textContent = '';
-  Object.assign(me, { life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), ammo: 0, fastUntil: 0 });
+  Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), ammo: 0, fastUntil: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true;
-  storyPh = ''; renderSaveInfo(); $('bossbar').hidden = true; lastBossKey = '';
+  storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; lastBossKey = '';
   if (p) try { p.destroy(); } catch (e) {}
   history.replaceState(null, '', location.pathname);
   document.body.style.overflow = '';

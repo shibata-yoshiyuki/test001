@@ -76,5 +76,33 @@
    15,
    22
   ]
+ },
+ "fire_demon": {
+  "file": "fire_demon.png",
+  "frameWidth": 32,
+  "frameHeight": 36,
+  "frames": 4,
+  "facing": "right",
+  "bbox": [
+   4,
+   6,
+   26,
+   34
+  ],
+  "note": "big_demon を色変え（炎の魔人）"
+ },
+ "fire_slime": {
+  "file": "fire_slime.png",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "frames": 4,
+  "facing": "right",
+  "bbox": [
+   0,
+   3,
+   16,
+   16
+  ],
+  "note": "swampy を色変え（炎のスライム）"
  }
 }
