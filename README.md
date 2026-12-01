@@ -241,6 +241,7 @@
 - 4コマをそのままループ（8fps目安）。各行の1コマ目が待機ポーズ
 
 自動生成キャラの横向き・後ろ姿は `tools/gen_chars.py` が正面絵（`source/characters/`）から作っています。
+武田さんの横向き・後ろ姿の頭は、自動生成のあとに `tools/fix_takeda_hair.py` で髪の色を足しています（作り直したときは、続けて `python3 tools/fix_takeda_hair.py assets/sprites/takeda_walk.png` も実行してください）。
 キャラを増やすときは、正面絵を置いて次を実行し、`index.html` の `CHARS` に1行足します。
 
 ```
