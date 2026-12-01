@@ -33,15 +33,15 @@ const WEAPONS = {
 // キャラごとの特性：武器（固定）・ライフ・歩く速度・攻撃速度（1 遅い 2 ふつう 3 早い 4 とても早い）
 // CHARS と同じ順番。aura = 近くの仲間を回復する
 const CHAR_STATS = [
-  { w: 'katana', life: 3, spd: 2, atk: 2, note: '刀で前をなぎ払う。何でもこなせる' },          // 柴田さん
-  { w: 'red',    life: 3, spd: 2, atk: 2, note: '3方向に弾を撃つ。囲まれても強い' },          // サイバー
-  { w: 'green',  life: 2, spd: 3, atk: 2, note: '敵を追いかける弾。ねらわなくても当たる' },    // ヤミさん
-  { w: 'hammer', life: 5, spd: 1, atk: 1, note: 'ライフが多い力持ち。周り全部をたたく' },      // 北村さん
-  { w: 'heal',   life: 3, spd: 2, atk: 2, note: '近くの仲間のライフを10秒ごとに1回復', aura: true },   // 山田さん
+  { w: 'katana', life: 3, spd: 3, atk: 2, note: '刀で前をなぎ払う。何でもこなせる' },          // 柴田さん
+  { w: 'red',    life: 2, spd: 1, atk: 1, note: '3方向に弾を撃つ。囲まれても強い' },          // サイバー
+  { w: 'green',  life: 2, spd: 1, atk: 1, note: '敵を追いかける弾。ねらわなくても当たる' },    // ヤミさん
+  { w: 'hammer', life: 4, spd: 2, atk: 1, note: 'ライフが多い力持ち。周り全部をたたく' },      // 北村さん
+  { w: 'heal',   life: 2, spd: 2, atk: 1, note: '近くの仲間のライフを10秒ごとに1回復', aura: true },   // 山田さん
   { w: 'bow',    life: 2, spd: 2, atk: 3, note: '遠くまで届く矢。敵を貫く' },                  // 新藤さん
-  { w: 'whip',   life: 4, spd: 2, atk: 3, note: '鞭で、少し離れた敵を打つ。前の細い範囲に届く' },   // 武田さん
-  { w: 'axe',    life: 3, spd: 3, atk: 2, note: '投げた斧がブーメランのように戻る' },          // 菊地さん
-  { w: 'rocket', life: 3, spd: 4, atk: 2, note: '少し先で爆発するロケット。まとめて大ダメージ' },   // 馬淵さん
+  { w: 'whip',   life: 3, spd: 2, atk: 3, note: '鞭で、少し離れた敵を打つ。前の細い範囲に届く' },   // 武田さん
+  { w: 'axe',    life: 3, spd: 2, atk: 2, note: '投げた斧がブーメランのように戻る' },          // 菊地さん
+  { w: 'rocket', life: 2, spd: 1, atk: 2, note: '少し先で爆発するロケット。まとめて大ダメージ' },   // 馬淵さん
 ];
 const LEVEL_NAMES = ['', '遅い', 'ふつう', '早い', 'とても早い'];
 const SPD_MULT = [1, .82, 1, 1.18, 1.35], ATK_MULT = [1, 1.35, 1, .78, .62];
