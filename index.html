@@ -207,7 +207,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     <div class="dlg-next">▼ タップ／スペースで次へ</div>
   </div>
   <div class="hud-bottom">
-    <label class="chip"><input type="checkbox" id="run"> 走る</label>
+    <label class="chip"><input type="checkbox" id="run" checked> 走る</label>
     <button class="chip" id="zoom">見え方：ふつう</button>
     <button class="chip" id="fs">全画面</button>
     <button class="chip" id="leave">退出</button>
@@ -217,7 +217,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-01f';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-01g';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
