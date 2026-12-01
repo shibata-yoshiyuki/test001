@@ -150,7 +150,7 @@ function storyUI(g) {
       if (g.sc === 'castle' && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
       else if (g.sc[0] === 'v') toast('村の人に話しかけると、冒険のヒントが聞けるかも');
       else if (AREA_KIND[g.sc] === 'maze') toast('迷路だ！ 敵がどんどんわいてくる。奥の出口を目指そう');
-      else if (AREA_KIND[g.sc] === 'mid') toast('武器の番人が眠っている。近づくと目を覚ますぞ（倒さなくても先へ進めます）');
+      else if (AREA_KIND[g.sc] === 'mid') toast('番人が眠っている。近づくと目を覚ますぞ（倒すとケーキとメロンソーダを落とす。倒さなくても先へ進めます）');
     }
     return;
   }
@@ -218,12 +218,6 @@ function doInteract() {
   if (talkTo === 'king') {
     say(kingLines(save.cleared));
     if (!save.talked) { save.talked = true; writeSave(); }
-  } else if (talkTo.gift && !save.weapons.includes(talkTo.gift) && save.cleared >= 3) {   // a present (the heal staff)
-    const w = talkTo.gift;
-    say([{ n: talkTo.n, t: talkTo.giftLine }], () => banner(WEAPONS[w].name + 'を手に入れた！<small>攻撃ボタンを長押ししてしばらく祈ると、まわりの丸の中の仲間（自分も）のライフが1回復／「持ちかえ」かQキーで切りかえ</small>', 4500));
-    save.weapons.push(w); writeSave();
-    if (isHost) { const st = stats.get(me.slot); if (st) st.owned.add(w); }
-    else if (hostConn && hostConn.open) hostConn.send({ t: 'gift', w });
   } else say(talkTo.lines.map(t => ({ n: talkTo.n, t })));
 }
 
@@ -284,16 +278,5 @@ function checkExits(px, py, now) {
 }
 
 // ---- 武器の持ちかえ ----------------------------------------------
-// 持っている武器の一覧
-function ownedWeapons() { return ['knife', ...save.weapons]; }
-// 「持ちかえ」：持っている武器を順番に切りかえ
-function cycleWeapon() {
-  if (mode !== 'story' || safePlace() || performance.now() < (me.castUntil || 0)) return;
-  const list = ownedWeapons(); if (list.length < 2) { toast('まだ持ちかえる武器がありません。ダンジョンの先にいる武器の番人を倒そう'); return; }
-  const w = list[(list.indexOf(me.w) + 1) % list.length];
-  me.w = w; me.equipAt = performance.now();   // (older snapshots from the host still say the old weapon for a moment)
-  if (isHost) { const st = stats.get(me.slot); if (st && st.owned.has(w)) st.weapon = w; syncFromStats(); }
-  else if (hostConn && hostConn.open) hostConn.send({ t: 'equip', w });
-  toast(WEAPONS[w].name + 'に持ちかえた');
-}
-$('swap').addEventListener('click', cycleWeapon);
+// 武器はキャラごとに決まっていて、持ちかえはない（Qキー・ボタンは何もしない）
+function cycleWeapon() {}

@@ -10,7 +10,14 @@
     b.className = 'card'; b.id = 'pick-' + i; b.dataset.i = String(i);
     const cv = document.createElement('canvas'); cv.width = 20; cv.height = 32;
     const sp = document.createElement('span'); sp.textContent = c[1];
-    b.append(cv, sp); box.append(b);
+    const S = charStat(i), dl = document.createElement('dl'); dl.className = 'cstats';
+    for (const [k, v] of [['武器', WEAPONS[S.w].name], ['ライフ', '♥'.repeat(S.life)], ['歩く速度', LEVEL_NAMES[S.spd]], ['攻撃速度', LEVEL_NAMES[S.atk]]]) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v;
+      if (k === 'ライフ') dd.className = 'hearts';
+      dl.append(dt, dd);
+    }
+    const note = document.createElement('small'); note.className = 'cnote'; note.textContent = S.note;
+    b.append(cv, sp, dl, note); box.append(b);
   });
 })();
 
@@ -56,7 +63,7 @@ $('create-story').addEventListener('click', () => createRoom(0, 'story'));
 function renderSaveInfo() {
   const el = $('story-save'); if (!el) return;
   el.replaceChildren();
-  const ws = save.weapons.map(w => WEAPONS[w].name).join('・');
+  const ws = '';
   el.append('あなたのストーリーの記録：' + (save.cleared ? (save.cleared >= LAST_CH ? '全' + LAST_CH + '章クリア！' : '第' + save.cleared + '章までクリア') : 'まだ冒険していません') + (ws ? '／持っている武器：' + ws : '') + '　');
   if (save.cleared || save.weapons.length) {
     const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
@@ -82,7 +89,8 @@ function createRoom(tries, m) {
     loadScene(m === 'story' ? 'castle' : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y;
     stats.get(1).sc = curScene;
-    if (m === 'story') { const st = stats.get(1); st.cleared = save.cleared; st.owned = new Set(['knife', ...save.weapons]); st.chests = new Set(save.chests); st.lm = LIFE_MAX + Math.max(0, Math.min(3, save.hearts | 0)); st.life = st.lm; }
+    setupStat(stats.get(1), me.c, save.hearts);
+    if (m === 'story') { const st = stats.get(1); st.cleared = save.cleared; st.chests = new Set(save.chests); }
     resetGame();
     p.on('connection', onHostConnection);
     enterPlay();
@@ -172,7 +180,7 @@ function endRoom(msg) {
   conns.clear(); others = new Map(); me.held.clear(); target = null; stick = null; ptr = null;
   shots.clear(); sparks = []; stats.clear(); atkHeld = false;
   enemies = new Map(); bossFx = []; game.queue = []; game.phase = 'wait'; lastUI = ''; banner(''); $('mode-chip').textContent = '';
-  Object.assign(me, { life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: 'knife', ammo: 0, fastUntil: 0 });
+  Object.assign(me, { life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), ammo: 0, fastUntil: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true;
   storyPh = ''; renderSaveInfo(); $('bossbar').hidden = true; lastBossKey = '';

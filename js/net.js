@@ -4,6 +4,11 @@
 // players send their own position. In story mode each player only gets news of the place they are in
 // (loaded 6/12: may use anything from the files loaded before it)
 // ================================================================================================
+// 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）を入れる。hearts = ストーリーで見つけたハートの数
+function setupStat(st, c, hearts) {
+  st.c = c; st.weapon = charWeapon(c); st.ammo = 0;
+  st.lm = charLife(c) + (mode === 'story' ? Math.max(0, Math.min(3, hearts | 0)) : 0); st.life = st.lm;
+}
 function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }
 // 親：子が入ってきたとき（P番号を決める・記録を受け取る・子からのメッセージを受け取る）
 function onHostConnection(conn) {
@@ -21,7 +26,7 @@ function onHostConnection(conn) {
     const stt = freshStat(), sv = conn.metadata.sv || {};
     stt.cleared = Math.max(0, Math.min(LAST_CH, sv.c | 0));
     stt.owned = new Set(['knife', ...(Array.isArray(sv.w) ? sv.w.filter(w => STORY_WEAPONS.includes(w)) : [])]);
-    stt.lm = mode === 'story' ? LIFE_MAX + Math.max(0, Math.min(3, sv.h | 0)) : LIFE_MAX; stt.life = stt.lm;   // extra hearts from the forest
+    setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
     stt.chests = new Set(Array.isArray(sv.k) ? sv.k.filter(k => typeof k === 'string').slice(0, 200) : []);
     stt.sc = startSc;
     stats.set(slot, stt);
@@ -38,17 +43,7 @@ function onHostConnection(conn) {
       withMap((sst && sst.sc) || 'island', () => performAttack({ id: String(d.id), slot: rec.slot, w: String(d.w), x: +d.x, y: +d.y, ax: +d.ax || 0, ay: +d.ay || 0 }, conn.peer));
       return;
     }
-    if (d.t === 'gift') {                       // story: the mayor of ひだまり町 hands over the heal staff
-      const st = stats.get(rec.slot);
-      if (mode === 'story' && st && d.w === 'heal' && st.sc === 't1' && (st.cleared || 0) >= 3) st.owned.add('heal');
-      return;
-    }
     if (d.t === 'castx') { const sst = stats.get(rec.slot); withMap((sst && sst.sc) || 'island', () => cancelCast(rec.slot, 'release')); return; }
-    if (d.t === 'equip') {                      // story: switch to a weapon you own
-      const st = stats.get(rec.slot);
-      if (st && st.owned.has(String(d.w))) { st.weapon = String(d.w); syncFromStats(); }
-      return;
-    }
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);
@@ -111,6 +106,29 @@ function sendNote(slot, text) {     // host: a message for one player only
   if (slot === me.slot) { toast(text); return; }
   for (const rec of conns.values()) if (rec.slot === slot && rec.conn.open) rec.conn.send({ t: 'note', text });
 }
+// 親：いやしの杖のキャラ（aura）は、10秒ごとに近くの仲間（自分も）のライフを1回復（対戦では自分だけ）
+const AURA_MS = 10000, AURA_R = 64;
+function stepAuras(now) {
+  for (const [slot, st] of stats) {
+    if (!charStat(st.c).aura || st.down) continue;
+    if (!st.auraAt) st.auraAt = now + AURA_MS;
+    if (now < st.auraAt) continue;
+    st.auraAt = now + AURA_MS;
+    withMap(st.sc || 'island', () => {
+      const src = playerTargets().find(p => p.slot === slot); if (!src) return;
+      const healed = [];
+      for (const p of alivePlayers()) {
+        if (mode === 'pvp' && p.slot !== slot) continue;
+        if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > AURA_R) continue;
+        const s2 = stats.get(p.slot);
+        if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); }
+      }
+      if (!healed.length) return;
+      const m = { t: 'heal', slot, x: Math.round(src.x), y: Math.round(src.y), healed };
+      broadcast(m); if (SC === curScene) onHealFx(m);
+    });
+  }
+}
 // 1秒に約15回：親は全員の状態を計算して送る／子は自分の位置を送る
 function netTick() {
   if (screen !== 'play' || !peer) return;
@@ -132,6 +150,7 @@ function netTick() {
         broadcast(msg); onRespawn(msg);
       });
     }
+    stepAuras(now);
     if (mode === 'coop') withMap('island', () => stepWaves(now));
     else if (mode === 'story') stepAreas(now);
     syncFromStats();

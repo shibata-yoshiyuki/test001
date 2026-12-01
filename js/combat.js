@@ -35,8 +35,9 @@ function fire(aimX, aimY, held) {
   if (dlgOpen) { if (!held) nextLine(); return; }                 // reading: the button turns pages
   if (mode === 'story' && safePlace()) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages
   const now = performance.now();
-  const W = WEAPONS[me.w] || WEAPONS.knife;
-  if (screen !== 'play' || !peer || me.down || now - me.lastShot < W.cd || now < (me.castUntil || 0)) return;
+  me.w = charWeapon(me.c);
+  const W = WEAPONS[me.w];
+  if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w) || now < (me.castUntil || 0)) return;
   if (W.kind === 'heal' && held) return;            // the heal staff starts only on a new press
   if (aimX !== undefined) {
     const n = Math.hypot(aimX, aimY);
@@ -48,7 +49,6 @@ function fire(aimX, aimY, held) {
   if (isHost) performAttack(a, null);
   else {
     attackFx(a);                                   // show it right away
-    if (me.w !== 'knife' && mode !== 'story') { me.ammo--; if (me.ammo <= 0) { me.w = 'knife'; me.ammo = 0; } }
     if (hostConn && hostConn.open) hostConn.send({ t: 'atk', ...a });
   }
 }
@@ -56,10 +56,10 @@ function fire(aimX, aimY, held) {
 function performAttack(a, fromPeer) {
   const st = stats.get(a.slot), now = performance.now();
   if (!st || st.down) return;
-  const wk = WEAPONS[st.weapon] ? st.weapon : 'knife', W = WEAPONS[wk];
-  if (now - st.lastAtk < W.cd * 0.75) return;      // too fast: ignore
+  const wk = charWeapon(st.c), W = WEAPONS[wk];     // every character has its own weapon, for good
+  st.weapon = wk;
+  if (now - st.lastAtk < cdOf(st.c, wk) * 0.75) return;      // too fast: ignore
   st.lastAtk = now;
-  if (wk !== 'knife' && mode !== 'story') { st.ammo--; if (st.ammo <= 0) { st.weapon = 'knife'; st.ammo = 0; } }   // story weapons never run out
   const att = { ...a, w: wk };
   broadcast({ t: 'atk', ...att }, wk === a.w ? fromPeer : null);   // the attacker already drew it, unless the weapon differs
   attackFx(att);
@@ -105,13 +105,12 @@ function releaseCast() {
 }
 // 回復したときの表示（全員のブラウザで動く）
 function onHealFx(d) {
-  if (d.slot === me.slot) { me.castUntil = 0; me.castId = null; }
   const now = performance.now(), healed = Array.isArray(d.healed) ? d.healed : [];
   for (const sl of healed) {
     const p = sl === me.slot ? me : otherBySlot(sl);
     if (p) for (let i = 0; i < 6; i++) sparks.push({ x: (p === me ? me.x : p.dx) + (Math.random() - .5) * 14, y: (p === me ? me.y : p.dy) - 12 - Math.random() * 14, t: now + i * 40, col: '255, 160, 200' });
   }
-  if (healed.includes(me.slot)) toast(d.slot === me.slot ? 'いやしの杖：' + healed.length + '人のライフが1回復した' : slotName(d.slot) + 'のいやしの杖でライフが1回復した');
+  if (healed.includes(me.slot)) toast(d.slot === me.slot ? 'いやしの力：' + healed.length + '人のライフが1回復した' : slotName(d.slot) + 'のいやしの力でライフが1回復した');
 }
 // ナイフ・刀：前の扇形に当たったか
 function resolveMelee(att, W, now) {
@@ -149,20 +148,17 @@ function hitEnemy(e, by, dmg, shotId, keep) {
   if (e.hp <= 0) {
     enemies.delete(e.id); if (st) st.ko++;
     if (T.mid) {                         // drops a weapon to keep (one per person per visit)
-      const pool = CH_POOL[MID_CH[SC]] || PICK_WEAPONS, kst = stats.get(by), fresh = pool.filter(k => !kst || !kst.owned.has(k));
-      const list = fresh.length ? fresh : pool, w = pickOne(list);
-      spawnPickup(w, e.x, e.y, { keep: 1 });
-      if (SC === curScene) toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + WEAPONS[w].name + 'を落とした！');
+      dropItem('food', e.x - 8, e.y); dropItem('drink', e.x + 8, e.y);   // (weapons are fixed per character now)
+      if (SC === curScene) toast(slotName(by) + 'が' + T.name + 'を倒した！ ケーキとメロンソーダを落とした');
     }
     else if (e.boss && mode === 'story') { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x, e.y); }
-    else if (e.boss) { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropWeapon(e.x - 12, e.y); dropWeapon(e.x + 12, e.y); }
+    else if (e.boss) { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x - 12, e.y); dropItem('drink', e.x + 12, e.y); }
     else if (mode === 'story') {                  // story: small enemies never drop weapons
       const r = Math.random();
       if (r < 0.08) dropItem('food', e.x, e.y); else if (r < 0.14) dropItem('drink', e.x, e.y);
     } else {
       const r = Math.random();
-      if (r < 0.06) dropWeapon(e.x, e.y);
-      else if (r < 0.14) dropItem('food', e.x, e.y);
+      if (r < 0.08) dropItem('food', e.x, e.y);
       else if (r < 0.20) dropItem('drink', e.x, e.y);
     }
   }
@@ -262,10 +258,6 @@ function dropAt(key, x, y) {
 function dropWeapon(x, y) { dropAt(randomWeapon(), x, y); }
 function dropItem(key, x, y) { dropAt(key, x, y); }
 function stepPickups(now) {      // host
-  if (mode === 'pvp' && now >= nextPickSpawn) {
-    nextPickSpawn = now + 9000;
-    if ([...pickups.values()].filter(p => WEAPONS[p.w]).length < 3) { const p = randomLandSpot(); spawnPickup(randomWeapon(), p.x, p.y); }
-  }
   if (mode === 'pvp' && now >= nextItemSpawn) {
     nextItemSpawn = now + 12000;
     if ([...pickups.values()].filter(p => ITEMS[p.w]).length < 2) { const p = randomLandSpot(); spawnPickup(Math.random() < .5 ? 'food' : 'drink', p.x, p.y); }

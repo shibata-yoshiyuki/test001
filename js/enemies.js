@@ -4,13 +4,13 @@
 // and the co-op wave mode
 // (loaded 8/12: may use anything from the files loaded before it)
 // ================================================================================================
-function spawnWaveRewards() {   // co-op: one weapon per player when a wave is cleared
+function spawnWaveRewards() {   // co-op: a cake or a melon soda per player when a wave is cleared
   const ps = alivePlayers().length ? alivePlayers() : playerTargets();
   for (let i = 0; i < stats.size; i++) {
     const p = ps[i % ps.length];
     for (let k = 0; k < 20; k++) {
       const a = Math.random() * Math.PI * 2, x = p.x + Math.cos(a) * (24 + Math.random() * 24), y = p.y + Math.sin(a) * (18 + Math.random() * 18);
-      if (canStand(x, y)) { spawnPickup(randomWeapon(), x, y); break; }
+      if (canStand(x, y)) { spawnPickup(Math.random() < .5 ? 'food' : 'drink', x, y); break; }
     }
   }
 }
@@ -60,7 +60,7 @@ function sendBossFx(k, x, y) { const m = { t: 'bfx', k, x: Math.round(x), y: Mat
 function onBossFx(d) {
   bossFx.push({ k: d.k, x: d.x, y: d.y, t: performance.now() });
   if (d.k === 'rage') toast('魔王が怒った！ 攻撃が激しくなる！');
-  if (d.k === 'wake') toast('武器の番人が目を覚ました！ 倒すと武器を落とす');
+  if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
 
 // ---- 武器の番人 ------------------------------------------------------
@@ -338,7 +338,7 @@ function stepWaves(now) {        // host, co-op only
     const anyAlive = [...stats.values()].some(st => !st.down);
     if (!anyAlive && nPlayers) {
       game.phase = 'over'; game.until = now + 6000; game.queue = []; enemies.clear(); pickups.clear();
-      for (const st of stats.values()) { st.weapon = 'knife'; st.ammo = 0; }
+      
       for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
     } else if (game.phase === 'fight' && !game.queue.length && !enemies.size) {
       // all normal enemies gone: the boss comes out alone
@@ -364,7 +364,7 @@ function stepWaves(now) {        // host, co-op only
   } else if ((game.phase === 'over' || game.phase === 'win') && now >= game.until) {
     // start a new run from WAVE 1
     reviveAll(now); game.wave = 1; game.phase = 'rest'; game.until = now + 3000; game.startAt = now; pickups.clear();
-    for (const st of stats.values()) { st.ko = 0; st.weapon = 'knife'; st.ammo = 0; st.life = lifeMaxOf(st); }
+    for (const st of stats.values()) { st.ko = 0; st.life = lifeMaxOf(st); }
   }
 }
 // その場所の敵の数

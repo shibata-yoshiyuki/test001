@@ -42,6 +42,12 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; margin: 
 }
 .card:hover, .card.last { border-color: var(--accent); }
 .card canvas { width: 60px; height: 96px; image-rendering: pixelated; background: #46663f; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.cstats { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; margin: 0; font-weight: 400; font-size: .78rem; text-align: left; width: 100%; }
+.cstats dt { color: var(--muted); }
+.cstats dd { margin: 0; }
+.cstats .hearts { color: #e5484d; letter-spacing: .05em; }
+.cnote { width: 100%; font-weight: 400; font-size: .72rem; color: var(--muted); line-height: 1.4; text-align: left; }
 .lobby { display: grid; gap: 18px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .btn {
@@ -162,7 +168,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
           <button class="btn primary" id="create-coop">協力モードで作る</button>
           <button class="btn primary" id="create">対戦モードで作る</button>
         </div>
-        <p class="sub">ストーリー：王様の頼みで北の魔王を倒しに行きます。お城から村・草原・森…と歩いて進みます（全4章。みんな別々の場所にいてもOK。進み具合はこのブラウザに保存）。協力：押し寄せる敵のウェーブをみんなで倒します。対戦：プレイヤー同士で撃ち合います。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
+        <p class="sub">ストーリー：王様の頼みで北の魔王を倒しに行きます。お城から村・草原・森…と歩いて進みます（全4章。みんな別々の場所にいてもOK。進み具合はこのブラウザに保存）。協力：押し寄せる敵のウェーブをみんなで倒します。対戦：プレイヤー同士で撃ち合います。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
         <p class="sub" id="story-save"></p>
       </div>
       <div>
@@ -210,7 +216,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-11-27g';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-01a';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

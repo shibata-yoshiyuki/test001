@@ -149,7 +149,7 @@ function frame(now) {
     cardCtx.forEach((c, i) => { c.clearRect(0, 0, FW, FH); if (imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
   }
   if (screen === 'play') {
-    const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1);
+    const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1) * SPD_MULT[charStat(me.c).spd];   // each character walks at its own speed
     // input priority: keys / pad  >  stick  >  tap target
     let vx = 0, vy = 0, step = speed * dt, dir = null;
     const prevX = me.x, prevY = me.y;
@@ -210,9 +210,9 @@ function frame(now) {
       else if (inTown) { $('atk-name').textContent = talkTo === 'well' ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
-        $('atk-ammo').textContent = me.w === 'knife' ? '近くだけ' : me.w === 'heal' ? (now < (me.castUntil || 0) ? '祈り中…' : '長押しで祈る') : mode === 'story' ? 'ずっと使える' : 'のこり ' + me.ammo;
+        $('atk-ammo').textContent = '攻撃';
       }
-      $('swap').hidden = !(mode === 'story' && !inTown && save.weapons.length > 0);
+      $('swap').hidden = true;   // (weapons are fixed per character)
     }
     { // the boss's life bar (a real boss in this place only, not a mid-boss)
       let bo = null; for (const e of enemies.values()) if (e.boss && (!isHost || e.sc === curScene)) { bo = e; break; }
@@ -269,7 +269,7 @@ function frame(now) {
         continue;
       }
       const v = Math.hypot(sh.vx, sh.vy) || 1, ux = sh.vx / v, uy = sh.vy / v;
-      const col = sh.proj === 'enemy' ? ENEMY_BULLET : sh.proj === 'orbR' ? '#ff5a4f' : sh.proj === 'orbG' ? '#5fe07a' : (SLOT_COLORS[sh.slot - 1] || '#fff');
+      const col = sh.proj === 'enemy' ? ENEMY_BULLET : sh.proj === 'orbR' ? '#ff5a4f' : sh.proj === 'orbG' ? '#5fe07a' : sh.proj === 'orbP' ? '#ff8fc8' : (SLOT_COLORS[sh.slot - 1] || '#fff');
       ctx.fillStyle = col;
       ctx.globalAlpha = .45; ctx.fillRect(Math.round(sx - ux * 5) - 1, Math.round(sy - 12 - uy * 5) - 1, 3, 3);
       ctx.globalAlpha = 1;
@@ -388,7 +388,7 @@ function frame(now) {
       const kind = FIELD_CH[ex.to] ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
       drawables.push({ y: sy, draw: () => {
         const name = PLACE_NAME[ex.to] || '', locked = ex.need && save.cleared < ex.need;
-        ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '武器の番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
+        ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
         const tw = Math.max(34, wOf(name) + 6, label ? wOf(label) + 6 : 0);
         const top = kind ? 10 : 0;                       // marked signs have a second row on top
         ctx.fillStyle = '#5a3d22'; ctx.fillRect(sx - 1, sy - 12, 2, 12);

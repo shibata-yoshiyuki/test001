@@ -21,10 +21,31 @@ const WEAPONS = {
   hammer: { name: '大ハンマー', icon: 'big_hammer',        kind: 'slam', radius: 50, delay: 260, cd: 1000, dmg: 3 },
   red:    { name: '赤い杖',     icon: 'red_magic_staff',   kind: 'shot', spd: 170, rng: 150, cd: 500, dmg: 0.5, spread: [-0.3, 0, 0.3], proj: 'orbR' },
   green:  { name: '緑の杖',     icon: 'green_magic_staff', kind: 'shot', spd: 125, rng: 260, cd: 450, dmg: 0.5, homing: true, proj: 'orbG' },
-  // いやしの杖：ボタンを押し続けてしばらく祈る（長さは cast）（その間は動けない）→ まわりの丸の中にいる仲間（自分も）をライフ1回復。
-  // 途中でボタンを離すか、攻撃を受けると失敗。終わればすぐまた使える
-  heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'heal', cast: 4000, radius: 56, cd: 300, dmg: 0 },
+  fist:   { name: 'げんこつ',   icon: 'knife',             kind: 'melee', reach: 24, arc: 1.1, cd: 320, dmg: 1 },
+  // いやしの杖：ピンクの弾を撃つ。持っているキャラは、近くの仲間（自分も）のライフを10秒ごとに1回復する（CHAR_STATS の aura）
+  heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
 };
+// キャラごとの特性：武器（固定）・ライフ・歩く速度・攻撃速度（1 遅い 2 ふつう 3 早い 4 とても早い）
+// CHARS と同じ順番。aura = 近くの仲間を回復する
+const CHAR_STATS = [
+  { w: 'katana', life: 3, spd: 2, atk: 2, note: '刀で前をなぎ払う。何でもこなせる' },          // 柴田さん
+  { w: 'red',    life: 3, spd: 2, atk: 2, note: '3方向に弾を撃つ。囲まれても強い' },          // サイバー
+  { w: 'green',  life: 2, spd: 3, atk: 2, note: '敵を追いかける弾。ねらわなくても当たる' },    // ヤミさん
+  { w: 'hammer', life: 5, spd: 1, atk: 1, note: 'ライフが多い力持ち。周り全部をたたく' },      // 北村さん
+  { w: 'heal',   life: 3, spd: 2, atk: 2, note: '近くの仲間のライフを10秒ごとに1回復', aura: true },   // 山田さん
+  { w: 'bow',    life: 2, spd: 2, atk: 3, note: '遠くまで届く矢。敵を貫く' },                  // 新藤さん
+  { w: 'fist',   life: 4, spd: 2, atk: 4, note: 'げんこつの連打。近づいて戦う' },              // 武田さん
+  { w: 'axe',    life: 3, spd: 3, atk: 2, note: '投げた斧がブーメランのように戻る' },          // 菊地さん
+  { w: 'knife',  life: 3, spd: 4, atk: 3, note: 'とても足が速い。すばやく切りこむ' },          // 馬淵さん
+];
+const LEVEL_NAMES = ['', '遅い', 'ふつう', '早い', 'とても早い'];
+const SPD_MULT = [1, .82, 1, 1.18, 1.35], ATK_MULT = [1, 1.35, 1, .78, .62];
+// キャラ c の特性
+const charStat = c => CHAR_STATS[c] || CHAR_STATS[0];
+// キャラ c の武器・ライフの上限・攻撃の間かく
+const charWeapon = c => charStat(c).w;
+const charLife = c => charStat(c).life;
+const cdOf = (c, w) => (WEAPONS[w] || WEAPONS.knife).cd * ATK_MULT[charStat(c).atk];
 const PICK_WEAPONS = ['bow', 'axe', 'katana', 'hammer', 'red', 'green'];   // weapons that can lie on the ground / be dropped
 const STORY_WEAPONS = [...PICK_WEAPONS, 'heal'];                          // weapons a story save may hold (the heal staff is a gift)
 const WEAPON_USES = 20;
