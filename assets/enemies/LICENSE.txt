@@ -11,3 +11,8 @@
 色を変えて作ったもの（新ストーリー・炎の地方）:
   fire_demon.png : big_demon をオレンジ・黄色に色変え（炎の魔人）
   fire_slime.png : swampy をオレンジ・赤に色変え（炎のスライム）
+  golem.png       : ogre を鉄色に色変え（からくり巨兵）
+  spark_slime.png : swampy を黄色に色変え（雷のスライム）
+  aqua_slime.png  : swampy を青に色変え（水のスライム・大海スライム）
+  roc.png         : 大怪鳥。素材集の絵ではなく、tools/gen_enemies.py で描いたオリジナル
+  （色変えと大怪鳥は tools/gen_enemies.py で作れます： python3 tools/gen_enemies.py assets/enemies ）

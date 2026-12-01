@@ -4,6 +4,20 @@
 // (loaded 11/12: may use anything from the files loaded before it)
 // ================================================================================================
 
+// ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
+// 風の山道の風：7秒ごとに向きが変わる（最初の1.5秒はおさまっていて、次の向きを矢印で予告）。時計から決めるので全員同じ
+function windNow() {
+  const S = SCENES[curScene]; if (mode !== 'story' || !S || !S.wind) return null;
+  const t = Date.now(), k = Math.floor(t / 7000), ph = (t % 7000) / 1000, dirs = [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 0], [-1, 0]];
+  const d = dirs[(Math.imul(k, 2654435761) >>> 0) % dirs.length];
+  return { dx: d[0], dy: d[1], on: ph >= 1.5 };
+}
+// 自分を流す（立てる所だけ）
+function drift(vx, vy, dt) {
+  const mx = vx * dt, my = vy * dt;
+  if (canStand(me.x + mx, me.y)) me.x += mx;
+  if (canStand(me.x, me.y + my)) me.y += my;
+}
 // ---- 描く部品 ----------------------------------------------------
 function pushObstacleDrawables(list) {     // only those near the screen
   const x0 = Math.floor(camX / TILE) - 1, y0 = Math.floor(camY / TILE) - 1;
@@ -37,6 +51,60 @@ function drawWaves(now) {   // little moving highlights on visible sea tiles
     ctx.fillRect(wx, wy, 4, 1); ctx.fillRect(wx + 1, wy - 1, 2, 1);
   }
 }
+// 雷の遺跡の暗さ：人のまわりだけ見える
+const darkCv = document.createElement('canvas');
+function drawDark(list, now) {
+  if (darkCv.width !== VW || darkCv.height !== VH) { darkCv.width = VW; darkCv.height = VH; }
+  const g = darkCv.getContext('2d');
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH); g.fillStyle = 'rgba(6, 4, 10, .86)'; g.fillRect(0, 0, VW, VH);
+  g.globalCompositeOperation = 'destination-out';
+  const hole = (x, y, r) => { const gr = g.createRadialGradient(x - camX, y - camY, r * .35, x - camX, y - camY, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x - camX, y - camY, r, 0, Math.PI * 2); g.fill(); };
+  for (const p of list) hole(p.x, p.y - 12, 100 + Math.sin(now / 300 + p.slot) * 3);
+  for (const e of enemies.values()) if (ENEMY_TYPES[e.type].key === 'spark_slime') hole(isHost ? e.x : e.dx, (isHost ? e.y : e.dy) - 6, 22);   // the thunder slimes glow
+  ctx.drawImage(darkCv, camX, camY);
+}
+// 滝の裏の洞窟の流れ：流れる向きに白いすじが動く
+function drawFlow(now) {
+  const x0 = Math.floor(camX / TILE) - 1, x1 = Math.ceil((camX + VW) / TILE) + 1, y0 = Math.max(0, Math.floor(camY / TILE)), y1 = Math.min(MAP_H, Math.ceil((camY + VH) / TILE) + 1);
+  ctx.fillStyle = 'rgba(230, 248, 255, .75)';
+  for (let y = y0; y < y1; y++) { const d = FLOW[y]; if (!d) continue;
+    for (let x = x0; x < x1; x++) { if (x < 0 || x >= MAP_W || !land[y][x] || beach[y][x]) continue;
+      const ph = ((now / 1000 * d * 46 / TILE + x + (y % 2) * .5) % 1 + 1) % 1; ctx.fillRect(Math.round(x * TILE + ph * TILE), y * TILE + 4 + (x % 2) * 6, 4, 1); } }
+}
+// 風の山道の風：画面を流れるすじと、上の矢印（おさまっている間は次の向きを予告）
+function drawWind(w, now) {
+  ctx.save();
+  if (w.on) {
+    ctx.strokeStyle = 'rgba(240, 250, 255, .55)'; ctx.lineWidth = 1;
+    for (let i = 0; i < 28; i++) {
+      const h = (i * 2654435761 >>> 0), sp = 220 + h % 120, t = now / 1000 * sp;
+      const len = VW + VH, a = ((h % 997) + t) % len, b = (h >>> 10) % (w.dx ? VH : VW);
+      const x = w.dx ? (w.dx > 0 ? a : len - a) - VH / 2 : b, y = w.dx ? b : (w.dy > 0 ? a : len - a) - VW / 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - w.dx * 14, y - w.dy * 14); ctx.stroke();
+    }
+  }
+  const cx = VW / 2, cy = Math.round(VH * .2), ang = Math.atan2(w.dy, w.dx);
+  ctx.globalAlpha = w.on ? .9 : .4 + .5 * ((now / 200 | 0) % 2);
+  ctx.translate(cx, cy); ctx.rotate(ang);
+  ctx.fillStyle = '#1b2a33'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-6, -10); ctx.lineTo(-2, 0); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = w.on ? '#bff3ff' : '#ffffff'; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-4, -7); ctx.lineTo(-1, 0); ctx.lineTo(-4, 7); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// 雷の町の時計塔（聞いていると黄色く光る）
+function drawTower(d, now) {
+  const x = Math.round(d.x), y = Math.round(d.y), known = infoKnown(d.info);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 17, y - 2, 34, 4);
+  ctx.fillStyle = '#3a3446'; ctx.fillRect(x - 15, y - 62, 30, 62);
+  ctx.fillStyle = '#a59d8f'; ctx.fillRect(x - 14, y - 61, 28, 60);
+  ctx.fillStyle = '#8b8478'; for (let r = 0; r < 10; r++) ctx.fillRect(x - 14, y - 56 + r * 6, 28, 1);
+  ctx.fillStyle = '#46546a'; for (let i = 0; i < 9; i++) ctx.fillRect(x - 17 + i, y - 70 - i, 34 - i * 2, 1);   // roof
+  ctx.fillStyle = '#f4f0e2'; ctx.beginPath(); ctx.arc(x, y - 46, 8, 0, Math.PI * 2); ctx.fill();           // clock
+  ctx.strokeStyle = '#3a3446'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - 46, 8, 0, Math.PI * 2); ctx.stroke();
+  const a = now / 4000; ctx.beginPath(); ctx.moveTo(x, y - 46); ctx.lineTo(x + Math.cos(a) * 6, y - 46 + Math.sin(a) * 6); ctx.moveTo(x, y - 46); ctx.lineTo(x, y - 51); ctx.stroke();
+  ctx.fillStyle = '#4a321d'; ctx.fillRect(x - 6, y - 16, 12, 16); ctx.fillStyle = known ? ((now / 200 | 0) % 2 ? '#ffe14a' : '#d8b020') : '#2b1d12'; ctx.fillRect(x - 4, y - 14, 8, 14);
+  if (known) { ctx.save(); ctx.globalAlpha = .3 + .2 * Math.sin(now / 220); ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.ellipse(x, y + 2, 22, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 84 - b, 3, 6); ctx.fillRect(x - 1, y - 76 - b, 3, 2); }
+}
 const HEART = ['01010', '11111', '11111', '01110', '00100'];
 // メロンソーダ中の足あと
 function drawSpeedTrail(x, y, now) {
@@ -62,7 +130,7 @@ function drawEnemy(e, x, y, now) {
   const w = T.fw * sc, h = T.fh * sc, dx = Math.round(x - w / 2), dy = Math.round(y - h) - lift;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(Math.round(x - D.hw), Math.round(y) - 1, Math.round(D.hw * 2), 2);
   if (e.boss) {
-    if (T.key === 'goblin' && act === 1) {       // dash warning line
+    if ((T.key === 'goblin' || T.key === 'roc') && act === 1) {       // dash warning line
       ctx.save(); ctx.globalAlpha = .35 + .35 * ((now / 80 | 0) % 2); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + Math.cos(e.ang) * 150, y - 8 + Math.sin(e.ang) * 150); ctx.stroke(); ctx.restore();
     }
@@ -178,6 +246,11 @@ function frame(now) {
       me.t += dt * (run ? 12 : 8);
     }
     if (!me.m) me.t = 0;
+    if (!me.down && mode === 'story') {
+      const w = windNow(); if (w && w.on) drift(w.dx * 38, w.dy * 38, dt);                       // the mountain wind
+      const fr = FLOW[Math.floor(me.y / TILE)]; if (fr) drift(fr * 46, 0, dt);                      // a stream in the cave
+      if (me.gust && now < me.gust.until) drift(me.gust.vx, me.gust.vy, dt);                      // blown by the big bird
+    }
     if (!canStand(me.x, me.y)) { const sp = spawnPoint(me.slot); me.x = sp.x; me.y = sp.y; }   // safety net: never stuck in the sea
     checkExits(prevX, prevY, now);
     camX = Math.round(me.x - VW / 2); camY = Math.round(me.y - 16 - VH / 2);
@@ -203,14 +276,16 @@ function frame(now) {
       if (KING && Math.hypot(me.x - KING.x, me.y - KING.y) < 36) { interact = 'talk'; talkTo = 'king'; best = 0; }
       for (const n of NPCS) { if (!npcShown(n)) continue; const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
       if (WELL && Math.hypot(me.x - WELL.x, me.y - WELL.y) < Math.min(best, 28)) { interact = 'talk'; talkTo = 'well'; }
+      for (const d of DOORS) if (Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
     }
     const inTown = mode === 'story' && safePlace();
     const relics = mode === 'story' ? ownedRelics() : [];
-    const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + (talkTo === 'well') + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
+    const look = talkTo === 'well' || !!(talkTo && talkTo.door);
+    const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
-      else if (inTown) { $('atk-name').textContent = talkTo === 'well' ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
+      else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
@@ -286,13 +361,21 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    bossFx = bossFx.filter(b => now - b.t < (b.k === 'mark' ? 1000 : 450));
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380 };
+    bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
-      if (b.k === 'mark') {                       // a torch is about to land here
-        const q = Math.max(0, Math.min(1, (now - b.t) / 1000));
+      if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
+        const q = Math.max(0, Math.min(1, (now - b.t) / 1000)), r = b.r || 26;
         ctx.save(); ctx.globalAlpha = .25 + .35 * q + .15 * ((now / 90 | 0) % 2);
-        ctx.fillStyle = '#ff5a2a'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 26, 18, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1; ctx.strokeStyle = '#ffd34a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(b.x, b.y, 26 * q, 18 * q, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = b.c || '#ff5a2a'; ctx.beginPath(); ctx.ellipse(b.x, b.y, r, r * .7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(b.x, b.y, r * q, r * .7 * q, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore(); continue;
+      }
+      if (b.k === 'tmark' || b.k === 'zap') continue;   // the ruins' floor: drawn on top of the dark (below)
+      if (b.k === 'zapring') {                    // thunder treasure: lightning all around
+        const p = (now - b.t) / 380; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, b.r * (.4 + .6 * p), b.r * .7 * (.4 + .6 * p), 0, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + b.t, rr = b.r * (.4 + .6 * p); ctx.fillStyle = '#fff6b0'; ctx.fillRect(Math.round(b.x + Math.cos(a) * rr) - 1, Math.round(b.y - 8 + Math.sin(a) * rr * .7) - 6, 2, 8); }
         ctx.restore(); continue;
       }
       const p = Math.max(0, (now - b.t) / 450);
@@ -300,6 +383,8 @@ function frame(now) {
       if (b.k === 'boom') {
         for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 4 + 24 * p; ctx.fillStyle = i % 2 ? '#ffd34a' : '#ff6a2a'; ctx.fillRect(Math.round(b.x + Math.cos(a) * r) - 2, Math.round(b.y - 6 + Math.sin(a) * r * .7) - 2, 4, 4); }
       }
+      else if (b.k === 'gust') { ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 2; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r0 = 14 + 70 * p; ctx.beginPath(); ctx.moveTo(b.x + Math.cos(a) * r0, b.y - 16 + Math.sin(a) * r0 * .7); ctx.lineTo(b.x + Math.cos(a) * (r0 + 14), b.y - 16 + Math.sin(a) * (r0 + 14) * .7); ctx.stroke(); } }
+      else if (b.k === 'aheal') { ctx.fillStyle = '#7fd8ff'; for (let i = 0; i < 6; i++) ctx.fillRect(Math.round(b.x - 15 + i * 6), Math.round(b.y - 30 - p * 20 - (i % 2) * 6), 3, 3); }
       else if (b.k === 'quake') { ctx.strokeStyle = '#d7ff8a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(b.x, b.y, 10 + 40 * p, (10 + 40 * p) * .6, 0, 0, Math.PI * 2); ctx.stroke(); }
       else if (b.k === 'tele' || b.k === 'summon' || b.k === 'rage') {
         ctx.fillStyle = b.k === 'summon' ? '#cfd8ff' : '#c45cff';
@@ -331,13 +416,13 @@ function frame(now) {
         }
       } else if (f.kind === 'melee') {
         const p = k / 170, r = W.reach * (f.ch ? 1.3 : 1) * (0.65 + 0.35 * p);
-        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? '#ff9a3a' : f.w === 'katana' ? '#d8f6ff' : '#ffffff'; ctx.lineWidth = f.ch ? 5 : f.w === 'katana' ? 3 : 2;
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? 'rgb(' + relicOf(f.ch, 'col', '255, 154, 58') + ')' : f.w === 'katana' ? '#d8f6ff' : '#ffffff'; ctx.lineWidth = f.ch ? 5 : f.w === 'katana' ? 3 : 2;
         const a0 = f.base - W.arc, a1 = f.base - W.arc + (W.arc * 2) * Math.min(1, p * 1.8);
         ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
       } else if (k >= W.delay) {
         const p = (k - W.delay) / 260;
         const rr = W.radius * (f.ch ? 1.3 : 1) * (0.3 + 0.7 * p);
-        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? '#ff9a3a' : '#ffe9a8'; ctx.lineWidth = f.ch ? 5 : 3;
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = f.ch ? 'rgb(' + relicOf(f.ch, 'col', '255, 154, 58') + ')' : '#ffe9a8'; ctx.lineWidth = f.ch ? 5 : 3;
         ctx.beginPath(); ctx.ellipse(cx, cy + 10, rr, rr * .6, 0, 0, Math.PI * 2); ctx.stroke();
       } else {                     // wind-up: hammer raised
         const im = W_IMGS.big_hammer;
@@ -377,6 +462,7 @@ function frame(now) {
         ctx.fillStyle = 'rgba(60, 60, 60, .45)'; ctx.fillRect(fx + 1, Math.round(H.y - 50 - ((now / 60 + i * 13) % 30)), 3, 3);
       }
     } }); }
+    for (const d of DOORS) drawables.push({ y: d.y, draw: () => drawTower(d, now) });
     if (WELL) drawables.push({ y: WELL.y, draw: () => {
       const x = WELL.x, y = WELL.y, open = save.cleared >= KEY_CH;
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 9, y - 1, 18, 2);
@@ -454,6 +540,12 @@ function frame(now) {
       ctx.restore();
     } });
     drawables.sort((a, b) => a.y - b.y).forEach(d => d.draw());
+    if (mode === 'story' && SCENES[curScene].dark) drawDark(list, now);
+    for (const b of bossFx) {                       // the ruins' floor: yellow lines, then lightning
+      if (b.k === 'tmark') { const q = (now - b.t) / 1100; ctx.fillStyle = 'rgba(255, 225, 74, ' + (.2 + .4 * q + .2 * ((now / 80 | 0) % 2)).toFixed(2) + ')'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); }
+      else if (b.k === 'zap') { const p = (now - b.t) / 450; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 3, b.y - 26); ctx.lineTo(b.x + 3, b.y - 14); ctx.lineTo(b.x - 2, b.y - 10); ctx.lineTo(b.x + 2, b.y + 2); ctx.stroke(); ctx.fillStyle = 'rgba(255, 225, 74, .5)'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); ctx.restore(); }
+    }
+    if (FLOW.length) drawFlow(now);
     sparks = sparks.filter(sp => now - sp.t < 300);
     for (const sp of sparks) {
       const k = (now - sp.t) / 300, r = 3 + k * 7;
@@ -461,6 +553,7 @@ function frame(now) {
       for (let a = 0; a < 8; a++) ctx.fillRect(Math.round(sp.x + Math.cos(a * Math.PI / 4) * r) - 1, Math.round(sp.y + Math.sin(a * Math.PI / 4) * r) - 1, 2, 2);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);                               // screen space
+    { const w = windNow(); if (w) drawWind(w, now); }
     if (stick) {    // virtual stick
       ctx.save();
       ctx.globalAlpha = .55; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;

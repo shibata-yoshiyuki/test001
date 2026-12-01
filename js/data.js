@@ -23,6 +23,7 @@ const WEAPONS = {
   green:  { name: '緑の杖',     icon: 'green_magic_staff', kind: 'shot', spd: 125, rng: 260, cd: 450, dmg: 0.5, homing: true, proj: 'orbG' },
   fist:   { name: 'げんこつ',   icon: 'knife',             kind: 'melee', reach: 24, arc: 1.1, cd: 320, dmg: 1 },
   // いやしの杖：ピンクの弾を撃つ。持っているキャラは、近くの仲間（自分も）のライフを10秒ごとに1回復する（CHAR_STATS の aura）
+  windblade: { name: '風の刃', icon: 'knife', kind: 'shot', spd: 190, rng: 210, cd: 0, dmg: 2, pierce: true, proj: 'wind' },   // only from a charged attack with the wind treasure
   heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
 };
 // キャラごとの特性：武器（固定）・ライフ・歩く速度・攻撃速度（1 遅い 2 ふつう 3 早い 4 とても早い）
@@ -73,6 +74,10 @@ const ENEMY_TYPES = [
   { key: 'orc_warrior', name: 'オーク兵',     hp: 2,  spd: 34, fw: 16, fh: 23, sc: 1, hw: 5,  hh: 16 },   // 9: attacks the town
   { key: 'fire_demon',  name: '炎の魔人',     hp: 30, spd: 20, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },   // 10: boss of 炎の神殿
   { key: 'fire_slime',  name: '炎のスライム', hp: 2,  spd: 30, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 11: 溶岩洞
+  { key: 'roc',         name: '大怪鳥',       hp: 30, spd: 30, fw: 32, fh: 32, sc: 2, hw: 20, hh: 46, boss: true },   // 12: boss of 風の神殿
+  { key: 'golem',       name: 'からくり巨兵', hp: 30, spd: 16, fw: 32, fh: 36, sc: 2, hw: 20, hh: 52, boss: true },   // 13: boss of 遺跡の奥
+  { key: 'aqua_slime',  name: '水のスライム', hp: 2,  spd: 26, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 14: 滝の裏の洞窟 (and, made big, the boss of 水の神殿)
+  { key: 'spark_slime', name: '雷のスライム', hp: 2,  spd: 36, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 15: 雷の遺跡
 ];
 const ENEMY_IMGS = ENEMY_TYPES.map(t => { const im = new Image(); im.src = 'assets/enemies/' + t.key + '.png'; return im; });
 const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
@@ -82,6 +87,7 @@ const BOSS_NAMES = ['キングスライム', 'ゴブリンキング', 'ガイコ
 const BOSS_HP = [14, 16, 20, 16, 48];   // 北の魔王 (index 4) is the toughest
 BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
 BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
+BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42;
 const WAVE_BOSS = [0, 1, 2, 4];   // wave 1..4 -> enemy type (wave 4 = 魔王, the last boss)
 // 協力モード：WAVEごとのボスの種類
 function bossTypeFor(w) { return WAVE_BOSS[(w - 1) % WAVE_BOSS.length]; }

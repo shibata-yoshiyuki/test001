@@ -10,16 +10,18 @@ function addShot(d, trusted) {
   if (shots.has(id)) return null;
   let W;
   if (slot === 0) { if (!trusted) return null; W = { spd: +d.spd || 80, rng: +d.rng || 200, dmg: 1, proj: 'enemy' }; }
-  else { if (!(slot >= 1 && slot <= MAX)) return null; W = WEAPONS[d.w]; if (!W || W.kind !== 'shot') return null; }
+  else { if (!(slot >= 1 && slot <= MAX)) return null; W = WEAPONS[d.w]; if (!W || W.kind !== 'shot' || (d.w === 'windblade' && !d.ch)) return null; }
   const v = Math.hypot(+d.vx, +d.vy) || 1;
   const sh = { id, sc: d.sc || SC, slot, w: slot === 0 ? 'enemy' : d.w, x: +d.x, y: +d.y, vx: d.vx / v * W.spd, vy: d.vy / v * W.spd, dist: 0,
-    spd: W.spd * (d.ch ? 1.15 : 1), rng: W.rng * (d.ch ? 1.2 : 1), dmg: W.dmg * chargeMult(d.ch), ch: d.ch && RELICS[d.ch] ? d.ch : '', pierce: !!W.pierce || !!d.ch, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
+    spd: W.spd * relicOf(d.ch, 'spd', 1), rng: W.rng * relicOf(d.ch, 'rng', 1), dmg: W.dmg * chargeMult(d.ch), ch: relicOf(d.ch, 'name', '') ? d.ch : '', pierce: !!W.pierce || !!d.ch, homing: !!W.homing, boom: !!W.boomerang, back: false, hits: new Set(), proj: W.proj, spin: 0 };
   if (!isFinite(sh.x) || !isFinite(sh.y)) return null;
   shots.set(id, sh);
   return sh;
 }
 // ため攻撃の威力の倍率（秘宝なしは1）
-function chargeMult(ch) { return ch && typeof RELICS !== 'undefined' && RELICS[ch] ? RELICS[ch].mult : 1; }
+function chargeMult(ch) { return relicOf(ch, 'mult', 1); }
+// 秘宝の設定の値（秘宝なし・知らない名前なら def）
+function relicOf(ch, key, def) { const R = ch && typeof RELICS !== 'undefined' && RELICS[ch]; return R && R[key] !== undefined ? R[key] : def; }
 // draw / spawn what an attack looks like (everyone runs this; the host also decides the hits)
 function attackFx(a) {
   const W = WEAPONS[a.w]; if (!W) return;
@@ -30,7 +32,11 @@ function attackFx(a) {
       const c = Math.cos(base + da), sn = Math.sin(base + da);
       addShot({ id: a.id + ':' + a.w + ':' + i, slot: a.slot, w: a.w, x: a.x + c * 8, y: a.y + sn * 6, vx: c, vy: sn, ch: a.ch });
     });
-  } else fx.push({ kind: W.kind, w: a.w, slot: a.slot, x: a.x, y: a.y, base, t: now, sc: SC, ch: a.ch });
+  } else {
+    fx.push({ kind: W.kind, w: a.w, slot: a.slot, x: a.x, y: a.y, base, t: now, sc: SC, ch: a.ch });
+    if (relicOf(a.ch, 'blade', false)) addShot({ id: a.id + ':wb', slot: a.slot, w: 'windblade', x: a.x + Math.cos(base) * 8, y: a.y + Math.sin(base) * 6, vx: Math.cos(base), vy: Math.sin(base), ch: a.ch });   // wind: a blade flies from a close-in weapon
+  }
+  if (relicOf(a.ch, 'zap', 0)) bossFx.push({ k: 'zapring', x: a.x, y: a.y, r: relicOf(a.ch, 'zap', 0), t: now });
   if (a.ch && RELICS[a.ch]) for (let i = 0; i < 8; i++) sparks.push({ x: a.x + (Math.random() - .5) * 18, y: a.y - 10 - Math.random() * 16, t: now + i * 25, col: RELICS[a.ch].col });
 }
 // 攻撃ボタン（会話中は文を進める／村では話しかける）
@@ -83,6 +89,21 @@ function performAttack(a, fromPeer) {
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
+  if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
+    const p = playerTargets().find(q => q.slot === a.slot);
+    if (p && mode !== 'pvp') for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true); }
+  }
+  if (ch && RELICS[ch].heal && now - (st.lastWaterHeal || -1e9) > RELICS[ch].healCd) {   // water: heal friends around you (now and then)
+    st.lastWaterHeal = now;
+    const src = playerTargets().find(q => q.slot === a.slot), healed = [];
+    if (src) for (const p of alivePlayers()) {
+      if (mode === 'pvp' && p.slot !== a.slot) continue;
+      if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].heal) continue;
+      const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); }
+    }
+    const m = { t: 'heal', slot: a.slot, x: Math.round(a.x), y: Math.round(a.y), healed };
+    if (healed.length) { broadcast(m); if (SC === curScene) onHealFx(m); }
+  }
   if (W.kind === 'melee') resolveMelee(att, W2, now);
   else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W2)), W.delay); }
   else if (W.kind === 'heal') { const sc = SC; st.castUntil = now + W.cast; st.castId = att.id; setTimeout(() => withMap(sc, () => resolveHeal(att, W)), W.cast); }

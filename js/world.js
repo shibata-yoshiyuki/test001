@@ -30,14 +30,14 @@ function randomLandSpot() {          // somewhere walkable in the active map (SC
 let land = [], beach = [], obst = [], reach = [];     // obst: 0 none, 1 low (rock...), 2 tall (tree...), 3 invisible block
 const world = document.createElement('canvas');
 let curScene = '', THEME = THEMES.grass, LAIR = null, KING = null, DOOR = null, PORTAL = null;
-let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], WELL = null, CHEST_SPOTS = [];   // SC = the place being drawn or simulated right now
+let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], WELL = null, CHEST_SPOTS = [], DOORS = [], FLOW = [];   // DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
 // every place's map is kept as data so the host can run several places at once
 const MAPS = {};
 
 // ---- 場所ごとのマップ --------------------------------------------
 // 今のマップの中身をまとめて取り出す／戻す（親がほかの場所を動かすときに使う）
-function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, THEME, SC }; }
-function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, THEME, SC } = M); }
+function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, DOORS, FLOW, THEME, SC }; }
+function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, DOORS, FLOW, THEME, SC } = M); }
 // その場所のマップ（なければ作って覚えておく）
 function getMap(sc) {
   if (!SCENES[sc]) sc = 'island';
@@ -84,7 +84,7 @@ function buildWorld(sc, paint) {
   MAP_W = S.w; MAP_H = S.h; WORLD_W = MAP_W * TILE; WORLD_H = MAP_H * TILE;
   land = []; beach = []; obst = []; reach = [];
   LAIR = KING = DOOR = null; PORTAL = { x: WORLD_W / 2, y: WORLD_H / 2 - 4 * TILE };
-  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; WELL = null; CHEST_SPOTS = [];
+  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; WELL = null; CHEST_SPOTS = []; DOORS = []; FLOW = [];
   if (paint) { world.width = WORLD_W; world.height = WORLD_H; }
   if (S.hall) { buildHall(S, paint); return; }
   if (S.village) { buildVillage(sc, S, paint); return; }
@@ -136,6 +136,7 @@ function buildWorld(sc, paint) {
     }
   }
   }
+  if (S.currents) for (let y = 0; y < MAP_H; y++) FLOW.push(y > 5 && y < MAP_H - 6 && y % 9 >= 4 && y % 9 <= 5 && Math.abs(y - MAP_H / 2) > 2 ? ((y / 9 | 0) % 2 ? 1 : -1) : 0);
   const road = new Set(), bridge = new Map();
   addExits(sc, road, bridge, S.maze);
   let KEEP = null;
@@ -209,6 +210,7 @@ function buildWorld(sc, paint) {
       continue;
     }
     f.fillStyle = (x + y) % 2 ? T.g[0] : T.g[1]; f.fillRect(px, py, TILE, TILE);
+    if (FLOW[y]) { f.fillStyle = (x + y) % 2 ? '#3d7fa6' : '#3a7aa0'; f.fillRect(px, py, TILE, TILE); f.fillStyle = '#7ec3e6'; f.fillRect(px + (y % 2) * 8 + 2, py + 5, 5, 1); f.fillRect(px + ((y + 1) % 2) * 8 + 3, py + 11, 5, 1); continue; }   // a stream
     if (T.deco === 'cracks') { f.fillStyle = 'rgba(0,0,0,.25)'; f.fillRect(px, py + 15, TILE, 1); f.fillRect(px + 15, py, 1, TILE); }
     for (let k = 0; k < 3; k++) { f.fillStyle = rnd() > .5 ? T.sp[0] : T.sp[1]; f.fillRect(px + (rnd() * 14 | 0), py + (rnd() * 14 | 0), 2, 1); }
     const r = rnd();
@@ -357,6 +359,12 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     if (!d.hide) { obst[d.ty][d.tx] = 3; reach[d.ty][d.tx] = false; }
     NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 });
   }
+  for (const d0 of S.doors || []) {   // a building to しらべる that leads down somewhere (雷の町: the clock tower)
+    const dx = d0.t[0] + ox, dy = d0.t[1] + oy;
+    for (let y = dy; y <= dy + 1; y++) for (let x = dx; x <= dx + 1; x++) { obst[y][x] = 3; reach[y][x] = false; }
+    const D = { ...d0, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 };
+    DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
+  }
   if (S.well) {                       // the old well: the secret way to the demon castle
     const wx = S.well[0] + ox, wy = S.well[1] + oy;
     obst[wy][wx] = 3; reach[wy][wx] = false;
@@ -386,6 +394,16 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     if (obst[y][x] === 2) { f.fillStyle = T.shadow; f.fillRect(px + 2, py + 12, 12, 3); }
   }
   for (const H of HOUSES) { f.fillStyle = T.shadow; f.fillRect(H.x - 26, H.y - 2, 52, 4); }
+  if (S.falls) for (const k of hiddenCells) {        // 水の町: a waterfall pours over the hidden way (walk right through it)
+    const [x, y] = k.split(',').map(Number); if (y >= oy + 2) continue;
+    const px = x * TILE, py = y * TILE;
+    f.fillStyle = '#4f9fd0'; f.fillRect(px, py, TILE, TILE);
+    for (let i = 0; i < 4; i++) { f.fillStyle = i % 2 ? '#9fd8f2' : '#e8f7ff'; f.fillRect(px + 1 + i * 4, py, 2, TILE); }
+  }
+  if (S.falls) { const xs = [...hiddenCells].map(k => +k.split(',')[0]); if (xs.length) {   // the pool at the foot of the fall
+    const x0 = Math.min(...xs) * TILE - 6, x1 = (Math.max(...xs) + 1) * TILE + 6, py = (oy + 2) * TILE;
+    f.fillStyle = '#3f8fb0'; f.fillRect(x0, py - 3, x1 - x0, 7); f.fillStyle = '#d7eef5'; for (let x = x0 + 2; x < x1 - 2; x += 5) f.fillRect(x, py - 2 + (x % 3), 3, 1);
+  } }
 }
 function buildHall(S, paint) {      // the castle throne room (story start)
   const w = S.w, h = S.h, cx = w / 2 | 0;
@@ -508,6 +526,9 @@ const OB_SPRITES = {
   fire: { 1: DARK_ROCKS, 2: DEAD_TREES },
   water: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: TREE_SPRITES },
   lava: { 1: DARK_ROCKS, 2: DARK_ROCKS },
+  mountain: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
+  ruin: { 1: [ROCK_SPRITES[0], ROCK_SPRITES[0]], 2: PILLARS },
+  cavewater: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: [ROCK_SPRITES[1], ROCK_SPRITES[0]] },
   village: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
 };
 const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42', '#2f5a2a']].map(([roof, dark]) => makeSprite(48, 46, g => {

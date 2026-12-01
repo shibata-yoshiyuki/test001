@@ -17,6 +17,21 @@ const STORY_NEW = {
       bossLine: 'ゴオオ……燃えつきるがいい！',
       outro: [{ n: '', t: '炎の魔人を倒した！ 炎の秘宝を手に入れた！（部屋のみんなが使えます）' },
               { n: '', t: '「秘宝」ボタン（Qキー）で武器に付けて、攻撃ボタンを長押しして離すと、威力3倍の「ため攻撃」になる！' }] },
+    3: { title: '風の秘宝', place: '風の神殿',
+      intro: [{ n: '大怪鳥', t: 'ここは風の神殿。秘宝は、空の王であるわたしが守っている！' }],
+      bossLine: 'キエエーッ！ 吹き飛ばしてくれる！',
+      outro: [{ n: '', t: '大怪鳥を倒した！ 風の秘宝を手に入れた！（部屋のみんなが使えます）' },
+              { n: '', t: '風の秘宝のため攻撃は、遠くまで届く。刀などの近い武器でも「風の刃」が飛んでいく！' }] },
+    4: { title: '雷の秘宝', place: '遺跡の奥',
+      intro: [{ n: '', t: '遺跡の奥で、古いからくりの巨人が動き出した！' }],
+      bossLine: 'ガガ……シンニュウシャ、ハイジョ……',
+      outro: [{ n: '', t: 'からくり巨兵を倒した！ 雷の秘宝を手に入れた！（部屋のみんなが使えます）' },
+              { n: '', t: '雷の秘宝のため攻撃は、自分のまわりの広い範囲に雷を落とす！' }] },
+    5: { title: '水の秘宝', place: '水の神殿',
+      intro: [{ n: '', t: '神殿の泉から、大きなスライムがあらわれた！' }],
+      bossLine: 'ぷるるん……秘宝はわたさないよ……',
+      outro: [{ n: '', t: '大海スライムを倒した！ 水の秘宝を手に入れた！（部屋のみんなが使えます）' },
+              { n: '', t: '水の秘宝のため攻撃は、近くの仲間（自分も）のライフを回復する！（5秒に1回まで）' }] },
   },
   CH_LABELS: { 1: '序章', 2: '炎の章', 3: '風の章', 4: '雷の章', 5: '水の章', 6: '終章' },
   kingLines: c => !(c & 1)
@@ -24,14 +39,17 @@ const STORY_NEW = {
     : !relicCount(c)
     ? [{ n: '王様', t: '海の向こうに見える黒い城が、魔王の城じゃ。' },
        { n: '王様', t: '魔王を倒すには、東西南北の町の近くにある4つの秘宝の力がいる。町の人に話を聞いてみてくれ。' }]
+    : relicCount(c) >= 4
+    ? [{ n: '王様', t: 'おお、4つの秘宝がすべてそろったか！ 見事じゃ！' },
+       { n: '王様', t: 'いま、海に橋をかける儀式の準備をしておる。もうしばらく待ってくれ。（魔王の城は、このあと作ります）' }]
     : [{ n: '王様', t: '秘宝を' + relicCount(c) + 'つ手に入れたか！ 残りは' + (4 - relicCount(c)) + 'つじゃ。' },
        { n: '王様', t: '秘宝は武器に付けて、ため攻撃で力を出すのじゃ。町の人の話もよく聞いてみるのじゃぞ。' }],
   ENDING: [{ n: '王様', t: '魔王を倒してくれたのか！ 国に平和が戻ったぞ。' }],
-  CH_WAVES: { 1: [[0, 1], [1, 9], [9, 2]], 2: [] },    // slimes and goblins, then orc soldiers, then skeletons (炎の神殿: straight to the boss)
-  CH_BOSS: { 1: 9, 2: 10 },                             // オーク隊長 / 炎の魔人
+  CH_WAVES: { 1: [[0, 1], [1, 9], [9, 2]], 2: [], 3: [], 4: [], 5: [] },    // slimes and goblins, then orc soldiers, then skeletons (炎の神殿: straight to the boss)
+  CH_BOSS: { 1: 9, 2: 10, 3: 12, 4: 13, 5: 14 },        // オーク隊長 / 炎の魔人 / 大怪鳥 / からくり巨兵 / 大海スライム
   MID_FOR_CH: {}, CH_POOL: {},
   SAVE_KEY: 'dotwalk_story_new_v1',
-  CH_PLACE: { 1: 'k0', 2: 'fdb' },
+  CH_PLACE: { 1: 'k0', 2: 'fdb', 3: 'wdb', 4: 'tdb', 5: 'adb' },
   START_SC: 'castle2', HUB: 'k0',
   // the line in the top chip once the castle is safe (no single next place: the towns can be visited in any order)
   freeGoal: '4つの町で秘宝のうわさを聞こう',
@@ -40,22 +58,37 @@ const STORY_NEW = {
 Object.assign(LINKS, {
   castle2: [['s', 'k0', 0]],
   k0: [['n', 'wv', 1, .3], ['e', 'tv', 1, .72], ['s', 'fv', 1], ['w', 'av', 1]],   // the gates open after the castle defense
-  wv: [['s', 'k0', 0]], tv: [['w', 'k0', 0]], av: [['e', 'k0', 0]],
   // the 5th item: a hidden way, plain until someone hears about it (save.info). It can always be walked through.
+  wv: [['s', 'k0', 0], ['n', 'wd', 0, .5, 'wind']],
+  tv: [['w', 'k0', 0]],                          // (雷の遺跡 is down the clock tower: SCENES.tv.doors)
   fv: [['n', 'k0', 0], ['s', 'fd', 0, .5, 'fire']],
-  fd: [['n', 'fv', 0], ['s', 'fdb', 0]],
-  fdb: [['n', 'fd', 0]],
+  av: [['e', 'k0', 0], ['n', 'ad', 0, .5, 'water']],   // behind the waterfall
+  fd: [['n', 'fv', 0], ['s', 'fdb', 0]], fdb: [['n', 'fd', 0]],
+  wd: [['s', 'wv', 0], ['n', 'wdb', 0]], wdb: [['s', 'wd', 0]],
+  td: [['n', 'tv', 0], ['s', 'tdb', 0]], tdb: [['n', 'td', 0]],
+  ad: [['s', 'av', 0], ['n', 'adb', 0]], adb: [['s', 'ad', 0]],
 });
-AREA_PLACES.push('k0', 'fd', 'fdb');
-Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom' });   // 溶岩洞: monsters keep coming / 炎の神殿: straight to the boss
-Object.assign(FIELD_CH, { k0: 1, fdb: 2 });
-Object.assign(FIELD_BACK, { k0: 'castle2', fd: 'fv', fdb: 'fv' });   // wiped out in the volcano: wake up in 炎の町
-Object.assign(PLACE_NAME, { castle2: 'お城', k0: '城の広場', wv: '風の村', tv: '雷の町', fv: '炎の町', av: '水の町', fd: '溶岩洞', fdb: '炎の神殿' });
+AREA_PLACES.push('k0', 'fd', 'fdb', 'wd', 'wdb', 'td', 'tdb', 'ad', 'adb');
+// dungeons: monsters keep coming / the temples: straight to the boss
+Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom', wd: 'maze', wdb: 'bossroom', td: 'maze', tdb: 'bossroom', ad: 'maze', adb: 'bossroom' });
+Object.assign(FIELD_CH, { k0: 1, fdb: 2, wdb: 3, tdb: 4, adb: 5 });
+// wiped out in a dungeon: wake up in its town
+Object.assign(FIELD_BACK, { k0: 'castle2', fd: 'fv', fdb: 'fv', wd: 'wv', wdb: 'wv', td: 'tv', tdb: 'tv', ad: 'av', adb: 'av' });
+Object.assign(PLACE_NAME, { castle2: 'お城', k0: '城の広場', wv: '風の村', tv: '雷の町', fv: '炎の町', av: '水の町', fd: '溶岩洞', fdb: '炎の神殿',
+  wd: '風の山道', wdb: '風の神殿', td: '雷の遺跡', tdb: '遺跡の奥', ad: '滝の裏の洞窟', adb: '水の神殿' });
 // 隠れた入口：だれかが町の人から聞くと、部屋のみんなに入口が光って見える
-const INFO_TEXT = { fire: '溶岩洞の入口がわかった！ 炎の町の南のはずれ' };
-// 秘宝：ため攻撃（長押しして離す）の効果。ch = 手に入る章
+const INFO_TEXT = {
+  fire: '溶岩洞の入口がわかった！ 炎の町の南のはずれ',
+  wind: '風の山道の入口がわかった！ 風の村の北のはずれ',
+  thunder: '雷の遺跡の入口がわかった！ 雷の町の時計塔を「しらべる」',
+  water: '滝の裏の洞窟がわかった！ 水の町の北の滝',
+};
+// 秘宝：ため攻撃（長押しして離す）の効果。ch = 手に入る章、mult = 威力、rng / spd = 弾の届く距離・速さ
 const RELICS = {
-  fire: { name: '炎の秘宝', short: '炎', ch: 2, mult: 3, col: '255, 130, 40', text: '威力3倍' },
+  fire:    { name: '炎の秘宝', short: '炎', ch: 2, mult: 3,   rng: 1.2, spd: 1.15, col: '255, 130, 40', text: '威力3倍' },
+  wind:    { name: '風の秘宝', short: '風', ch: 3, mult: 1.5, rng: 2.4, spd: 1.5,  col: '120, 235, 170', text: '遠くまで届く', blade: true },
+  thunder: { name: '雷の秘宝', short: '雷', ch: 4, mult: 1.5, rng: 1.2, spd: 1.15, col: '255, 230, 80', text: 'まわりに雷', zap: 76, zapDmg: 2 },
+  water:   { name: '水の秘宝', short: '水', ch: 5, mult: 1.5, rng: 1.2, spd: 1.15, col: '90, 170, 255', text: '仲間を回復', heal: 76, healCd: 5000 },
 };
 const CHARGE_MS = 800;                // how long to hold the attack button for a charged attack
 Object.assign(THEMES, {
@@ -63,6 +96,9 @@ Object.assign(THEMES, {
   thunder: { g: ['#56656b', '#526167'], sp: ['#63737a', '#46545a'], deco: 'flowers', b: '#a9a59a', bs: ['#97938a', '#bbb7ab'], deep: '#2c3a40', shal: '#3f6f8a', foam: '#c9e2ee', wave: null, shadow: 'rgba(10, 16, 20, .35)' },
   fire:    { g: ['#8a6848', '#856344'], sp: ['#987454', '#73563a'], deco: 'flowers', b: '#c9905e', bs: ['#b67d4e', '#d9a372'], deep: '#5a2a1a', shal: '#a8481e', foam: '#ffc07a', wave: null, shadow: 'rgba(40, 14, 6, .35)' },
   lava:    { g: ['#3d3232', '#392e2e'], sp: ['#4a3c3a', '#2f2626'], deco: 'cracks', b: '#55443a', bs: ['#4a3a32', '#6a5446'], deep: '#8f2c16', shal: '#c24a1a', foam: '#ffb347', wave: 'rgba(255, 210, 120, .6)', shadow: 'rgba(0, 0, 0, .4)' },
+  mountain:  { g: ['#6b7a5c', '#677658'], sp: ['#7a8a6a', '#59674c'], deco: 'flowers', b: '#9a9484', bs: ['#8a8474', '#aaa494'], deep: '#4f6474', shal: '#7d96a6', foam: '#e6f0f4', wave: 'rgba(240, 248, 255, .45)', shadow: 'rgba(14, 20, 24, .35)' },
+  ruin:      { g: ['#6e6a62', '#6a665e'], sp: ['#7a766d', '#5a5750'], deco: 'cracks', b: '#47443f', bs: ['#3d3a36', '#56524c'], deep: '#120e16', shal: '#241c2c', foam: '#5a4a6a', wave: null, shadow: 'rgba(0, 0, 0, .45)' },
+  cavewater: { g: ['#3c5458', '#3a5155'], sp: ['#466266', '#30464a'], deco: 'cracks', b: '#55706a', bs: ['#4a645e', '#628078'], deep: '#1d4a6e', shal: '#2f6f96', foam: '#bfe6f5', wave: 'rgba(200, 235, 250, .5)', shadow: 'rgba(0, 10, 14, .4)' },
   water:   { g: ['#4f8a6c', '#4b8568'], sp: ['#5c9a7a', '#3f7258'], deco: 'flowers', b: '#d3ccae', bs: ['#c2bb9c', '#e2dcc2'], deep: '#24607e', shal: '#3f8fb0', foam: '#d7eef5', wave: null, shadow: 'rgba(14, 34, 30, .3)' },
 });
 const TOWN_HOUSES = [[4, 3], [10, 3], [19, 3], [25, 3], [5, 15], [12, 15], [22, 15]];
@@ -72,32 +108,45 @@ Object.assign(SCENES, {
   // the demon castle on a far island (no bridge yet). Enemies of the castle defense come in from the gates.
   k0: { w: 64, h: 48, seed: 6001, oseed: 6002, theme: 'grass', fth: .74, pT: .18, pTl: .012, pR: .025, bay: true, keep: true, gateSpawn: true, noPortal: true },
   wv: { village: true, w: 46, h: 30, seed: 611, theme: 'wind', houses: TOWN_HOUSES },
-  tv: { village: true, w: 46, h: 30, seed: 612, theme: 'thunder', houses: TOWN_HOUSES },
+  // the clock tower in the middle of 雷の町: しらべる to go down into the ruins (doors: [tile x, y in the village, to, info])
+  tv: { village: true, w: 46, h: 30, seed: 612, theme: 'thunder', houses: TOWN_HOUSES, doors: [{ t: [15, 6], to: 'td', info: 'thunder', name: '時計塔' }] },
   fv: { village: true, w: 46, h: 30, seed: 613, theme: 'fire', houses: TOWN_HOUSES },
-  av: { village: true, w: 46, h: 30, seed: 614, theme: 'water', houses: TOWN_HOUSES },
+  av: { village: true, w: 46, h: 30, seed: 614, theme: 'water', houses: TOWN_HOUSES, falls: true },   // a waterfall over the hidden way north
   // 溶岩洞: lava pools (you cannot walk on them), fire bursting out of the floor, fire slimes that keep coming
   fd: { w: 56, h: 42, seed: 7101, oseed: 7102, theme: 'lava', fth: .7, pT: .03, pTl: .01, pR: .06, pools: .6, vents: true, mobs: [11, 11, 1, 2],
         arriveMsg: '溶岩洞だ！ 敵がどんどんわいてくる。地面が赤く光ったら炎が噴き出すぞ。奥の出口を目指そう' },
+  // 風の山道: the wind changes direction every few seconds and pushes you along
+  wd: { w: 58, h: 44, seed: 7301, oseed: 7302, theme: 'mountain', fth: .62, pT: .1, pTl: .03, pR: .1, wind: true, mobs: [1, 1, 0, 2],
+        arriveMsg: '風の山道だ！ 強い風がふいて体が流される（風向きは画面の矢印）。山の上（北）の神殿を目指そう' },
+  wdb: { w: 42, h: 32, seed: 7401, oseed: 7402, theme: 'mountain', fth: .8, pT: .04, pTl: .01, pR: .03 },
+  // 雷の遺跡: dark (you see only around people), and the floor sends lightning along yellow lines
+  td: { w: 56, h: 42, seed: 7501, oseed: 7502, theme: 'ruin', fth: .66, pT: .12, pTl: .03, pR: .05, dark: true, panels: true, mobs: [15, 15, 2, 3],
+        arriveMsg: '雷の遺跡だ！ 中は暗い。床が黄色く光ったら電気が走るぞ。奥（南）を目指そう' },
+  tdb: { w: 42, h: 32, seed: 7601, oseed: 7602, theme: 'ruin', fth: .8, pT: .05, pTl: .01, pR: .02 },
+  // 滝の裏の洞窟: streams across the floor carry you sideways
+  ad: { w: 56, h: 42, seed: 7701, oseed: 7702, theme: 'cavewater', fth: .66, pT: .04, pTl: .01, pR: .08, currents: true, mobs: [14, 14, 1, 2],
+        arriveMsg: '滝の裏の洞窟だ！ 青い水の流れに乗ると流される。奥（北）の神殿を目指そう' },
+  adb: { w: 42, h: 32, seed: 7801, oseed: 7802, theme: 'cavewater', fth: .8, pT: .02, pTl: .01, pR: .03, pools: .84 },
   fdb: { w: 42, h: 32, seed: 7201, oseed: 7202, theme: 'lava', fth: .7, pT: .02, pTl: .01, pR: .03, pools: .86 },   // a wide floor for the boss fight
 });
 // 村人（tx, ty は村の中の位置）。秘宝のありかのうわさ
 Object.assign(NPC_DEFS, {
   castle2: [
     { k: 'doc', n: '大臣', tx: 17, ty: 7, lines: ['城の前の広場から、東西南北の門を通って4つの町へ行けますぞ。'] },
-    { k: 'knight_f', n: '近衛兵', tx: 8, ty: 8, lines: ['魔王の城は海の向こうだ。昔あった橋は、魔王にこわされてしまった。'] },
+    { k: 'knight_f', n: '近衛兵', tx: 8, ty: 8, lines: ['秘宝は「秘宝」ボタン（Qキー）で付けかえられる。敵に合わせて使い分けるのだ。'] },
     { k: 'knight_m', n: 'お城の兵士', tx: 9, ty: 15, lines: ['この下の扉を出ると、城の前の広場だ。'] },
     { k: 'elf_f', n: '侍女', tx: 18, ty: 15, lines: ['秘宝が4つそろうと、海に橋がかかるという言い伝えがあるんですよ。'] },
   ],
   wv: [
-    { k: 'doc', n: '村長', tx: 8, ty: 8, lines: ['村の奥の山の上に、風の秘宝をまつった神殿があるそうじゃ。'] },
+    { k: 'doc', n: '村長', tx: 8, ty: 8, info: 'wind', lines: ['山の上に、風の秘宝をまつった神殿があるそうじゃ。攻撃が遠くまで届くようになるらしい。', '山道へは、村の北のはずれの林のすき間から行けるぞ。'] },
     { k: 'dwarf_m', n: '風車番', tx: 23, ty: 8, lines: ['ここは風車の村。山からいつも強い風がふいてくるんだ。'] },
     { k: 'elf_f', n: '羊飼い', tx: 18, ty: 14, lines: ['風の秘宝があれば、攻撃が遠くまでとどくようになるらしいよ。'] },
-    { k: 'knight_m', n: '旅人', tx: 27, ty: 14, lines: ['山への道は大きな岩でふさがれていて、今は通れないんだ。'] },
+    { k: 'knight_m', n: '旅人', tx: 27, ty: 14, lines: ['山道では風向きがころころ変わる。流されて敵の群れに突っこまないようにな。'] },
   ],
   tv: [
-    { k: 'dwarf_m', n: 'からくり職人', tx: 8, ty: 8, lines: ['町の時計塔の地下に古い遺跡があって、雷の秘宝が眠っているという話だ。'] },
+    { k: 'dwarf_m', n: 'からくり職人', tx: 8, ty: 8, info: 'thunder', lines: ['町の時計塔の地下に古い遺跡があって、雷の秘宝が眠っているという話だ。', '時計塔を「しらべる」と、地下へ下りる階段があるぞ。'] },
     { k: 'elf_f', n: '発明家の娘', tx: 23, ty: 8, lines: ['雷の秘宝は、まわりの広い範囲に攻撃がとどくんだって！'] },
-    { k: 'knight_f', n: '町の衛兵', tx: 18, ty: 14, lines: ['遺跡の入口には、今はかぎがかかっている。'] },
+    { k: 'knight_f', n: '町の衛兵', tx: 18, ty: 14, lines: ['遺跡の中は真っ暗だ。仲間からはなれるなよ。床が黄色く光ったら、その上からどくんだ。'] },
     { k: 'elf_m', n: '少年', tx: 27, ty: 14, lines: ['時計塔の鐘が鳴ると、ビリビリって音がするんだよ。'] },
   ],
   fv: [
@@ -107,10 +156,10 @@ Object.assign(NPC_DEFS, {
     { k: 'elf_m', n: '町の子', tx: 27, ty: 14, lines: ['鍛冶屋のおじさんは、溶岩洞への道を知ってるんだって！'] },
   ],
   av: [
-    { k: 'wizzard_f', n: '治療院の先生', tx: 8, ty: 8, lines: ['町の滝の裏に洞窟があって、水の秘宝がまつられていると聞きます。'] },
+    { k: 'wizzard_f', n: '治療院の先生', tx: 8, ty: 8, info: 'water', lines: ['町の北の滝の裏に洞窟があって、水の秘宝がまつられていると聞きます。', '滝の水の中を、そのまま北へ歩いていけば入れますよ。'] },
     { k: 'elf_m', n: '漁師', tx: 23, ty: 8, lines: ['水の秘宝には、仲間の傷をいやす力があるそうだ。'] },
     { k: 'lizard_m', n: '舟乗り', tx: 18, ty: 14, lines: ['広場の北東の海の向こうに、黒い城が見えるだろう？ あれが魔王の城さ。'] },
-    { k: 'elf_f', n: '町の娘', tx: 27, ty: 14, lines: ['滝の水の勢いが強すぎて、今は裏の洞窟に入れないの。'] },
+    { k: 'elf_f', n: '町の娘', tx: 27, ty: 14, lines: ['神殿の大きなスライムは、小さなスライムに体を治してもらうんだって。小さいほうから倒すといいよ。'] },
   ],
 });
 

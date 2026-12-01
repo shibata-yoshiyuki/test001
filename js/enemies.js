@@ -55,10 +55,14 @@ function moveEnemy(e, D, vx, vy, spd, dt, noDetour) {
   return blocked;
 }
 // ボスの演出（地ひびき・ワープなど）を全員に
-function sendBossFx(k, x, y) { const m = { t: 'bfx', k, x: Math.round(x), y: Math.round(y) }; broadcast(m); if (SC === curScene) onBossFx(m); }
+function sendBossFx(k, x, y, extra) { const m = { t: 'bfx', k, x: Math.round(x), y: Math.round(y), ...(extra || {}) }; broadcast(m); if (SC === curScene) onBossFx(m); }
 // ボスの演出の表示
 function onBossFx(d) {
-  bossFx.push({ k: d.k, x: d.x, y: d.y, t: performance.now() });
+  bossFx.push({ k: d.k, x: d.x, y: d.y, r: +d.r || 0, c: d.c ? String(d.c) : '', t: performance.now() });
+  if (d.k === 'gust' && mode === 'story' && !me.down) {             // 大怪鳥's wing beat: blown away from the bird
+    const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
+    if (dd < 170) { me.gust = { vx: dx / (dd || 1) * 150, vy: dy / (dd || 1) * 150, until: performance.now() + 650 }; toast('大怪鳥の羽ばたきで吹き飛ばされた！'); }
+  }
   if (d.k === 'rage') toast((storyId === 'new' && mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
@@ -119,8 +123,8 @@ function ringShots(e, n, spd, off) { for (let a = 0; a < n; a++) { const r = (a 
 function stepBombs(e, ps, now) {
   if (!e.bombs || !e.bombs.length) return;
   for (const b of e.bombs) if (now >= b.t) {
-    sendBossFx('boom', b.x, b.y);
-    for (const p of ps) if (Math.hypot(p.x - b.x, (p.y - b.y) * 1.4) < 26) damagePlayer(p.slot, p.x - b.x, p.y - b.y, 0, '', now);
+    sendBossFx(b.k || 'boom', b.x, b.y, b.r ? { r: b.r } : null);
+    for (const p of ps) if (Math.hypot(p.x - b.x, (p.y - b.y) * 1.4) < (b.r || 26)) damagePlayer(p.slot, p.x - b.x, p.y - b.y, 0, '', now);
   }
   e.bombs = e.bombs.filter(b => now < b.t);
 }
@@ -284,6 +288,61 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
       }
     }
     return { vx: ux, vy: uy, spd: rage ? 28 : 20 };
+  }
+  if (T.key === 'roc') {                         // 大怪鳥: a warned dive, slow tornadoes, a fan of feathers, a wing beat that blows you away
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .65; } return { stop: true }; }
+    if (e.act === 2) { if (e.stT <= 0) { e.act = 3; e.stT = .7; } return { vx: e.dux, vy: e.duy, spd: 240, noDetour: true, dash: true }; }
+    if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.5 : 2.2; e.pat = ((e.pat || 0) + 1) % 4;
+      const b = Math.atan2(uy, ux);
+      if (e.pat === 0) { e.act = 1; e.stT = .7; e.dux = ux; e.duy = uy; e.ang = b; }        // dive (red warning line)
+      else if (e.pat === 1) { for (const da of rage ? [-.6, -.3, 0, .3, .6] : [-.4, 0, .4]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 60, 300); }   // slow tornadoes
+      else if (e.pat === 2) { for (const da of rage ? [-.6, -.4, -.2, 0, .2, .4, .6] : [-.45, -.22, 0, .22, .45]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 160, 240); }   // feathers
+      else { sendBossFx('gust', e.x, e.y); ringShots(e, rage ? 14 : 10, 80); }               // wing beat
+    }
+    return { vx: ux, vy: uy, spd: rage ? 42 : 32 };
+  }
+  if (T.key === 'golem') {                       // からくり巨兵: lightning in big warned circles, crosses of lightning, an electric ring, a stomp
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    stepBombs(e, ps, now);
+    if (e.act === 1) {
+      if (e.stT <= 0) { e.act = 0; sendBossFx('quake', e.x, e.y); for (const p of ps) if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.4) < 50) damagePlayer(p.slot, p.x - e.x, p.y - e.y, 0, '', now); }
+      return { stop: true };
+    }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.6 : 2.4; e.pat = ((e.pat || 0) + 1) % 4; e.bombs = e.bombs || [];
+      const bolt = (x, y, t, r) => { e.bombs.push({ x, y, t, r, k: 'zap' }); sendBossFx('mark', x, y, { r, c: '#ffe14a' }); };
+      if (e.pat === 0) { for (const p of ps) { bolt(p.x, p.y, now + 1200, 40); if (rage) bolt(p.x + (Math.random() - .5) * 90, p.y + (Math.random() - .5) * 60, now + 1200, 40); } }   // big circles on you
+      else if (e.pat === 1) { for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 1; i <= (rage ? 5 : 4); i++) bolt(e.x + dx * 30 * i, e.y + dy * 22 * i, now + 900 + i * 100, 22); }   // a cross
+      else if (e.pat === 2) { ringShots(e, rage ? 18 : 14, 90); if (rage) ringShots(e, 18, 65, .5); }      // electric ring
+      else { e.act = 1; e.stT = .6; if (rage && [...enemies.values()].filter(o => o.sc === SC && !o.boss).length < 4) { sendBossFx('summon', e.x, e.y); spawnMinion(15, e, e.lv); spawnMinion(15, e, e.lv); } }   // stomp
+    }
+    return { vx: ux, vy: uy, spd: rage ? 24 : 16 };
+  }
+  if (T.key === 'aqua_slime') {                  // 大海スライム: splits into small slimes that heal it; water rings, bubbles, a tide around you
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    stepBombs(e, ps, now);
+    for (let k = (e.splits || 0); k < 2; k++) if (e.hp <= e.maxHp * (2 - k) / 3) { e.splits = k + 1; sendBossFx('summon', e.x, e.y); for (let i = 0; i < 3; i++) spawnMinion(14, e, e.lv); }
+    const helpers = [...enemies.values()].filter(o => o.sc === SC && !o.boss && o.type === 14).length;
+    if (helpers && e.hp < e.maxHp) {             // the small slimes heal it while they live
+      e.hp = Math.min(e.maxHp, Math.round((e.hp + helpers * .5 * dt) * 100) / 100);
+      e.healT = (e.healT || 0) - dt; if (e.healT <= 0) { e.healT = 1.2; sendBossFx('aheal', e.x, e.y); }
+    }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.6 : 2.3; e.pat = ((e.pat || 0) + 1) % 4; e.bombs = e.bombs || [];
+      const b = Math.atan2(uy, ux);
+      if (e.pat === 0) { ringShots(e, rage ? 16 : 12, 70); }
+      else if (e.pat === 1) { for (const da of [-.5, -.25, 0, .25, .5]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), rage ? 90 : 70, 260); }   // bubbles
+      else if (e.pat === 2) { for (const p of ps) for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.random(), x = p.x + Math.cos(a) * 30, y = p.y + Math.sin(a) * 20;   // a tide around you
+        e.bombs.push({ x, y, t: now + 1100, r: 24 }); sendBossFx('mark', x, y, { r: 24, c: '#4fb0ff' }); } }
+      else if ([...enemies.values()].filter(o => o.sc === SC && !o.boss).length < 3) { sendBossFx('summon', e.x, e.y); spawnMinion(14, e, e.lv); spawnMinion(14, e, e.lv); }
+    }
+    return { vx: ux, vy: uy, spd: rage ? 30 : 22 };
   }
   // fallback: chase and alternate ring / 3-way
   e.cd -= dt;

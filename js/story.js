@@ -79,6 +79,25 @@ function stepVents(A, now) {
   }
   A.vents = A.vents.filter(v => now < v.t);
 }
+// 雷の遺跡：床に黄色い線が光って（1.1秒）、電気が走る
+function stepPanels(A, now) {
+  A.panels = A.panels || [];
+  if (now >= (A.nextPanel || 0)) {
+    A.nextPanel = now + 3400;
+    for (const p of alivePlayers()) {
+      const tx = Math.floor(p.x / TILE) + Math.round((Math.random() - .5) * 2), ty = Math.floor((p.y - 4) / TILE) + Math.round((Math.random() - .5) * 2), across = Math.random() < .5;
+      for (let i = -4; i <= 4; i++) {
+        const x = (across ? tx + i : tx) * TILE + 8, y = (across ? ty : ty + i) * TILE + 8;
+        if (walkable(x, y) && !A.panels.some(q => q.x === x && q.y === y)) { A.panels.push({ x, y, t: now + 1100 }); sendBossFx('tmark', x, y); }
+      }
+    }
+  }
+  for (const q of A.panels) if (now >= q.t) {
+    sendBossFx('zap', q.x, q.y);
+    for (const p of alivePlayers()) if (Math.abs(p.x - q.x) < 9 && Math.abs(p.y - 4 - q.y) < 9) damagePlayer(p.slot, 0, 1, 0, '', now);
+  }
+  A.panels = A.panels.filter(q => now < q.t);
+}
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
   const fresh = ([, st]) => !hasCh(st.cleared, ch);
@@ -102,6 +121,7 @@ function stepArea(sc, A, ch, inside, now) {
       if (mainLeft(sc) < (kind === 'maze' ? 3 : 2) + inside.length) spawnEnemy(pickOne(types), tierOf(inside));
     }
     if (SCENES[sc].vents) stepVents(A, now);
+    if (SCENES[sc].panels) stepPanels(A, now);
     return;
   }
   if (kind === 'mid') {                           // the side room: one sleeping mid-boss per visitor, each drops a weapon chest
@@ -237,6 +257,12 @@ $('dialog').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPro
 // 「はなす」「しらべる」を押したとき（王様・村人・古井戸）
 function doInteract() {
   if (interact !== 'talk' || !talkTo) return;
+  if (talkTo && talkTo.door) {         // a way down (雷の町の時計塔): you can always go, hearing about it only makes it easy to find
+    const d = talkTo.door, known = infoKnown(d.info);
+    say([{ n: '', t: known ? d.name + 'の扉の奥に、地下の遺跡へ続く階段がある……' : '古い' + d.name + 'だ。扉のすき間から、ビリビリと音がする……下に何かあるようだ。' },
+         { n: '', t: '階段をおりていく！' }], () => goTo(d.to, curScene));
+    return;
+  }
   if (talkTo === 'well') {
     if (save.cleared >= KEY_CH) say([{ n: '', t: '古井戸に、はしごがかかっている。地下道は魔王城へ続いているようだ……' }, { n: '', t: '井戸の中へおりていく！' }], () => goTo('f4', 'v2'));
     else say([{ n: '', t: 'ふるい井戸だ。のぞいても真っ暗で、底が見えない……' }]);

@@ -104,5 +104,49 @@
    16
   ],
   "note": "swampy を色変え（炎のスライム）"
+ },
+ "roc": {
+  "file": "roc.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "frames": 4,
+  "facing": "right",
+  "note": "tools/gen_enemies.py で描いた大怪鳥（オリジナル）"
+ },
+ "golem": {
+  "file": "golem.png",
+  "frameWidth": 32,
+  "frameHeight": 36,
+  "frames": 4,
+  "facing": "right",
+  "note": "ogre を色変え（からくり巨兵）"
+ },
+ "spark_slime": {
+  "file": "spark_slime.png",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "frames": 4,
+  "facing": "right",
+  "bbox": [
+   0,
+   3,
+   16,
+   16
+  ],
+  "note": "swampy を色変え（雷のスライム）"
+ },
+ "aqua_slime": {
+  "file": "aqua_slime.png",
+  "frameWidth": 16,
+  "frameHeight": 16,
+  "frames": 4,
+  "facing": "right",
+  "bbox": [
+   0,
+   3,
+   16,
+   16
+  ],
+  "note": "swampy を色変え（水のスライム・大海スライム）"
  }
 }
