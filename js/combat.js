@@ -89,9 +89,10 @@ function performAttack(a, fromPeer) {
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
+  if (ch && storyId === 'new' && mode === 'story') tryCombo(a.slot, ch, now);
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
-    if (p && mode !== 'pvp') for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true); }
+    if (p && mode !== 'pvp') for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); }
   }
   if (ch && RELICS[ch].heal && now - (st.lastWaterHeal || -1e9) > RELICS[ch].healCd) {   // water: heal friends around you (now and then)
     st.lastWaterHeal = now;
@@ -107,6 +108,49 @@ function performAttack(a, fromPeer) {
   if (W.kind === 'melee') resolveMelee(att, W2, now);
   else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W2)), W.delay); }
   else if (W.kind === 'heal') { const sc = SC; st.castUntil = now + W.cast; st.castId = att.id; setTimeout(() => withMap(sc, () => resolveHeal(att, W)), W.cast); }
+  syncFromStats();
+}
+// ---- 合体技 --------------------------------------------------------
+// 親：ため攻撃のたびに、近くの仲間が違う秘宝で0.7秒以内にため攻撃していたら合体技
+function tryCombo(slot, ch, now) {
+  const src = playerTargets().find(p => p.slot === slot), st = stats.get(slot); if (!src || !st) return;
+  Object.assign(st, { chAt: now, chRelic: ch, chX: src.x, chY: src.y, chSc: SC });
+  for (const [sl, o] of stats) {
+    if (sl === slot || o.chSc !== SC || !o.chAt || now - o.chAt > 700 || o.chRelic === ch) continue;
+    if (Math.hypot(o.chX - src.x, o.chY - src.y) > 110) continue;
+    o.chAt = 0; st.chAt = 0;
+    doCombo([ch, o.chRelic].sort().join('+'), (o.chX + src.x) / 2, (o.chY + src.y) / 2, slot, now);
+    return;
+  }
+}
+// 親：合体技の効果（x, y = 2人のまん中）
+function doCombo(key, x, y, by, now) {
+  const C = COMBOS[key]; if (!C) return;
+  const foes = r => [...enemies.values()].filter(e => e.sc === SC && Math.hypot(e.x - x, (e.y - y) / .7) <= r);
+  const healIn = r => {                       // friends in range (r = Infinity: everyone here) get one life back
+    const healed = [];
+    for (const p of alivePlayers()) { if (Math.hypot(p.x - x, (p.y - y) / .6) > r) continue; const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); } }
+    if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed }; broadcast(m); if (SC === curScene) onHealFx(m); }
+  };
+  let r = 130;
+  if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
+    const pts = [[Math.round(x), Math.round(y)]]; let from = { x, y }; const left = [...enemies.values()].filter(e => e.sc === SC);
+    for (let i = 0; i < 6 && left.length; i++) {
+      left.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+      const e = left.shift(); if (Math.hypot(e.x - from.x, e.y - from.y) > 240) break;
+      pts.push([Math.round(e.x), Math.round(e.y - 10)]); hitEnemy(e, by, 4, '', true, 'combo'); from = e;
+    }
+    sendBossFx('chain', x, y, { pts }); r = 60;
+  }
+  else if (key === 'fire+wind') { r = 140; for (const e of foes(r)) hitEnemy(e, by, 6, '', true, 'combo'); }
+  else if (key === 'water+wind') { r = 200; healIn(Infinity); }
+  else if (key === 'fire+thunder') { r = 120; for (const e of foes(r)) hitEnemy(e, by, 8, '', true, 'combo'); }
+  else if (key === 'thunder+water') { r = 130; for (const e of foes(r)) hitEnemy(e, by, 3, '', true, 'combo'); healIn(r); }
+  else if (key === 'fire+water') {             // 蒸気: enemies can't move for 3 s, friends can't be hurt for 2.5 s
+    r = 140; for (const e of foes(r)) { hitEnemy(e, by, 3, '', true, 'combo'); if (enemies.has(e.id) && !(e.shield > 0)) e.stunUntil = Math.max(e.stunUntil || 0, now + 3000); }
+    for (const p of alivePlayers()) if (Math.hypot(p.x - x, (p.y - y) / .6) <= r) { const s2 = stats.get(p.slot); if (s2) s2.invUntil = Math.max(s2.invUntil, now + 2500); }
+  }
+  sendBossFx('combo', x, y, { r, c: key });
   syncFromStats();
 }
 // いやしの杖：祈り終わったとき、丸の中で生きている仲間（自分も）をライフ1回復
@@ -162,7 +206,7 @@ function resolveMelee(att, W, now) {
     return d < rad + 3 || angleDiff(Math.atan2(dy, dx), base) <= W.arc;
   };
   if (mode !== 'pvp') {
-    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (inArc(e.x, e.y - D.hh / 2, D.hw)) hitEnemy(e, att.slot, W.dmg, '', true); }
+    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (inArc(e.x, e.y - D.hh / 2, D.hw)) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
   } else {
     for (const t of playerTargets()) if (t.slot !== att.slot && inArc(t.x, t.y - 12, 7)) damagePlayer(t.slot, t.x - att.x, t.y - att.y, att.slot, '', now, true);
   }
@@ -174,14 +218,24 @@ function resolveSlam(att, W) {
   const p = att.slot === me.slot ? me : otherBySlot(att.slot); if (!p) return;
   const now = performance.now(), cx = p.x, cy = p.y - 8;
   if (mode !== 'pvp') {
-    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true); }
+    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
   } else {
     for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true);
   }
 }
 // 敵にダメージ（倒れたら撃破数・落とし物・武器の番人の武器）
-function hitEnemy(e, by, dmg, shotId, keep) {
+function hitEnemy(e, by, dmg, shotId, keep, ch) {
   const T = ENEMY_TYPES[e.type];
+  if (e.shield > 0) {                                // 魔王's dark barrier: only a charged attack (or a combo) takes it down
+    if (shotId && !keep) shots.delete(shotId);
+    const nowT = performance.now(); e.shieldHit = e.shieldHit || {};
+    if (ch && nowT - (e.shieldHit[by] || 0) > 400) { e.shieldHit[by] = nowT; e.shield--; if (e.shield <= 0) { e.shield = 0; e.stunUntil = performance.now() + 4500; sendBossFx('shieldbreak', e.x, e.y); } }
+    else if (performance.now() > (e.blockMsg || 0)) { e.blockMsg = performance.now() + 4000; sendNote(by, 'バリアにはじかれた！ 秘宝を付けて、攻撃ボタンを長押しして離す「ため攻撃」で壊そう'); }
+    const msg = { t: 'ehit', id: shotId || '', keep: !!keep, eid: e.id, hp: e.hp, x: e.x, y: e.y - eDims(e).hh * .6 };
+    broadcast(msg); if (SC === curScene) onEhit(msg);
+    return;
+  }
+  if (e.stunUntil && performance.now() < e.stunUntil && e.boss) dmg *= 1.5;   // stunned: hits hurt more
   e.hp = Math.round((e.hp - dmg) * 100) / 100;      // half-damage weapons: keep the numbers tidy
   if (shotId && !keep) shots.delete(shotId);
   const st = stats.get(by);
@@ -253,7 +307,7 @@ function stepShots(dt, now) {
         const D = eDims(e);
         if (Math.abs(sh.x - e.x) <= D.hw + 3 && oy >= e.y - D.hh - 6 && oy <= e.y + 4) {
           sh.hits.add('e' + e.id);
-          hitEnemy(e, sh.slot, sh.dmg, sh.id, sh.pierce);
+          hitEnemy(e, sh.slot, sh.dmg, sh.id, sh.pierce, sh.ch);
           if (!sh.pierce) break;
         }
       }

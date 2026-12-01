@@ -68,7 +68,7 @@ function renderSaveInfo() {
     let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
     const c = v && v.v === 2 ? v.cleared | 0 : v ? 1 : 0;
     const line = document.createElement('span'); line.style.display = 'block';
-    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
+    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
     if (v) {
       const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
       let armed = 0;

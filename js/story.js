@@ -158,6 +158,10 @@ function onStoryClear(d) {
   save.cleared = clampCleared(addCh(save.cleared, ch));
   writeSave();
   if (storyId === 'new') for (const k in RELICS) if (RELICS[k].ch === ch) setRelic(k);   // a new treasure goes onto your weapon right away
+  if (storyId === 'new' && ch >= 2 && ch <= 5 && relicCount(save.cleared) >= 4) {     // the fourth treasure: the bridge appears
+    setTimeout(() => banner('4つの秘宝がそろった！<small>海に橋がかかった。城の広場の北東から、魔王の城へ渡れる</small>', 6000), 4500);
+    if (curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }
+  }
   toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
 // 全滅してお城に戻されたとき
@@ -183,7 +187,7 @@ function storyUI(g) {
   const C = CH[g.ch], place = PLACE_NAME[g.sc] || '', goal = storyGoal();
   const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
-    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && hasCh(save.cleared, 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
+    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && hasCh(save.cleared, 6) ? '　★ 魔王を倒した！' : !goal && storyId === 'new' && hasCh(save.cleared, 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph;
   const key = g.sc + ':' + g.ph + ':' + g.w;
@@ -303,13 +307,13 @@ function safePlace() { return !fightPlace() || (SCENES[curScene].village && stor
 // the guide: which place to head for next (shown in the top chip everywhere), and which exit the yellow arrow on 草原 points to
 function storyGoal() {
   if (!save.talked) return START_SC;
-  if (storyId === 'new') return hasCh(save.cleared, 1) ? '' : CH_PLACE[1];   // after the castle defense: any order
+  if (storyId === 'new') return !hasCh(save.cleared, 1) ? CH_PLACE[1] : relicCount(save.cleared) >= 4 && !hasCh(save.cleared, 6) ? CH_PLACE[6] : '';   // the four lands in any order, then the demon castle
   return save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1] || '';
 }
 // 次の目的地へ行くには、どの場所に進めばよいか
 function nextHop(goal) {
   if (!goal || goal === curScene) return '';
-  const edges = sc => (LINKS[sc] || []).map(l => l[1]).concat(sc === 'v2' && save.cleared >= KEY_CH ? ['f4'] : []);
+  const edges = sc => (LINKS[sc] || []).map(l => l[1]).concat(sc === 'v2' && save.cleared >= KEY_CH ? ['f4'] : []).concat(sc === 'k0' && bridgeOpen() ? ['dc'] : []);
   const prev = { [curScene]: null }, q = [curScene];
   while (q.length) { const a = q.shift(); if (a === goal) break; for (const b of edges(a)) if (!(b in prev)) { prev[b] = a; q.push(b); } }
   if (!(goal in prev)) return '';

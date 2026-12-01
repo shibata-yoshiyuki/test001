@@ -78,6 +78,7 @@ const ENEMY_TYPES = [
   { key: 'golem',       name: 'からくり巨兵', hp: 30, spd: 16, fw: 32, fh: 36, sc: 2, hw: 20, hh: 52, boss: true },   // 13: boss of 遺跡の奥
   { key: 'aqua_slime',  name: '水のスライム', hp: 2,  spd: 26, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 14: 滝の裏の洞窟 (and, made big, the boss of 水の神殿)
   { key: 'spark_slime', name: '雷のスライム', hp: 2,  spd: 36, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 13 },   // 15: 雷の遺跡
+  { key: 'maou',        name: '魔王',         hp: 60, spd: 22, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },   // 16: the demon lord of the new story
 ];
 const ENEMY_IMGS = ENEMY_TYPES.map(t => { const im = new Image(); im.src = 'assets/enemies/' + t.key + '.png'; return im; });
 const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
@@ -87,7 +88,7 @@ const BOSS_NAMES = ['キングスライム', 'ゴブリンキング', 'ガイコ
 const BOSS_HP = [14, 16, 20, 16, 48];   // 北の魔王 (index 4) is the toughest
 BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
 BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
-BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42;
+BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42; BOSS_NAMES[16] = '魔王'; BOSS_HP[16] = 50;
 const WAVE_BOSS = [0, 1, 2, 4];   // wave 1..4 -> enemy type (wave 4 = 魔王, the last boss)
 // 協力モード：WAVEごとのボスの種類
 function bossTypeFor(w) { return WAVE_BOSS[(w - 1) % WAVE_BOSS.length]; }

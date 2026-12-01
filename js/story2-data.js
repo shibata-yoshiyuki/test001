@@ -4,6 +4,7 @@
 // across the sea. Step 1: the castle defense (序章) and the four towns. The dungeons and treasures come next.
 // (loaded 4/13: may use anything from the files loaded before it)
 // ================================================================================================
+const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {
   KINGDOM: 'ドット王国', LAST_CH: 6, KEY_CH: 99,      // 1 = 序章 (castle defense); 2-5 = the four treasures (to come); 6 = 魔王城
   CH: {
@@ -32,6 +33,11 @@ const STORY_NEW = {
       bossLine: 'ぷるるん……秘宝はわたさないよ……',
       outro: [{ n: '', t: '大海スライムを倒した！ 水の秘宝を手に入れた！（部屋のみんなが使えます）' },
               { n: '', t: '水の秘宝のため攻撃は、近くの仲間（自分も）のライフを回復する！（5秒に1回まで）' }] },
+    6: { title: '魔王の城', place: '玉座の間',
+      intro: [{ n: '魔王', t: 'よくぞここまで来た。だが4つの秘宝の力など、わが闇の前では無力だ！' }],
+      bossLine: 'さあ、かかってくるがいい！',
+      outro: [{ n: '魔王', t: 'ば、ばかな……4つの秘宝が、ひとつになるとは……！' },
+              { n: '', t: '魔王を倒した！ 光る門からお城へ帰ろう！' }] },
   },
   CH_LABELS: { 1: '序章', 2: '炎の章', 3: '風の章', 4: '雷の章', 5: '水の章', 6: '終章' },
   kingLines: c => !(c & 1)
@@ -39,17 +45,22 @@ const STORY_NEW = {
     : !relicCount(c)
     ? [{ n: '王様', t: '海の向こうに見える黒い城が、魔王の城じゃ。' },
        { n: '王様', t: '魔王を倒すには、東西南北の町の近くにある4つの秘宝の力がいる。町の人に話を聞いてみてくれ。' }]
+    : c & 32
+    ? [{ n: '王様', t: '魔王を倒してくれて、本当にありがとう。そなたたちは国の英雄じゃ！' },
+       { n: '王様', t: '……そういえば、空にそびえる塔と、地の底へ続く迷宮のうわさがあるそうじゃ。（このあと作ります）' }]
     : relicCount(c) >= 4
-    ? [{ n: '王様', t: 'おお、4つの秘宝がすべてそろったか！ 見事じゃ！' },
-       { n: '王様', t: 'いま、海に橋をかける儀式の準備をしておる。もうしばらく待ってくれ。（魔王の城は、このあと作ります）' }]
+    ? [{ n: '王様', t: 'おお、4つの秘宝がすべてそろったか！ 秘宝の力で、海に橋がかかったぞ！' },
+       { n: '王様', t: '城の広場の北東から、魔王の城へ渡れる。仲間と力を合わせて、魔王を倒してくれ！' }]
     : [{ n: '王様', t: '秘宝を' + relicCount(c) + 'つ手に入れたか！ 残りは' + (4 - relicCount(c)) + 'つじゃ。' },
        { n: '王様', t: '秘宝は武器に付けて、ため攻撃で力を出すのじゃ。町の人の話もよく聞いてみるのじゃぞ。' }],
-  ENDING: [{ n: '王様', t: '魔王を倒してくれたのか！ 国に平和が戻ったぞ。' }],
-  CH_WAVES: { 1: [[0, 1], [1, 9], [9, 2]], 2: [], 3: [], 4: [], 5: [] },    // slimes and goblins, then orc soldiers, then skeletons (炎の神殿: straight to the boss)
-  CH_BOSS: { 1: 9, 2: 10, 3: 12, 4: 13, 5: 14 },        // オーク隊長 / 炎の魔人 / 大怪鳥 / からくり巨兵 / 大海スライム
+  ENDING: [{ n: '王様', t: 'おお……魔王を倒してくれたのか！' },
+           { n: '王様', t: '4つの秘宝の力と、そなたたちの力が、ひとつになったのじゃな。' },
+           { n: '王様', t: KINGDOM_NAME + 'に平和が戻った。そなたたちこそ、まことの英雄じゃ！ 国中で宴をひらこうぞ！' }],
+  CH_WAVES: { 1: [[0, 1], [1, 9], [9, 2]], 2: [], 3: [], 4: [], 5: [], 6: [] },    // slimes and goblins, then orc soldiers, then skeletons (炎の神殿: straight to the boss)
+  CH_BOSS: { 1: 9, 2: 10, 3: 12, 4: 13, 5: 14, 6: 16 },        // オーク隊長 / 炎の魔人 / 大怪鳥 / からくり巨兵 / 大海スライム
   MID_FOR_CH: {}, CH_POOL: {},
   SAVE_KEY: 'dotwalk_story_new_v1',
-  CH_PLACE: { 1: 'k0', 2: 'fdb', 3: 'wdb', 4: 'tdb', 5: 'adb' },
+  CH_PLACE: { 1: 'k0', 2: 'fdb', 3: 'wdb', 4: 'tdb', 5: 'adb', 6: 'dcb' },
   START_SC: 'castle2', HUB: 'k0',
   // the line in the top chip once the castle is safe (no single next place: the towns can be visited in any order)
   freeGoal: '4つの町で秘宝のうわさを聞こう',
@@ -67,15 +78,19 @@ Object.assign(LINKS, {
   wd: [['s', 'wv', 0], ['n', 'wdb', 0]], wdb: [['s', 'wd', 0]],
   td: [['n', 'tv', 0], ['s', 'tdb', 0]], tdb: [['n', 'td', 0]],
   ad: [['s', 'av', 0], ['n', 'adb', 0]], adb: [['s', 'ad', 0]],
+  // 魔王の城: over the bridge from 城の広場 (the bridge is built in world.js once you have all four treasures)
+  dc: [['s', 'k0', 0], ['n', 'dcb', 0]], dcb: [['s', 'dc', 0]],
 });
-AREA_PLACES.push('k0', 'fd', 'fdb', 'wd', 'wdb', 'td', 'tdb', 'ad', 'adb');
+// 秘宝が4つそろって、海に橋がかかっているか（自分の記録で決まる。橋の上を歩けるのも自分の記録しだい）
+function bridgeOpen() { return storyId === 'new' && relicCount(save.cleared) >= 4; }
+AREA_PLACES.push('k0', 'fd', 'fdb', 'wd', 'wdb', 'td', 'tdb', 'ad', 'adb', 'dc', 'dcb');
 // dungeons: monsters keep coming / the temples: straight to the boss
-Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom', wd: 'maze', wdb: 'bossroom', td: 'maze', tdb: 'bossroom', ad: 'maze', adb: 'bossroom' });
-Object.assign(FIELD_CH, { k0: 1, fdb: 2, wdb: 3, tdb: 4, adb: 5 });
+Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom', wd: 'maze', wdb: 'bossroom', td: 'maze', tdb: 'bossroom', ad: 'maze', adb: 'bossroom', dc: 'maze', dcb: 'bossroom' });
+Object.assign(FIELD_CH, { k0: 1, fdb: 2, wdb: 3, tdb: 4, adb: 5, dcb: 6 });
 // wiped out in a dungeon: wake up in its town
-Object.assign(FIELD_BACK, { k0: 'castle2', fd: 'fv', fdb: 'fv', wd: 'wv', wdb: 'wv', td: 'tv', tdb: 'tv', ad: 'av', adb: 'av' });
+Object.assign(FIELD_BACK, { k0: 'castle2', fd: 'fv', fdb: 'fv', wd: 'wv', wdb: 'wv', td: 'tv', tdb: 'tv', ad: 'av', adb: 'av', dc: 'k0', dcb: 'k0' });
 Object.assign(PLACE_NAME, { castle2: 'お城', k0: '城の広場', wv: '風の村', tv: '雷の町', fv: '炎の町', av: '水の町', fd: '溶岩洞', fdb: '炎の神殿',
-  wd: '風の山道', wdb: '風の神殿', td: '雷の遺跡', tdb: '遺跡の奥', ad: '滝の裏の洞窟', adb: '水の神殿' });
+  wd: '風の山道', wdb: '風の神殿', td: '雷の遺跡', tdb: '遺跡の奥', ad: '滝の裏の洞窟', adb: '水の神殿', dc: '魔王の城', dcb: '玉座の間' });
 // 隠れた入口：だれかが町の人から聞くと、部屋のみんなに入口が光って見える
 const INFO_TEXT = {
   fire: '溶岩洞の入口がわかった！ 炎の町の南のはずれ',
@@ -90,7 +105,16 @@ const RELICS = {
   thunder: { name: '雷の秘宝', short: '雷', ch: 4, mult: 1.5, rng: 1.2, spd: 1.15, col: '255, 230, 80', text: 'まわりに雷', zap: 76, zapDmg: 2 },
   water:   { name: '水の秘宝', short: '水', ch: 5, mult: 1.5, rng: 1.2, spd: 1.15, col: '90, 170, 255', text: '仲間を回復', heal: 76, healCd: 5000 },
 };
-const CHARGE_MS = 800;                // how long to hold the attack button for a charged attack
+const CHARGE_MS = 800;
+// 合体技：違う秘宝を付けた2人が、近く（110px）で0.7秒以内にため攻撃を出すと発動。名前は秘宝の名前をABC順に「+」でつないだもの
+const COMBOS = {
+  'thunder+wind': { name: '嵐',       col: '200, 240, 255', text: '雷が敵から敵へ飛びうつる' },
+  'fire+wind':    { name: '火炎旋風', col: '255, 150, 60',  text: 'まわりを炎の竜巻が焼きつくす' },
+  'water+wind':   { name: '癒しの風', col: '150, 240, 210', text: 'この場所にいる仲間全員のライフ＋1' },
+  'fire+thunder': { name: '爆雷',     col: '255, 210, 80',  text: '大爆発' },
+  'thunder+water':{ name: '恵みの雨', col: '120, 190, 255', text: 'まわりの敵に雷、仲間はライフ＋1' },
+  'fire+water':   { name: '蒸気',     col: '230, 230, 240', text: 'まわりの敵が3秒動けなくなり、仲間は2.5秒無敵' },
+};                // how long to hold the attack button for a charged attack
 Object.assign(THEMES, {
   wind:    { g: ['#6a9a58', '#669554'], sp: ['#7cae68', '#58864a'], deco: 'flowers', b: '#dccb94', bs: ['#cbb87e', '#ebdcae'], deep: '#3d6b3a', shal: '#3f8fb0', foam: '#d7eef5', wave: null, shadow: 'rgba(20, 40, 18, .3)' },
   thunder: { g: ['#56656b', '#526167'], sp: ['#63737a', '#46545a'], deco: 'flowers', b: '#a9a59a', bs: ['#97938a', '#bbb7ab'], deep: '#2c3a40', shal: '#3f6f8a', foam: '#c9e2ee', wave: null, shadow: 'rgba(10, 16, 20, .35)' },
@@ -127,6 +151,10 @@ Object.assign(SCENES, {
   ad: { w: 56, h: 42, seed: 7701, oseed: 7702, theme: 'cavewater', fth: .66, pT: .04, pTl: .01, pR: .08, currents: true, mobs: [14, 14, 1, 2],
         arriveMsg: '滝の裏の洞窟だ！ 青い水の流れに乗ると流される。奥（北）の神殿を目指そう' },
   adb: { w: 42, h: 32, seed: 7801, oseed: 7802, theme: 'cavewater', fth: .8, pT: .02, pTl: .01, pR: .03, pools: .84 },
+  // 魔王の城: monsters of every land keep coming, fire bursts from the floor / 玉座の間: the last fight
+  dc: { w: 56, h: 42, seed: 7901, oseed: 7902, theme: 'demon', fth: .62, pT: .1, pTl: .015, pR: .05, vents: true, mobs: [11, 15, 14, 2, 3, 9],
+        arriveMsg: '魔王の城だ！ 4つの地方の魔物がわいてくる。足もとが赤く光ったら離れよう。奥（北）の玉座の間を目指そう' },
+  dcb: { w: 44, h: 34, seed: 8001, oseed: 8002, theme: 'demon', fth: .8, pT: .03, pTl: .01, pR: .02 },
   fdb: { w: 42, h: 32, seed: 7201, oseed: 7202, theme: 'lava', fth: .7, pT: .02, pTl: .01, pR: .03, pools: .86 },   // a wide floor for the boss fight
 });
 // 村人（tx, ty は村の中の位置）。秘宝のありかのうわさ

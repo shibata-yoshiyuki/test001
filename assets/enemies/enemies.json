@@ -148,5 +148,19 @@
    16
   ],
   "note": "swampy を色変え（水のスライム・大海スライム）"
+ },
+ "maou": {
+  "file": "maou.png",
+  "frameWidth": 32,
+  "frameHeight": 36,
+  "frames": 4,
+  "facing": "right",
+  "bbox": [
+   4,
+   6,
+   26,
+   34
+  ],
+  "note": "big_demon を色変え（新ストーリーの魔王）"
  }
 }

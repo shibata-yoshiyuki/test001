@@ -12,7 +12,7 @@ function addCh(c, ch) { return storyId === 'new' ? (c | 0) | (1 << (ch - 1)) : M
 // 記録として正しい値にそろえる
 function clampCleared(c) { return Math.max(0, Math.min(storyId === 'new' ? 255 : LAST_CH, c | 0)); }
 // 新ストーリー：手に入れた秘宝の数（序章のぶんを除いた印の数）
-function relicCount(c) { let n = 0; for (let b = (c | 0) >> 1; b; b >>= 1) n += b & 1; return n; }
+function relicCount(c) { let n = 0; for (let b = ((c | 0) >> 1) & 15; b; b >>= 1) n += b & 1; return n; }   // (bits 2-5: 炎 風 雷 水)
 let KINGDOM = 'ドット王国';
 let LAST_CH = 5, KEY_CH = 4;      // KEY_CH: the boss whose map shows the way to the demon castle
 let CH = {

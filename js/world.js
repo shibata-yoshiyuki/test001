@@ -136,6 +136,12 @@ function buildWorld(sc, paint) {
     }
   }
   }
+  let ISLE = null;
+  if (S.bay) {                      // the demon castle's island (and, with all four treasures, the bridge to it)
+    const ix = Math.round(MAP_W * .79), iy = Math.round(MAP_H * .17), by = Math.round(MAP_H * .16 + 2);
+    let bx = -1; for (let x = Math.round(MAP_W * .72); x > 0; x--) if (land[by] && land[by][x]) { bx = x; break; }
+    ISLE = { ix, iy, by, bx, open: bridgeOpen() };
+  }
   if (S.currents) for (let y = 0; y < MAP_H; y++) FLOW.push(y > 5 && y < MAP_H - 6 && y % 9 >= 4 && y % 9 <= 5 && Math.abs(y - MAP_H / 2) > 2 ? ((y / 9 | 0) % 2 ? 1 : -1) : 0);
   const road = new Set(), bridge = new Map();
   addExits(sc, road, bridge, S.maze);
@@ -148,6 +154,13 @@ function buildWorld(sc, paint) {
     ENTS.castle2 = ENTS.start = { x: (dx + 1) * TILE, y: (ky1 + 2.5) * TILE };
     start = [dx, ky1 + 2];
     KEEP = { kx0, ky0, kx1, ky1, dx };
+  }
+  if (ISLE && ISLE.open && ISLE.bx > 0) {   // the bridge (stone, over the sea) and the front of the island
+    for (let x = ISLE.bx + 1; x < ISLE.ix - 3; x++) { land[ISLE.by][x] = true; beach[ISLE.by][x] = false; obst[ISLE.by][x] = 0; bridge.set(x + ',' + ISLE.by, 'h'); road.add(x + ',' + ISLE.by); }
+    for (let y = ISLE.iy + 1; y <= ISLE.iy + 3; y++) for (let x = ISLE.ix - 3; x <= ISLE.ix + 3; x++) { land[y][x] = true; beach[y][x] = false; obst[y][x] = 0; }
+    const gx = ISLE.ix * TILE, gy = ISLE.iy * TILE;
+    EXITS.push({ x0: (ISLE.ix - 3) * TILE, y0: gy + 14, x1: (ISLE.ix + 4) * TILE, y1: gy + 25, to: 'dc', need: 0, side: 'n', ent: { x: gx + 40, y: gy + 44 } });   // the castle gate (the whole front wall)
+    ENTS.dc = { x: gx, y: gy + 44 };
   }
   const flood = () => {             // which tiles can be reached on foot from the middle
     reach = [];
@@ -228,7 +241,7 @@ function buildWorld(sc, paint) {
     if (obst[y][x]) { f.fillStyle = T.shadow; f.fillRect(px + 2, py + 12, 12, 3); f.fillRect(px + 4, py + 15, 8, 1); }
   }
   if (KEEP) paintKeep(f, KEEP);
-  if (S.bay) paintDemonIsle(f, T);
+  if (S.bay) paintDemonIsle(f, T, ISLE);
   if (LAIR) {                       // dark clearing with a ring of stones
     f.fillStyle = 'rgba(0, 0, 0, .16)'; f.beginPath(); f.ellipse(LAIR.x, LAIR.y, 46, 32, 0, 0, Math.PI * 2); f.fill();
     for (let i = 0; i < 14; i++) {
@@ -264,8 +277,8 @@ function paintKeep(f, K) {
   f.fillStyle = '#9e2b2b'; f.fillRect(gx + 4, gy - 2, 32, 2);
 }
 // 北東の海の向こうの魔王城（小島の上。まだ橋はない）と、こわれた橋のあと
-function paintDemonIsle(f, T) {
-  const cx = Math.round(MAP_W * .79) * TILE, cy = Math.round(MAP_H * .17) * TILE;
+function paintDemonIsle(f, T, ISLE) {
+  const cx = ISLE.ix * TILE, cy = ISLE.iy * TILE;
   f.fillStyle = T.shal; f.beginPath(); f.ellipse(cx, cy + 34, 64, 26, 0, 0, Math.PI * 2); f.fill();
   f.fillStyle = '#2a2430'; f.beginPath(); f.ellipse(cx, cy + 32, 56, 21, 0, 0, Math.PI * 2); f.fill();
   f.fillStyle = '#3a3240'; f.beginPath(); f.ellipse(cx - 4, cy + 28, 46, 14, 0, 0, Math.PI * 2); f.fill();
@@ -278,9 +291,13 @@ function paintDemonIsle(f, T) {
   }
   f.fillStyle = '#c45cff'; for (const [x, y] of [[-24, 6], [6, 2], [-2, 14], [16, 12]]) f.fillRect(cx + x, cy + y, 4, 5);
   blk(cx - 7, cy + 14, 14, 14, '#0a070d');                                                // gate
+  if (ISLE.open) {                                                                      // the bridge is there: a glowing path to the gate
+    f.fillStyle = '#6a5c7c'; f.fillRect(cx - 40, cy + 30, 80, 14); f.fillStyle = '#c45cff'; f.fillRect(cx - 9, cy + 24, 18, 4);
+    for (const [k, col] of [['炎', '#ff8a2a'], ['風', '#78ebaa'], ['雷', '#ffe14a'], ['水', '#5aaaff']].entries()) { f.fillStyle = col[1]; f.fillRect(cx - 30 + k * 18, cy + 34, 6, 6); }
+    return;
+  }
   // the broken bridge: a few stones out from the nearest shore, pointing at the castle
-  const by = Math.round(MAP_H * .16 + 2);
-  let bx = -1; for (let x = Math.round(MAP_W * .72); x > 0; x--) if (land[by] && land[by][x]) { bx = x; break; }
+  const by = ISLE.by, bx = ISLE.bx;
   if (bx > 0) for (let i = 1; i <= 3; i++) {
     const px = (bx + i) * TILE, py = by * TILE;
     f.fillStyle = '#9a9286'; f.fillRect(px, py + 3, i === 3 ? 9 : TILE, 10);

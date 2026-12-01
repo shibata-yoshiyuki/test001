@@ -16,3 +16,4 @@
   aqua_slime.png  : swampy を青に色変え（水のスライム・大海スライム）
   roc.png         : 大怪鳥。素材集の絵ではなく、tools/gen_enemies.py で描いたオリジナル
   （色変えと大怪鳥は tools/gen_enemies.py で作れます： python3 tools/gen_enemies.py assets/enemies ）
+  maou.png        : big_demon を黒と紫に色変え（新ストーリーの魔王）

@@ -43,3 +43,5 @@ for f, wing in enumerate([-9, -3, 5, -3]):           # 羽の先の高さ
     for x in (13, 17): d.line([(x, 25), (x, 29)], fill=CLAW); d.line([(x - 1, 29), (x + 2, 29)], fill=CLAW)
     sheet.paste(im, (f * 32, 0), im)
 sheet.save(f'{A}/roc.png')
+# 魔王（新ストーリー）：大きな悪魔を、黒と紫に。明るい所（目・牙）は赤く光らせる
+recolor(f'{A}/big_demon.png', f'{A}/maou.png', lambda h, s, v: (0.0, .9, 1) if v > .9 and s < .3 else (0.78 + 0.04 * v, min(1, s * .8 + .2), v * .7))

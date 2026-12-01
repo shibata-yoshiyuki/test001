@@ -138,10 +138,20 @@ function drawEnemy(e, x, y, now) {
       ctx.save(); ctx.strokeStyle = 'rgba(255, 80, 80, .7)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(e.jx1 || x, e.jy1 || y, 30, 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    if ((T.key === 'big_demon' || T.key === 'fire_demon') && e.rage) {      // enraged aura
+    if ((T.key === 'big_demon' || T.key === 'fire_demon' || T.key === 'maou') && e.rage) {      // enraged aura
       ctx.save(); ctx.globalAlpha = .25 + .15 * Math.sin(now / 120); ctx.fillStyle = T.key === 'fire_demon' ? '#ffa22a' : '#ff2a2a';
       ctx.beginPath(); ctx.ellipse(x, y - 4, D.hw + 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
+  }
+  if (e.shield > 0) {                              // 魔王's dark barrier, with one dot per hit it can still take
+    ctx.save(); ctx.globalAlpha = .28 + .1 * Math.sin(now / 150); ctx.fillStyle = '#7a2ad8';
+    ctx.beginPath(); ctx.ellipse(x, y - h / 2, w * .62, h * .62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = .9; ctx.strokeStyle = '#d9a8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - h / 2, w * .62, h * .62, 0, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < e.shield; i++) { ctx.fillStyle = '#f0dcff'; ctx.fillRect(Math.round(x - e.shield * 3 + i * 6), Math.round(y - h - 12), 4, 4); }
+    ctx.restore();
+  }
+  if (e.stun || (isHost && e.stunUntil && now < e.stunUntil)) {   // stunned: stars over the head
+    for (let i = 0; i < 4; i++) { const a = now / 180 + i * 1.6; ctx.fillStyle = '#fff46b'; ctx.fillRect(Math.round(x + Math.cos(a) * w * .35), Math.round(y - h - 4 + Math.sin(a) * 4), 3, 3); }
   }
   if (now - (e.flash || 0) < 160 && (now / 50 | 0) % 2) return;        // hit flash
   if (e.boss && T.key === 'big_demon' && act === 1) ctx.globalAlpha = .35 + .3 * ((now / 70 | 0) % 2);   // fading out to teleport
@@ -361,7 +371,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -372,6 +382,21 @@ function frame(now) {
         ctx.restore(); continue;
       }
       if (b.k === 'tmark' || b.k === 'zap') continue;   // the ruins' floor: drawn on top of the dark (below)
+      if (b.k === 'combo') {                      // a combo: a big ring in its colour
+        const p = (now - b.t) / 750, col = (COMBOS[b.c] || {}).col || '255,255,255', rr = b.r * (.3 + .7 * p);
+        ctx.save(); ctx.globalAlpha = (1 - p) * .35; ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1 - p; ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore(); continue;
+      }
+      if (b.k === 'chain' && b.pts) {             // 嵐: a bolt from enemy to enemy
+        const p = (now - b.t) / 550; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#eaffff'; ctx.lineWidth = 2; ctx.beginPath();
+        b.pts.forEach(([px, py], i) => { const jx = px + (i ? Math.sin(now / 30 + i) * 3 : 0), jy = py - 12; if (i) ctx.lineTo(jx, jy); else ctx.moveTo(jx, jy); }); ctx.stroke(); ctx.restore(); continue;
+      }
+      if (b.k === 'shieldbreak') {                // the barrier shatters
+        const p = (now - b.t) / 600; ctx.save(); ctx.globalAlpha = 1 - p; ctx.fillStyle = '#c45cff';
+        for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, rr = 30 + 60 * p; ctx.fillRect(Math.round(b.x + Math.cos(a) * rr) - 2, Math.round(b.y - 40 + Math.sin(a) * rr * .8) - 2, 4, 4); }
+        ctx.restore(); continue;
+      }
       if (b.k === 'zapring') {                    // thunder treasure: lightning all around
         const p = (now - b.t) / 380; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, b.r * (.4 + .6 * p), b.r * .7 * (.4 + .6 * p), 0, 0, Math.PI * 2); ctx.stroke();
