@@ -97,7 +97,7 @@ function createRoom(tries, m, sid) {
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
     roomChests.clear();
     loadScene(m === 'story' ? START_SC : 'island');
-    const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y;
+    const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.hearts);
     if (m === 'story') { const st = stats.get(1); st.cleared = save.cleared; st.chests = new Set(save.chests); }
@@ -150,7 +150,7 @@ function joinRoom() {
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
         if (mode === 'story') useStory(d.sid === 'new' ? 'new' : 'old');
         loadScene(d.sc || 'island');
-        me.x = d.x; me.y = d.y; lastHostMsg = performance.now();
+        me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
         enterPlay();
         return;

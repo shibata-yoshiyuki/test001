@@ -439,7 +439,7 @@ function buildHall(S, paint) {      // the castle throne room (story start)
   PORTAL = null;
   const out = S.out || 'v1';
   EXITS.push({ x0: (cx - 1) * TILE, y0: (h - 2) * TILE + 2, x1: (cx + 1) * TILE, y1: h * TILE, to: out, need: 0, side: 's' });
-  ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h - 4) * TILE };
+  ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h / 2 + 1) * TILE };   // a new game starts in the middle of the hall (facing the king)
   ENTS.portal = ENTS.portal4 = { x: cx * TILE, y: 9 * TILE };
   for (const d of NPC_DEFS[SC] || []) { obst[d.ty][d.tx] = 3; NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 }); }
   if (!paint) return;
