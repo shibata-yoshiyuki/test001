@@ -164,11 +164,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
       <div>
         <h2>部屋を作る</h2>
         <div class="row">
-          <button class="btn primary" id="create-story">ストーリーモードで作る</button>
+          <button class="btn primary" id="create-story2">新ストーリー（四つの秘宝）で作る</button>
+          <button class="btn" id="create-story">旧ストーリーで作る</button>
           <button class="btn primary" id="create-coop">協力モードで作る</button>
           <button class="btn primary" id="create">対戦モードで作る</button>
         </div>
-        <p class="sub">ストーリー：王様の頼みで北の魔王を倒しに行きます。お城から村・草原・森…と歩いて進みます（全4章。みんな別々の場所にいてもOK。進み具合はこのブラウザに保存）。協力：押し寄せる敵のウェーブをみんなで倒します。対戦：プレイヤー同士で撃ち合います。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
+        <p class="sub">新ストーリー：魔王の手下からお城を守り、東西南北の町の近くにある4つの秘宝を集めて、海の向こうの魔王の城を目指します（作成中。いまは序章「城の防衛戦」と4つの町まで）。旧ストーリー：これまでの章立てのお話です（全5章）。どちらも、みんな別々の場所にいてOK。進み具合はこのブラウザに保存されます。協力：押し寄せる敵のウェーブをみんなで倒します。対戦：プレイヤー同士で撃ち合います。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
         <p class="sub" id="story-save"></p>
       </div>
       <div>
@@ -216,8 +217,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-01a';         // bump on every release; host and guests must match (also refreshes the js files)
-const FILES = ['core', 'data', 'story-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
+const VERSION = '2026-12-01b';         // bump on every release; host and guests must match (also refreshes the js files)
+const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
 </body>

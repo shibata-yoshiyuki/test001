@@ -19,11 +19,11 @@ function onHostConnection(conn) {
     }
     const slot = freeSlot();
     if (!slot) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
-    const startSc = mode === 'story' ? 'castle' : 'island';
+    const startSc = mode === 'story' ? START_SC : 'island';
     const sp = withMap(startSc, () => spawnPoint(slot));
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
-    const stt = freshStat(), sv = conn.metadata.sv || {};
+    const stt = freshStat(), sv = (storyId === 'new' ? conn.metadata.sv2 : conn.metadata.sv) || {};   // the guest's record of the story being played
     stt.cleared = Math.max(0, Math.min(LAST_CH, sv.c | 0));
     stt.owned = new Set(['knife', ...(Array.isArray(sv.w) ? sv.w.filter(w => STORY_WEAPONS.includes(w)) : [])]);
     setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
@@ -31,7 +31,7 @@ function onHostConnection(conn) {
     stt.sc = startSc;
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
-    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc });
+    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sid: storyId, sc: startSc });
     for (const key of roomChests) { conn.send({ t: 'chestgone', key }); stt.chests.add(key); }   // chests already opened in this room
     toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
     renderList();
@@ -47,7 +47,7 @@ function onHostConnection(conn) {
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);
-    const nsc = mode === 'story' ? (SCENES[d.sc] ? d.sc : 'castle') : 'island';
+    const nsc = mode === 'story' ? (SCENES[d.sc] ? d.sc : START_SC) : 'island';
     if (o) Object.assign(o, { c: d.c | 0, x: +d.x, y: +d.y, dir: ROWS[d.dir] !== undefined ? d.dir : 'down', m: !!d.m, sc: nsc });
     const st = stats.get(rec.slot);
     if (st && !(st.scLock > performance.now() && nsc !== st.sc)) { st.sc = nsc; if (o) o.sc = nsc; } else if (st && o) o.sc = st.sc;   // just warped: ignore old news

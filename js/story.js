@@ -50,7 +50,7 @@ function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets 
   }
 }
 function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village before this place
-  const back = FIELD_BACK[sc] || 'castle';
+  const back = FIELD_BACK[sc] || START_SC;
   for (const [sl, st] of inside) {
     st.down = false; st.downUntil = 0; st.life = lifeMaxOf(st); st.invUntil = now + 1500; st.sc = back; st.scLock = now + 2000;
     const o = otherBySlot(sl); if (o) o.sc = back;
@@ -97,7 +97,11 @@ function stepArea(sc, A, ch, inside, now) {
   const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, 1 + 0.5 * (inside.length - 1), true, ch, kind === 'bossroom' ? { x: WORLD_W / 2, y: WORLD_H / 2 - 5 * TILE } : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
-    if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) { const q = A.queue.shift(); spawnEnemy(q.type, q.mult); A.nextSpawn = now + 600; }
+    if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {
+      const q = A.queue.shift(), gates = SCENES[sc].gateSpawn ? EXITS.filter(ex => ex.ent) : [];
+      spawnEnemy(q.type, q.mult, false, 0, gates.length ? pickOne(gates).ent : null);   // 城の広場: in through one of the four gates
+      A.nextSpawn = now + 600;
+    }
     if (!A.queue.length && !mainLeft(sc)) {
       reviveAll(now);
       if (A.waveIdx < CH_WAVES[ch].length) { A.phase = 'rest'; A.until = now + 3000; }
@@ -112,7 +116,7 @@ function onStoryClear(d) {
   const ch = d.ch | 0;
   if (ch > save.cleared) { save.cleared = Math.min(LAST_CH, ch); }
   writeSave();
-  toast('記録しました：第' + ch + '章クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
+  toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
 // 全滅してお城に戻されたとき
 function onWarp(d) {
@@ -135,9 +139,9 @@ function ensureScene(g) {           // co-op / battle: everybody is on the islan
 function storyUI(g) {
   if (g.sc !== curScene) return;                     // old news from before we walked on
   const C = CH[g.ch], place = PLACE_NAME[g.sc] || '', goal = storyGoal();
-  const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　第' + g.ch + '章 ' + place +
+  const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
-    (goal === 'castle' ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : '');
+    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && save.cleared >= 1 ? '　▶ ' + STORY_NEW.freeGoal : '');
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph;
   const key = g.sc + ':' + g.ph + ':' + g.w;
@@ -147,23 +151,23 @@ function storyUI(g) {
   if (!g.ch) {
     if (arrived) {
       banner(place, 1800);
-      if (g.sc === 'castle' && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
-      else if (g.sc[0] === 'v') toast('村の人に話しかけると、冒険のヒントが聞けるかも');
+      if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
+      else if (SCENES[g.sc] && SCENES[g.sc].village) toast('村の人に話しかけると、冒険のヒントが聞けるかも');
       else if (AREA_KIND[g.sc] === 'maze') toast('迷路だ！ 敵がどんどんわいてくる。奥の出口を目指そう');
       else if (AREA_KIND[g.sc] === 'mid') toast('番人が眠っている。近づくと目を覚ますぞ（倒すとケーキとメロンソーダを落とす。倒さなくても先へ進めます）');
     }
     return;
   }
   if (arrived) {
-    banner('第' + g.ch + '章<small>' + C.title + (g.ph === 'done' ? '（クリア済み）' : '') + '</small>', 3000);
+    banner(chLabel(g.ch) + '<small>' + C.title + (g.ph === 'done' ? '（クリア済み）' : '') + '</small>', 3000);
     if (g.ph === 'idle' || g.ph === 'intro') say(C.intro);
     if (g.ph === 'done') return;
   }
-  if (g.ph === 'intro') banner('第' + g.ch + '章<small>敵がやってくる！</small>', 2500);
+  if (g.ph === 'intro') banner(chLabel(g.ch) + '<small>敵がやってくる！</small>', 2500);
   else if (g.ph === 'fight') banner('WAVE ' + g.w + ' / ' + g.nw, 1500);
   else if (g.ph === 'rest') banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500);
   else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }]); }
-  else if (g.ph === 'done' && C) { banner('第' + g.ch + '章 クリア！', 4000); say(C.outro); }
+  else if (g.ph === 'done' && C) { banner(chLabel(g.ch) + ' クリア！', 4000); say(C.outro); }
   else if (g.ph === 'over') banner('全滅……', 3500);
 }
 // 上の表示の更新（モードごと）
@@ -227,7 +231,7 @@ let talkTo = null, exitCool = 0, lockMsgAt = 0;
 function fightPlace() { return !!FIELD_CH[curScene] || !!AREA_KIND[curScene]; }
 function safePlace() { return !fightPlace() || (SCENES[curScene].village && storyPh === 'done'); }   // a saved town is safe again
 // the guide: which place to head for next (shown in the top chip everywhere), and which exit the yellow arrow on 草原 points to
-function storyGoal() { return !save.talked ? 'castle' : save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1]; }
+function storyGoal() { return !save.talked ? START_SC : save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1] || ''; }
 // 次の目的地へ行くには、どの場所に進めばよいか
 function nextHop(goal) {
   if (!goal || goal === curScene) return '';
@@ -238,10 +242,9 @@ function nextHop(goal) {
   let n = goal; while (prev[n] !== curScene) n = prev[n];
   return n;
 }
-function guideTarget() {             // the arrow only shows on the 草原 crossroads
-  if (mode !== 'story' || curScene !== 'f1') return null;
+function guideTarget() {             // the arrow only shows on the crossroads (草原 / 城の広場)
+  if (mode !== 'story' || curScene !== HUB) return null;
   const goal = storyGoal();
-  if (goal === 'castle' && curScene === 'castle') return KING ? { x: KING.x, y: KING.y } : null;
   const hop = nextHop(goal); if (!hop) return null;
   if (hop === 'f4' && WELL) return { x: WELL.x, y: WELL.y };
   const ex = EXITS.find(e => e.to === hop); return ex ? { x: (ex.x0 + ex.x1) / 2, y: (ex.y0 + ex.y1) / 2 } : null;
@@ -273,8 +276,8 @@ function checkExits(px, py, now) {
     goTo(ex.to, curScene);
     return;
   }
-  if (FIELD_CH[curScene] && storyPh === 'done' && PORTAL && !SCENES[curScene].village && Math.hypot(me.x - PORTAL.x, me.y - PORTAL.y) < 14)
-    goTo('castle', FIELD_CH[curScene] === LAST_CH ? 'portal4' : 'portal');
+  if (FIELD_CH[curScene] && storyPh === 'done' && PORTAL && !SCENES[curScene].village && !SCENES[curScene].noPortal && Math.hypot(me.x - PORTAL.x, me.y - PORTAL.y) < 14)
+    goTo(START_SC, FIELD_CH[curScene] === LAST_CH ? 'portal4' : 'portal');
 }
 
 // ---- 武器の持ちかえ ----------------------------------------------

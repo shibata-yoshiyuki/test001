@@ -346,7 +346,7 @@ function frame(now) {
       if (KING_IMG.complete && KING_IMG.naturalWidth) ctx.drawImage(KING_IMG, (Math.floor(now / 250) % 4) * 16, 0, 16, 28, KING.x - 8, KING.y - 27, 16, 28);
       if (talkTo === 'king' || !save.talked) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(KING.x + 6, KING.y - 38 - b, 9, 7); ctx.fillStyle = '#222'; ctx.fillRect(KING.x + 8, KING.y - 35 - b, 1, 1); ctx.fillRect(KING.x + 10, KING.y - 35 - b, 1, 1); ctx.fillRect(KING.x + 12, KING.y - 35 - b, 1, 1); }
     } });
-    if (mode === 'story' && storyPh === 'done' && PORTAL && FIELD_CH[curScene]) drawables.push({ y: PORTAL.y - 8, draw: () => {
+    if (mode === 'story' && storyPh === 'done' && PORTAL && FIELD_CH[curScene] && !SCENES[curScene].noPortal) drawables.push({ y: PORTAL.y - 8, draw: () => {
       ctx.save();
       for (let i = 0; i < 3; i++) {
         const p = ((now / 900) + i / 3) % 1;
@@ -385,7 +385,7 @@ function frame(now) {
       if (!ex.ent) continue;
       const ns = ex.side === 'n' || ex.side === 's', side = !ns ? 0 : walkable(ex.ent.x + 30, ex.ent.y) ? 30 : walkable(ex.ent.x + 20, ex.ent.y) ? 20 : walkable(ex.ent.x - 20, ex.ent.y) ? -20 : 0;   // beside the road, never inside a wall
       const sx = Math.round(ex.ent.x + side), sy = Math.round(ex.ent.y + (ns ? 0 : -26));
-      const kind = FIELD_CH[ex.to] ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
+      const kind = FIELD_CH[ex.to] && save.cleared < FIELD_CH[ex.to] ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
       drawables.push({ y: sy, draw: () => {
         const name = PLACE_NAME[ex.to] || '', locked = ex.need && save.cleared < ex.need;
         ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);

@@ -4,9 +4,9 @@
 // villagers (NPC_DEFS), map definitions (THEMES / SCENES), and the save in localStorage
 // (loaded 3/12: may use anything from the files loaded before it)
 // ================================================================================================
-const KINGDOM = 'ドット王国';
-const LAST_CH = 5, KEY_CH = 4;      // KEY_CH: the boss whose map shows the way to the demon castle
-const CH = {
+let KINGDOM = 'ドット王国';
+let LAST_CH = 5, KEY_CH = 4;      // KEY_CH: the boss whose map shows the way to the demon castle
+let CH = {
   1: { title: 'スライムの丘', place: '丘',
     intro: [{ n: '村人', t: '丘のスライムの群れを、どうか追い払ってください！' }],
     bossLine: 'ぷるぷる……ここはワシらの丘だぁ！',
@@ -33,7 +33,7 @@ const CH = {
     outro: [{ n: '北の魔王', t: 'ば、ばかな……この私が……！' },
             { n: '', t: '北の魔王を倒した！ 光る門からお城へ帰ろう！' }] },
 };
-const KING_NEXT = {                 // the king's hint about where to go next (a rumour and a request)
+let KING_NEXT = {                 // the king's hint about where to go next (a rumour and a request)
   1: '草原の北の「スライムの丘」で、キングスライムが暴れているらしい。何とかしてほしい。',
   2: '草原の北の「迷いの森」の奥に、ゴブリンキングが巣を作っているらしい。何とかしてほしい。',
   3: '草原の東の「ひだまり町」が、オークたちに襲われているらしい。何とかしてほしい。',
@@ -41,17 +41,17 @@ const KING_NEXT = {                 // the king's hint about where to go next (a
   5: 'もりかげ村の古井戸の地下道が、北の魔王の城に続いているらしい。北の魔王を何とかしてほしい。',
 }
 // 王様のセリフ：次に行く場所のうわさ＋お願い（KING_NEXT）を1つだけ
-function kingLines(c) {
+let kingLines = function (c) {
   if (c >= LAST_CH) return [{ n: '王様', t: '北の魔王を倒してくれて、ありがとう！ そなたたちは国の英雄じゃ。' }];
   return [{ n: '王様', t: KING_NEXT[c + 1] }];
-}
-const ENDING = [{ n: '王様', t: 'おお……北の魔王を倒してくれたのか！ 国に平和が戻ったぞ。' },
+};
+let ENDING = [{ n: '王様', t: 'おお……北の魔王を倒してくれたのか！ 国に平和が戻ったぞ。' },
                 { n: '王様', t: 'そなたたちこそ、まことの英雄じゃ。またいつでも冒険に出てよいぞ！' }];
-const CH_WAVES = { 1: [[0], [0]], 2: [[0, 1], [1]], 3: [[1, 9], [9], [1, 9]], 4: [[1, 2], [2], [1, 2]], 5: [[2, 3], [1, 3], [2, 3]] };   // enemy types per wave
-const CH_BOSS = { 1: 0, 2: 1, 3: 9, 4: 2, 5: 4 };            // boss type per chapter
-const MID_FOR_CH = { 1: 5, 2: 6, 4: 7, 5: 8 };               // mid-boss type per chapter (the town has none)
-const CH_POOL = { 1: ['katana', 'axe'], 2: ['bow', 'red'], 4: ['hammer', 'green'], 5: ['bow', 'axe', 'katana', 'hammer', 'red', 'green'] };
-const SAVE_KEY = 'dotwalk_story_v1';
+let CH_WAVES = { 1: [[0], [0]], 2: [[0, 1], [1]], 3: [[1, 9], [9], [1, 9]], 4: [[1, 2], [2], [1, 2]], 5: [[2, 3], [1, 3], [2, 3]] };   // enemy types per wave
+let CH_BOSS = { 1: 0, 2: 1, 3: 9, 4: 2, 5: 4 };            // boss type per chapter
+let MID_FOR_CH = { 1: 5, 2: 6, 4: 7, 5: 8 };               // mid-boss type per chapter (the town has none)
+let CH_POOL = { 1: ['katana', 'axe'], 2: ['bow', 'red'], 4: ['hammer', 'green'], 5: ['bow', 'axe', 'katana', 'hammer', 'red', 'green'] };
+let SAVE_KEY = 'dotwalk_story_v1';
 // ストーリーの記録を読み込む（クリアした章・持っている武器・あけた宝箱）
 function loadSave() {
   try {
@@ -87,7 +87,7 @@ const LINKS = {
 const AREA_KIND = { f1: 'hub', f2: 'maze', f2b: 'bossroom', h1m: 'mid', f2m: 'mid', f3m: 'mid' };
 const AREA_PLACES = ['f1', 'h1', 'h1m', 'f2', 'f2b', 'f2m', 't1', 'f3', 'f3m', 'f4'];
 const MID_CH = { h1m: 1, f2m: 2, f3m: 4 };          // which chapter's mid-boss lives in each side room
-const CH_PLACE = { 1: 'h1', 2: 'f2b', 3: 't1', 4: 'f3', 5: 'f4' };
+let CH_PLACE = { 1: 'h1', 2: 'f2b', 3: 't1', 4: 'f3', 5: 'f4' };
 const FIELD_CH = { h1: 1, f2b: 2, t1: 3, f3: 4, f4: 5 };
 const FIELD_BACK = { f1: 'castle', h1: 'castle', f2: 'castle', t1: 'castle', f3: 'castle', f4: 'castle' };   // wiped out anywhere: wake up in the castle
 const PLACE_NAME = { castle: 'お城', v1: 'はじまりの村', v2: 'もりかげ村', v3: 'はかもり村', f1: '草原', h1: 'スライムの丘', h1m: 'オーガのねぐら', f2: '迷いの森', f2b: 'ゴブリンの巣', f2m: '森の奥の広場', t1: 'ひだまり町', f3m: '墓地の奥', f4m: '魔王城の地下', f3: '墓地', f4: '魔王城', island: '島' };
@@ -154,3 +154,8 @@ const SCENES = {
   f3: { w: 56, h: 42, seed: 3301, oseed: 3302, theme: 'grave',  fth: .6,  pT: .14, pTl: .03,  pR: .07 },
   f4: { w: 56, h: 42, seed: 4401, oseed: 4402, theme: 'demon',  fth: .62, pT: .12, pTl: .015, pR: .05 },
 };
+
+// ---- 旧ストーリー（章が順番に進む）の設定をまとめて覚えておく ----------------
+// 章ごとの設定（CH など）は、遊ぶストーリーに合わせて useStory() が入れかえる。場所ごとの表（SCENES・LINKS など）は両方のぶんが入っている
+let START_SC = 'castle', HUB = 'f1', storyId = 'old';
+const STORY_OLD = { KINGDOM, LAST_CH, KEY_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, MID_FOR_CH, CH_POOL, SAVE_KEY, CH_PLACE, START_SC, HUB };

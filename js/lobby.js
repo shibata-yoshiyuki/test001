@@ -46,7 +46,7 @@ $('back').addEventListener('click', () => show('select'));
 // 4けたの部屋番号
 function randomCode() { let s = ''; for (let i = 0; i < 4; i++) s += pickOne(CODE_CHARS); return s; }
 // 部屋づくり中はボタンを押せなくする
-function busy(b) { $('create').disabled = b; $('create-coop').disabled = b; $('create-story').disabled = b; $('join').disabled = b; }
+function busy(b) { for (const id of ['create', 'create-coop', 'create-story', 'create-story2', 'join']) $(id).disabled = b; }
 // 通信エラーをわかりやすい日本語に
 function errorText(type) {
   return ({
@@ -58,25 +58,34 @@ function errorText(type) {
 }
 $('create').addEventListener('click', () => createRoom(0, 'pvp'));
 $('create-coop').addEventListener('click', () => createRoom(0, 'coop'));
-$('create-story').addEventListener('click', () => createRoom(0, 'story'));
+$('create-story').addEventListener('click', () => createRoom(0, 'story', 'old'));
+$('create-story2').addEventListener('click', () => createRoom(0, 'story', 'new'));
 // ロビーに出すストーリーの進み具合と「記録を消す」
 function renderSaveInfo() {
   const el = $('story-save'); if (!el) return;
   el.replaceChildren();
-  const ws = '';
-  el.append('あなたのストーリーの記録：' + (save.cleared ? (save.cleared >= LAST_CH ? '全' + LAST_CH + '章クリア！' : '第' + save.cleared + '章までクリア') : 'まだ冒険していません') + (ws ? '／持っている武器：' + ws : '') + '　');
-  if (save.cleared || save.weapons.length) {
-    const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
-    let armed = 0;
-    b.addEventListener('click', () => {
-      if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
-      clearTimeout(armed); save = { v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0 }; writeSave();
-    });
-    el.append(b);
+  for (const [id, D, label] of [['new', STORY_NEW, '新ストーリー（四つの秘宝）'], ['old', STORY_OLD, '旧ストーリー']]) {
+    let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
+    const c = v && v.v === 2 ? v.cleared | 0 : v ? 1 : 0;
+    const line = document.createElement('span'); line.style.display = 'block';
+    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c >= 1 ? '序章クリア' : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
+    if (v) {
+      const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
+      let armed = 0;
+      b.addEventListener('click', () => {
+        if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
+        clearTimeout(armed); try { localStorage.removeItem(D.SAVE_KEY); } catch (e) {}
+        if (storyId === id) save = loadSave();
+        renderSaveInfo();
+      });
+      line.append(b);
+    }
+    el.append(line);
   }
 }
-// 部屋を作る（自分が親）。mode: pvp=対戦 / coop=協力 / story=ストーリー
-function createRoom(tries, m) {
+// 部屋を作る（自分が親）。mode: pvp=対戦 / coop=協力 / story=ストーリー（sid: 'new' 四つの秘宝 / 'old' 旧ストーリー）
+function createRoom(tries, m, sid) {
+  if (m === 'story') useStory(sid);
   busy(true); lobbyMsg('部屋を作っています…');
   const code = randomCode();
   const p = new Peer(ID_PREFIX + code);
@@ -86,7 +95,7 @@ function createRoom(tries, m) {
     mode = m;
     for (const k in AREAS) delete AREAS[k];
     roomChests.clear();
-    loadScene(m === 'story' ? 'castle' : 'island');
+    loadScene(m === 'story' ? START_SC : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y;
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.hearts);
@@ -96,7 +105,7 @@ function createRoom(tries, m) {
     enterPlay();
   });
   p.on('error', err => {
-    if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m); return; }
+    if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m, sid); return; }
     if (peer === p) { console.warn('peer error (room kept)', err.type); return; }   // already hosting: keep the room, 'disconnected' reconnects
     p.destroy(); busy(false); lobbyMsg(errorText(err.type), true);
   });
@@ -105,6 +114,12 @@ function createRoom(tries, m) {
 $('join').addEventListener('click', joinRoom);
 $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
+// そのストーリーの自分の記録（部屋に入るときに親に送る）
+function svOf(D) {
+  let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
+  if (!v || typeof v !== 'object') return { c: 0, w: [], k: [], h: 0 };
+  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], w: [], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0 };
+}
 function joinRoom() {
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
   if (!/^\d{4}$/.test(code)) { lobbyMsg('部屋コードは4桁の数字です。', true); return; }
@@ -113,7 +128,7 @@ function joinRoom() {
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
-    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: { c: save.cleared, w: save.weapons, k: save.chests, h: save.hearts | 0 } } });
+    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(STORY_OLD), sv2: svOf(STORY_NEW) } });   // both records: the host's story decides which one counts
     slowMsg = setTimeout(() => { if (!hostConn) lobbyMsg('部屋の親につないでいます…（時間がかかっています。親の画面が開いたままか確認してください）'); }, 8000);
     giveUp = setTimeout(() => {
       if (hostConn) return;
@@ -131,6 +146,7 @@ function joinRoom() {
       if (d.t === 'welcome') {
         clearTimeout(giveUp); clearTimeout(slowMsg);
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
+        if (mode === 'story') useStory(d.sid === 'new' ? 'new' : 'old');
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; lastHostMsg = performance.now();
         enterPlay();

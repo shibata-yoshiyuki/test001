@@ -107,7 +107,8 @@ function buildWorld(sc, paint) {
     land.push([]); beach.push([]);
     for (let x = 0; x < MAP_W; x++) {
       const d = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y);
-      land[y].push(d >= 4 + noise(x, y) * 5);
+      const inBay = S.bay && x > MAP_W * .6 - noise(x, y) * 4 && y < MAP_H * .42 + noise(x, y) * 3;   // 城の広場: a bay with the demon castle
+      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay);
     }
   }
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
@@ -122,7 +123,8 @@ function buildWorld(sc, paint) {
     obst.push([]);
     for (let x = 0; x < MAP_W; x++) {
       let o = 0;
-      if (land[y][x] && !beach[y][x] && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6) {
+      const nearKeep = S.keep && Math.abs(x + .5 - MAP_W / 2) < 9 && y > MAP_H / 2 - 12 && y < MAP_H / 2 + 5;
+      if (land[y][x] && !beach[y][x] && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6 && !nearKeep) {
         const pTree = forest(x, y) > S.fth ? S.pT : S.pTl, r = r2();
         if (r < pTree) o = 2; else if (r < pTree + S.pR) o = 1;
       }
@@ -132,6 +134,16 @@ function buildWorld(sc, paint) {
   }
   const road = new Set(), bridge = new Map();
   addExits(sc, road, bridge, S.maze);
+  let KEEP = null;
+  if (S.keep) {                     // the castle in the middle of 城の広場 (blocks), with its door at the bottom
+    const kx0 = MAP_W / 2 - 4, ky0 = MAP_H / 2 - 8, kx1 = kx0 + 7, ky1 = ky0 + 6, dx = MAP_W / 2 - 1;
+    for (let y = ky0; y <= ky1; y++) for (let x = kx0; x <= kx1; x++) { land[y][x] = true; beach[y][x] = false; obst[y][x] = 3; road.delete(x + ',' + y); }
+    obst[ky1][dx] = obst[ky1][dx + 1] = 0;
+    EXITS.push({ x0: dx * TILE, y0: ky1 * TILE, x1: (dx + 2) * TILE, y1: (ky1 + 1) * TILE - 4, to: 'castle2', need: 0, side: 'n' });
+    ENTS.castle2 = ENTS.start = { x: (dx + 1) * TILE, y: (ky1 + 2.5) * TILE };
+    start = [dx, ky1 + 2];
+    KEEP = { kx0, ky0, kx1, ky1, dx };
+  }
   const flood = () => {             // which tiles can be reached on foot from the middle
     reach = [];
     for (let y = 0; y < MAP_H; y++) reach.push(new Array(MAP_W).fill(false));
@@ -209,12 +221,64 @@ function buildWorld(sc, paint) {
     }
     if (obst[y][x]) { f.fillStyle = T.shadow; f.fillRect(px + 2, py + 12, 12, 3); f.fillRect(px + 4, py + 15, 8, 1); }
   }
+  if (KEEP) paintKeep(f, KEEP);
+  if (S.bay) paintDemonIsle(f, T);
   if (LAIR) {                       // dark clearing with a ring of stones
     f.fillStyle = 'rgba(0, 0, 0, .16)'; f.beginPath(); f.ellipse(LAIR.x, LAIR.y, 46, 32, 0, 0, Math.PI * 2); f.fill();
     for (let i = 0; i < 14; i++) {
       const a = i / 14 * Math.PI * 2, sx = Math.round(LAIR.x + Math.cos(a) * 46), sy = Math.round(LAIR.y + Math.sin(a) * 32);
       f.fillStyle = '#5d6168'; f.fillRect(sx - 2, sy - 1, 4, 3); f.fillStyle = '#9ea3aa'; f.fillRect(sx - 1, sy - 1, 2, 1);
     }
+  }
+}
+// 城の広場のまんなかのお城（正面の壁・塔・旗・扉）
+function paintKeep(f, K) {
+  const x0 = K.kx0 * TILE, y0 = K.ky0 * TILE, w = (K.kx1 - K.kx0 + 1) * TILE, h = (K.ky1 - K.ky0 + 1) * TILE;
+  f.fillStyle = 'rgba(0,0,0,.25)'; f.fillRect(x0 + 4, y0 + h - 2, w, 4);
+  const wall = (x, y, ww, hh) => {                      // stone wall with bricks
+    f.fillStyle = '#3a3446'; f.fillRect(x, y, ww, hh);
+    f.fillStyle = '#a59d8f'; f.fillRect(x + 1, y + 1, ww - 2, hh - 2);
+    f.fillStyle = '#8b8478';
+    for (let r = 0; r * 6 < hh - 2; r++) { f.fillRect(x + 1, y + 1 + r * 6 + 5, ww - 2, 1); for (let c = (r % 2) * 5; c < ww - 2; c += 10) f.fillRect(x + 1 + c, y + 1 + r * 6, 1, 5); }
+    f.fillStyle = '#c9c1b2'; f.fillRect(x + 1, y + 1, ww - 2, 1);
+  };
+  const crenel = (x, y, ww) => { f.fillStyle = '#3a3446'; for (let c = 0; c < ww; c += 6) { f.fillRect(x + c, y - 5, 4, 6); } f.fillStyle = '#a59d8f'; for (let c = 0; c < ww; c += 6) f.fillRect(x + c + 1, y - 4, 2, 4); };
+  wall(x0 + 14, y0 + 30, w - 28, h - 30); crenel(x0 + 14, y0 + 30, w - 28);           // main wall
+  wall(x0 + 36, y0 + 8, w - 72, 26); crenel(x0 + 36, y0 + 8, w - 72);                 // the keep behind it
+  for (const tx of [x0, x0 + w - 26]) { wall(tx, y0 + 16, 26, h - 16); crenel(tx, y0 + 16, 26);   // two towers with red roofs
+    f.fillStyle = '#7a1a20'; for (let i = 0; i < 12; i++) f.fillRect(tx + 1 + i, y0 + 10 - i, 24 - i * 2, 1);
+    f.fillStyle = '#b3242c'; for (let i = 0; i < 11; i++) f.fillRect(tx + 2 + i, y0 + 10 - i, 22 - i * 2, 1);
+    f.fillStyle = '#221d2b'; f.fillRect(tx + 11, y0 + 28, 4, 7); f.fillRect(tx + 11, y0 + 50, 4, 7); }
+  { const fx = x0 + w / 2 - 1; f.fillStyle = '#5a3d22'; f.fillRect(fx, y0 - 12, 2, 22); f.fillStyle = '#b3242c'; f.fillRect(fx + 2, y0 - 12, 12, 8); f.fillStyle = '#e8c547'; f.fillRect(fx + 6, y0 - 10, 4, 4); }   // flag
+  for (const wx of [x0 + 46, x0 + w - 52]) { f.fillStyle = '#221d2b'; f.fillRect(wx, y0 + 16, 6, 9); f.fillStyle = '#ffd36b'; f.fillRect(wx + 1, y0 + 17, 4, 2); }
+  const gx = K.dx * TILE - 4, gy = (K.ky1 + 1) * TILE;            // the gate (door into the castle)
+  f.fillStyle = '#2b1d12'; f.fillRect(gx, gy - 26, 40, 26); f.fillStyle = '#6b4a2b'; f.fillRect(gx + 4, gy - 22, 32, 22);
+  f.fillStyle = '#4a321d'; f.fillRect(gx + 19, gy - 22, 2, 22); f.fillRect(gx + 4, gy - 12, 32, 1);
+  f.fillStyle = '#ffd36b'; f.fillRect(gx, gy - 27, 40, 1);
+  f.fillStyle = '#9e2b2b'; f.fillRect(gx + 4, gy - 2, 32, 2);
+}
+// 北東の海の向こうの魔王城（小島の上。まだ橋はない）と、こわれた橋のあと
+function paintDemonIsle(f, T) {
+  const cx = Math.round(MAP_W * .79) * TILE, cy = Math.round(MAP_H * .17) * TILE;
+  f.fillStyle = T.shal; f.beginPath(); f.ellipse(cx, cy + 34, 64, 26, 0, 0, Math.PI * 2); f.fill();
+  f.fillStyle = '#2a2430'; f.beginPath(); f.ellipse(cx, cy + 32, 56, 21, 0, 0, Math.PI * 2); f.fill();
+  f.fillStyle = '#3a3240'; f.beginPath(); f.ellipse(cx - 4, cy + 28, 46, 14, 0, 0, Math.PI * 2); f.fill();
+  const blk = (x, y, w, h, c) => { f.fillStyle = c; f.fillRect(Math.round(x), Math.round(y), w, h); };
+  blk(cx - 34, cy - 6, 68, 34, '#140f1a'); blk(cx - 32, cy - 4, 64, 30, '#3f3550');   // walls
+  for (const [tx, th] of [[-44, 54], [-12, 70], [22, 58]]) {                             // spiky towers
+    blk(cx + tx, cy + 28 - th, 22, th, '#140f1a'); blk(cx + tx + 2, cy + 30 - th, 18, th - 4, '#4a3f58');
+    f.fillStyle = '#140f1a'; for (let i = 0; i < 12; i++) f.fillRect(cx + tx + i, cy + 28 - th - i * 1.6, 22 - i * 2, 2);
+    f.fillStyle = '#ff7a2a'; f.fillRect(cx + tx + 8, cy + 42 - th, 6, 8);
+  }
+  f.fillStyle = '#c45cff'; for (const [x, y] of [[-24, 6], [6, 2], [-2, 14], [16, 12]]) f.fillRect(cx + x, cy + y, 4, 5);
+  blk(cx - 7, cy + 14, 14, 14, '#0a070d');                                                // gate
+  // the broken bridge: a few stones out from the nearest shore, pointing at the castle
+  const by = Math.round(MAP_H * .16 + 2);
+  let bx = -1; for (let x = Math.round(MAP_W * .72); x > 0; x--) if (land[by] && land[by][x]) { bx = x; break; }
+  if (bx > 0) for (let i = 1; i <= 3; i++) {
+    const px = (bx + i) * TILE, py = by * TILE;
+    f.fillStyle = '#9a9286'; f.fillRect(px, py + 3, i === 3 ? 9 : TILE, 10);
+    f.fillStyle = '#5f5a52'; f.fillRect(px, py + 2, i === 3 ? 7 : TILE, 2); f.fillRect(px, py + 13, i === 3 ? 6 : TILE, 2);
   }
 }
 function buildMaze(rnd) {             // 迷いの森: corridors 3 tiles wide between walls of trees
@@ -333,10 +397,11 @@ function buildHall(S, paint) {      // the castle throne room (story start)
   KING = { x: cx * TILE, y: 5 * TILE + 14 };
   DOOR = { x: cx * TILE, y: (h - 2) * TILE + 6 };
   PORTAL = null;
-  EXITS.push({ x0: (cx - 1) * TILE, y0: (h - 2) * TILE + 2, x1: (cx + 1) * TILE, y1: h * TILE, to: 'v1', need: 0, side: 's' });
-  ENTS.v1 = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h - 4) * TILE };
+  const out = S.out || 'v1';
+  EXITS.push({ x0: (cx - 1) * TILE, y0: (h - 2) * TILE + 2, x1: (cx + 1) * TILE, y1: h * TILE, to: out, need: 0, side: 's' });
+  ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h - 4) * TILE };
   ENTS.portal = ENTS.portal4 = { x: cx * TILE, y: 9 * TILE };
-  for (const d of NPC_DEFS.castle) { obst[d.ty][d.tx] = 3; NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 }); }
+  for (const d of NPC_DEFS[SC] || []) { obst[d.ty][d.tx] = 3; NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 }); }
   if (!paint) return;
   const f = world.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -433,6 +498,10 @@ const OB_SPRITES = {
   grave: { 1: TOMBS, 2: DEAD_TREES },
   demon: { 1: DARK_ROCKS, 2: DARK_PILLARS },
   castle: { 1: ROCK_SPRITES, 2: PILLARS },
+  wind: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
+  thunder: { 1: [ROCK_SPRITES[0], ROCK_SPRITES[0]], 2: DARK_TREES },
+  fire: { 1: DARK_ROCKS, 2: DEAD_TREES },
+  water: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: TREE_SPRITES },
   village: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
 };
 const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42', '#2f5a2a']].map(([roof, dark]) => makeSprite(48, 46, g => {
