@@ -298,7 +298,8 @@ function doInteract() {
     if (!save.talked) { save.talked = true; writeSave(); }
   } else {
     const who = talkTo;
-    say(who.lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
+    const lines = who.attack && storyId === 'new' && !hasCh(save.cleared, 1) ? who.attack : who.lines;   // the castle under attack: other words
+    say(lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
   }
 }
 // ---- 町の人から聞いたこと（隠れた入口） ----------------------------
