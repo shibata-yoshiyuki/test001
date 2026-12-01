@@ -331,7 +331,10 @@ function frame(now) {
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
       $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
-      $('swap').textContent = '秘宝：' + (me.relic ? RELICS[me.relic].short : 'なし');
+      { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6' };   // big, in the treasure's colour, with a dot for each one you have
+        b.dataset.relic = me.relic || '';
+        b.innerHTML = '<span class="sw-k">秘宝（Q）</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
+          relics.map(k => '<i class="' + (k === me.relic ? 'on' : '') + '" style="background:' + RC[k] + '"></i>').join('') + '</span>'; }
     }
     { // the boss's life bar (a real boss in this place only, not a mid-boss)
       let bo = null; for (const e of enemies.values()) if (e.boss && (!isHost || e.sc === curScene)) { bo = e; break; }

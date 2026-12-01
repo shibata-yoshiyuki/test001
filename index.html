@@ -120,7 +120,23 @@ button.chip { cursor: pointer; }
   background: rgba(214, 72, 64, .82); color: #fff; border: 3px solid rgba(255,255,255,.75);
   font: 1.05rem var(--display); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
 }
-.swap { position: absolute; z-index: 2; right: calc(max(14px, env(safe-area-inset-right, 0px)) + 94px); bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+.swap {                              /* the treasure button: big, in the colour of the treasure on your weapon */
+  position: absolute; z-index: 2; right: calc(max(14px, env(safe-area-inset-right, 0px)) + 96px); bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  width: 84px; height: 64px; border-radius: 14px; border: 3px solid rgba(255,255,255,.8); padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: #59606a; color: #fff; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 3px 0 rgba(0,0,0,.35); text-shadow: 0 1px 0 rgba(0,0,0,.45);
+}
+.swap[hidden] { display: none; }
+.swap .sw-k { font: 700 .7rem var(--body); opacity: .9; }
+.swap .sw-v { font: 1.45rem var(--display); line-height: 1; }
+.swap .sw-dots { display: flex; gap: 3px; margin-top: 2px; }
+.swap .sw-dots i { width: 7px; height: 7px; border: 1px solid rgba(0,0,0,.4); opacity: .45; }
+.swap .sw-dots i.on { opacity: 1; outline: 1px solid #fff; }
+.swap[data-relic="fire"] { background: #e0612a; }
+.swap[data-relic="wind"] { background: #2fae6e; }
+.swap[data-relic="thunder"] { background: #f0c419; color: #2a2200; text-shadow: none; }
+.swap[data-relic="water"] { background: #2d7fd6; }
 .dialog {
   position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   width: min(640px, calc(100% - 24px)); background: rgba(12, 16, 34, .92); color: #f4f1e6;
@@ -200,7 +216,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   <p class="banner" id="banner" aria-live="polite"></p>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">ナイフ</span><small id="atk-ammo"></small></button>
-  <button class="chip swap" id="swap" hidden aria-label="秘宝を武器に付ける・外す（Qキー）">秘宝：なし</button>
+  <button class="swap" id="swap" hidden aria-label="秘宝を武器に付ける・外す（Qキー）">秘宝：なし</button>
   <div class="dialog" id="dialog" hidden role="dialog" aria-live="polite">
     <div class="dlg-name" id="dlg-name"></div>
     <div class="dlg-text" id="dlg-text"></div>
@@ -217,7 +233,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02c';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-02d';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
