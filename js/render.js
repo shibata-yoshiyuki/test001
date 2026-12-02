@@ -162,7 +162,7 @@ function drawSpeedTrail(x, y, now) {
   const ph = (now / 60 | 0) % 3;
   for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(x) - 9 + ((i + ph) % 3) * 6, Math.round(y) - 1 - i % 2, 3, 1);
 }
-// 地面の物（武器・アイテム・宝箱）を描く
+// 地面の物（ケーキ・メロンソーダ・対戦の秘宝）を描く
 function drawPickup(pk, now) {
   if (String(pk.w).startsWith('relic_')) {        // battle: a treasure on the ground, a glowing orb in its colour
     const R = RELICS[pk.w.slice(6)]; if (!R) return;

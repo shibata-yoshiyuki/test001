@@ -1,5 +1,5 @@
 // ================================================================================================
-// js/combat.js — 攻撃・弾・ダメージ・落ちている物（武器・アイテム・宝箱）
+// js/combat.js — 攻撃・ため攻撃・合体技・弾・ダメージ・落ちている物（ケーキ・メロンソーダ・対戦の秘宝）
 // attacks for every weapon, shots flying, hitting enemies / players, picking things up
 // (loaded 7/12: may use anything from the files loaded before it)
 // ================================================================================================
@@ -241,7 +241,7 @@ function onHealFx(d) {
   for (const sl of healed) healFx.push({ k: 'p', slot: sl, t: now });
   if (healed.includes(me.slot)) toast(d.slot === me.slot ? 'いやしの力：' + healed.length + '人のライフが1回復した' : slotName(d.slot) + 'のいやしの力でライフが1回復した');
 }
-// ナイフ・刀：前の扇形に当たったか
+// 刀・鞭（近くを攻撃する武器）：前の扇形に当たったか
 function resolveMelee(att, W, now) {
   const ox = att.x, oy = att.y - 12, base = Math.atan2(att.ay, att.ax);
   const inArc = (tx, ty, rad) => {

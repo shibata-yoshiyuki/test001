@@ -1,6 +1,6 @@
 // ================================================================================================
 // js/story.js — ストーリーの進み方：場所ごとの戦い・会話・移動・案内の矢印
-// what happens in each place (waves / maze / boss room / mid-boss room / 草原), clears and wipe-outs,
+// what happens in each place (waves / dungeon / boss room / tower), clears and wipe-outs, treasures, combos book,
 // the top chip and banners, dialogs, talking to people, walking between places, the guide arrow
 // (loaded 9/12: may use anything from the files loaded before it)
 // ================================================================================================
