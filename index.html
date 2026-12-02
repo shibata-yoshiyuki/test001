@@ -128,6 +128,17 @@ button.chip { cursor: pointer; }
   box-shadow: 0 3px 0 rgba(0,0,0,.35); text-shadow: 0 1px 0 rgba(0,0,0,.45);
 }
 .swap[hidden] { display: none; }
+.swap { --hold: 0; overflow: hidden; }
+.swap::before {                       /* holding: the button fills up from the bottom */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--hold) * 100%);
+  background: rgba(255, 255, 255, .45); pointer-events: none;
+}
+.swap > span { position: relative; }
+.swap.flash { animation: swapflash .7s ease-out; }
+@keyframes swapflash {
+  0% { box-shadow: 0 0 0 0 rgba(255,255,255,.95), 0 3px 0 rgba(0,0,0,.35); filter: brightness(2.2); }
+  100% { box-shadow: 0 0 0 18px rgba(255,255,255,0), 0 3px 0 rgba(0,0,0,.35); filter: brightness(1); }
+}
 .swap .sw-k { font: 700 .7rem var(--body); opacity: .9; }
 .swap .sw-v { font: 1.45rem var(--display); line-height: 1; }
 .swap .sw-dots { display: flex; gap: 3px; margin-top: 2px; }
@@ -216,7 +227,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   <p class="banner" id="banner" aria-live="polite"></p>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">ナイフ</span><small id="atk-ammo"></small></button>
-  <button class="swap" id="swap" hidden aria-label="秘宝を武器に付ける・外す（Qキー）">秘宝：なし</button>
+  <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（1秒ほど長押し。Qキーの長押しでも可）">秘宝：なし</button>
   <div class="dialog" id="dialog" hidden role="dialog" aria-live="polite">
     <div class="dlg-name" id="dlg-name"></div>
     <div class="dlg-text" id="dlg-text"></div>
@@ -233,7 +244,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02d';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-02e';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

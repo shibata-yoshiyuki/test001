@@ -8,7 +8,7 @@
 const KEYMAP = { KeyW: 'up', KeyA: 'left', KeyS: 'down', KeyD: 'right', ArrowUp: 'up', ArrowLeft: 'left', ArrowDown: 'down', ArrowRight: 'right' };
 const ATTACK_KEYS = new Set(['Space', 'KeyJ', 'Enter']);
 addEventListener('keydown', e => {
-  if (e.code === 'KeyQ' && screen === 'play' && !e.repeat) { cycleWeapon(); return; }
+  if (e.code === 'KeyQ' && screen === 'play' && !e.repeat) { swapHoldStart(); return; }   // hold Q for a second to change the treasure
 
   if (ATTACK_KEYS.has(e.code) && screen === 'play' && !(e.target instanceof HTMLInputElement && e.target.type === 'text')) {
     e.preventDefault(); atkHeld = true; if (!e.repeat) fire(); return;
@@ -17,8 +17,8 @@ addEventListener('keydown', e => {
   if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;
   e.preventDefault(); me.held.delete(d); me.held.add(d);
 });
-addEventListener('keyup', e => { if (ATTACK_KEYS.has(e.code)) atkHeld = false; const d = KEYMAP[e.code]; if (d) me.held.delete(d); });
-addEventListener('blur', () => { me.held.clear(); atkHeld = false; rmbHeld = false; });
+addEventListener('keyup', e => { if (e.code === 'KeyQ') swapHoldEnd(); if (ATTACK_KEYS.has(e.code)) atkHeld = false; const d = KEYMAP[e.code]; if (d) me.held.delete(d); });
+addEventListener('blur', () => { me.held.clear(); atkHeld = false; rmbHeld = false; swapHoldEnd(); });
 addEventListener('pointerup', e => { if (e.button === 2) rmbHeld = false; });   // PC: right button let go (holds the heal staff)
 let rmbHeld = false;
 {

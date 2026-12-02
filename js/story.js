@@ -407,4 +407,32 @@ function cycleWeapon() {
   setRelic(r);
   toast(r ? RELICS[r].name + 'を武器に付けた。攻撃ボタンを長押しして離すと、ため攻撃（' + RELICS[r].text + '）' : '秘宝を外した');
 }
-$('swap').addEventListener('click', cycleWeapon);
+// 付けかえは長押し（約1秒）：戦いの最中にうっかり・すばやく変えられないように。押している間はボタンがたまっていく
+const SWAP_MS = 1000;
+let swapHold = 0;                     // when the hold started (0 = not holding)
+function swapHoldStart() {
+  if (mode !== 'story' || storyId !== 'new') return;
+  if (!ownedRelics().length) { toast('まだ秘宝を持っていません'); return; }
+  swapHold = performance.now();
+}
+function swapHoldEnd() {
+  if (swapHold && performance.now() - swapHold < SWAP_MS) toast('秘宝の付けかえは、ボタン（Qキー）を1秒ほど長押し');
+  swapHold = 0; $('swap').style.setProperty('--hold', '0');
+}
+// 毎フレーム：たまったら付けかえて、ボタンと自分を秘宝の色で光らせる
+function stepSwapHold(now) {
+  if (!swapHold) return;
+  if (dlgOpen || me.down || screen !== 'play') { swapHold = 0; $('swap').style.setProperty('--hold', '0'); return; }
+  const p = Math.min(1, (now - swapHold) / SWAP_MS);
+  $('swap').style.setProperty('--hold', p.toFixed(3));
+  if (p < 1) return;
+  swapHold = 0; $('swap').style.setProperty('--hold', '0');
+  cycleWeapon();
+  const b = $('swap'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+  const col = me.relic ? RELICS[me.relic].col : '200, 205, 212';
+  bossFx.push({ k: 'equip', x: me.x, y: me.y, c: col, t: now });
+}
+{ const b = $('swap');
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) {} swapHoldStart(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { if (swapHold) swapHoldEnd(); });
+  b.addEventListener('contextmenu', e => e.preventDefault()); }

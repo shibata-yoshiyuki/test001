@@ -294,6 +294,7 @@ function frame(now) {
     if (!canStand(me.x, me.y)) { const sp = spawnPoint(me.slot); me.x = sp.x; me.y = sp.y; }   // safety net: never stuck in the sea
     checkExits(prevX, prevY, now);
     camX = Math.round(me.x - VW / 2); camY = Math.round(me.y - 16 - VH / 2);
+    stepSwapHold(now);
     if (atkHeld) fire(undefined, undefined, true);
     if (me.chargeAt && (me.down || dlgOpen)) me.chargeAt = 0;
     if (me.chargeAt && !atkHeld && !rmbHeld) { const full = now - me.chargeAt >= CHARGE_MS; me.chargeAt = 0; if (full) fireCharged(); }   // let go: a charged attack when full
@@ -333,7 +334,7 @@ function frame(now) {
       $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
       { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
-        b.innerHTML = '<span class="sw-k">秘宝（Q）</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
+        b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
           relics.map(k => '<i class="' + (k === me.relic ? 'on' : '') + '" style="background:' + RC[k] + '"></i>').join('') + '</span>'; }
     }
     { // the boss's life bar (a real boss in this place only, not a mid-boss)
@@ -412,7 +413,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850, equip: 800 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -423,6 +424,14 @@ function frame(now) {
         ctx.restore(); continue;
       }
       if (b.k === 'tmark' || b.k === 'zap' || b.k === 'aheal') continue;   // drawn on top of everything (below)
+      if (b.k === 'equip') {                      // a treasure put on: a ring and sparkles in its colour around me
+        const p = (now - b.t) / 800, x = me.x, y = me.y, rr = 10 + 26 * p;
+        ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = 'rgb(' + b.c + ')'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, y - 2, rr, rr * .5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = (1 - p) * .35; ctx.fillStyle = 'rgb(' + b.c + ')'; ctx.fillRect(x - 9, y - 30, 18, 30);
+        ctx.globalAlpha = 1 - p; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + p * 3; drawSparkle(x + Math.cos(a) * 14, y - 14 + Math.sin(a) * 9 - p * 14, (now / 70 + i) % 4, i % 2 ? 'rgb(' + b.c + ')' : '#ffffff'); }
+        ctx.restore(); continue;
+      }
       if (b.k === 'blast') {                      // a rocket bursts
         const p = (now - b.t) / 420, rr = b.r * (.35 + .65 * p);
         ctx.save(); ctx.globalAlpha = (1 - p) * .55; ctx.fillStyle = '#ff8a2a'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 8, rr, rr * .8, 0, 0, Math.PI * 2); ctx.fill();
