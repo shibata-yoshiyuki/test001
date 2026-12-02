@@ -45,3 +45,7 @@ for f, wing in enumerate([-9, -3, 5, -3]):           # 羽の先の高さ
 sheet.save(f'{A}/roc.png')
 # 魔王（新ストーリー）：大きな悪魔を、黒と紫に。明るい所（目・牙）は赤く光らせる
 recolor(f'{A}/big_demon.png', f'{A}/maou.png', lambda h, s, v: (0.0, .9, 1) if v > .9 and s < .3 else (0.78 + 0.04 * v, min(1, s * .8 + .2), v * .7))
+# 光の守護者（空の島の神殿）：からくり巨兵を白と金に。目は水色に光る
+recolor(f'{A}/ogre.png', f'{A}/guard_light.png', lambda h, s, v: (0.52, .8, 1) if (v > .85 and s < .5) else (0.13, s * .45 + .1, min(1, v * 1.15 + .25)))
+# 闇の守護者（地下都市の神殿）：大きな悪魔を、深い青と黒に。目は水色
+recolor(f'{A}/big_demon.png', f'{A}/guard_dark.png', lambda h, s, v: (0.5, .9, 1) if v > .9 and s < .3 else (0.66 + 0.03 * v, min(1, s * .7 + .3), v * .6))

@@ -65,9 +65,9 @@ let SAVE_KEY = 'dotwalk_story_v1';
 function loadSave() {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (v && typeof v === 'object') return { v: 2, cleared: clampCleared(v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)]), info: (Array.isArray(v.info) ? v.info : []).filter(k => typeof k === 'string').slice(0, 20), weapons: (Array.isArray(v.weapons) ? v.weapons : []).filter((w, i, a) => STORY_WEAPONS.includes(w) && a.indexOf(w) === i), talked: !!v.talked, chests: (Array.isArray(v.chests) ? v.chests : []).filter(k => typeof k === 'string').slice(0, 200), hearts: Math.max(0, Math.min(3, v.hearts | 0)) };
+    if (v && typeof v === 'object') return { v: 2, cleared: clampCleared(v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)]), info: (Array.isArray(v.info) ? v.info : []).filter(k => typeof k === 'string').slice(0, 20), weapons: (Array.isArray(v.weapons) ? v.weapons : []).filter((w, i, a) => STORY_WEAPONS.includes(w) && a.indexOf(w) === i), talked: !!v.talked, chests: (Array.isArray(v.chests) ? v.chests : []).filter(k => typeof k === 'string').slice(0, 200), hearts: Math.max(0, Math.min(3, v.hearts | 0)), tower: { sky: Math.max(0, (v.tower || {}).sky | 0), under: Math.max(0, (v.tower || {}).under | 0) } };
   } catch (e) {}
-  return { v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [] };
+  return { v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [], tower: { sky: 0, under: 0 } };
 }
 let save = loadSave();
 // ストーリーの記録を保存

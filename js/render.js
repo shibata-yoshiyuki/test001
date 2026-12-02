@@ -120,6 +120,26 @@ function drawWind(w, now) {
   ctx.fillStyle = w.on ? '#bff3ff' : '#ffffff'; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-4, -7); ctx.lineTo(-1, 0); ctx.lineTo(-4, 7); ctx.closePath(); ctx.fill();
   ctx.restore();
 }
+// その階段・建物を使えるか（城の広場の空と地下への階段は、魔王を倒した人だけ）
+function doorOpen(d) { return d.need !== 'end' || (storyId === 'new' && hasCh(save.cleared, 6)); }
+// 階段（空へ：光の柱と雲の段／地下へ：暗い穴と石段）
+function drawStairs(d, now) {
+  const x = Math.round(d.x), y = Math.round(d.y), up = d.look === 'sky' || d.look === 'underup';
+  ctx.save();
+  if (d.look === 'sky' || d.look === 'skydown') {
+    ctx.globalAlpha = .28 + .1 * Math.sin(now / 300); ctx.fillStyle = '#fff6c8'; ctx.fillRect(x - 12, y - 90, 24, 92);   // a pillar of light
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 5; i++) { const sy = y - 4 - i * 9, sx = x - 13 + (i % 2) * 4; ctx.fillStyle = '#d6e8f5'; ctx.fillRect(sx, sy, 22, 5); ctx.fillStyle = '#ffffff'; ctx.fillRect(sx + 2, sy, 18, 2); }
+    for (let i = 0; i < 4; i++) drawSparkle(x - 14 + i * 9, y - 50 - ((now / 25 + i * 20) % 40), (now / 90 + i) % 4, '#fff3a8');
+  } else {
+    ctx.fillStyle = '#0a0812'; ctx.beginPath(); ctx.ellipse(x, y - 6, 18, 10, 0, 0, Math.PI * 2); ctx.fill();               // a dark hole
+    ctx.fillStyle = '#5a5870'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 12 + i * 2, y - 10 + i * 3, 24 - i * 4, 2);       // stone steps going down
+    ctx.globalAlpha = .35 + .2 * Math.sin(now / 260); ctx.strokeStyle = '#a06bff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - 6, 20, 11, 0, 0, Math.PI * 2); ctx.stroke();
+    if (up) { ctx.globalAlpha = .5; ctx.fillStyle = '#c8c0ff'; ctx.fillRect(x - 1, y - 30, 2, 18); ctx.fillRect(x - 4, y - 27, 8, 2); }
+  }
+  ctx.restore();
+  if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 40 - b, 3, 6); ctx.fillRect(x - 1, y - 32 - b, 3, 2); }
+}
 // 雷の町の時計塔（聞いていると黄色く光る）
 function drawTower(d, now) {
   const x = Math.round(d.x), y = Math.round(d.y), known = infoKnown(d.info);
@@ -178,6 +198,11 @@ function drawEnemy(e, x, y, now) {
     ctx.beginPath(); ctx.ellipse(x, y - h / 2, w * .62, h * .62, 0, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = .9; ctx.strokeStyle = '#d9a8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y - h / 2, w * .62, h * .62, 0, 0, Math.PI * 2); ctx.stroke();
     for (let i = 0; i < e.shield; i++) { ctx.fillStyle = '#f0dcff'; ctx.fillRect(Math.round(x - e.shield * 3 + i * 6), Math.round(y - h - 12), 4, 4); }
+    ctx.restore();
+  }
+  if (e.weak || (isHost && e.weakUntil > now)) {   // weakened by the dark treasure: purple wisps
+    ctx.save(); ctx.globalAlpha = .55; ctx.fillStyle = '#a06bff';
+    for (let i = 0; i < 4; i++) { const q = (now / 600 + i / 4) % 1; ctx.fillRect(Math.round(x - w * .3 + i * w * .2), Math.round(y - q * h), 2, 4); }
     ctx.restore();
   }
   if (e.stun || (isHost && e.stunUntil && now < e.stunUntil)) {   // stunned: stars over the head
@@ -317,7 +342,7 @@ function frame(now) {
       if (KING && Math.hypot(me.x - KING.x, me.y - KING.y) < 36) { interact = 'talk'; talkTo = 'king'; best = 0; }
       for (const n of NPCS) { if (!npcShown(n)) continue; const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
       if (WELL && Math.hypot(me.x - WELL.x, me.y - WELL.y) < Math.min(best, 28)) { interact = 'talk'; talkTo = 'well'; }
-      for (const d of DOORS) if (Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
+      for (const d of DOORS) if (doorOpen(d) && Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
     }
     const inTown = mode === 'story' && safePlace();
     const relics = mode === 'story' ? ownedRelics() : [];
@@ -326,13 +351,14 @@ function frame(now) {
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
+      else if (talkTo && talkTo.door) { $('atk-name').textContent = 'しらべる'; $('atk-ammo').textContent = ''; }
       else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
       $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
-      { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6' };   // big, in the treasure's colour, with a dot for each one you have
+      { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
         b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
           relics.map(k => '<i class="' + (k === me.relic ? 'on' : '') + '" style="background:' + RC[k] + '"></i>').join('') + '</span>'; }
@@ -424,6 +450,10 @@ function frame(now) {
         ctx.restore(); continue;
       }
       if (b.k === 'tmark' || b.k === 'zap' || b.k === 'aheal') continue;   // drawn on top of everything (below)
+      if (b.k === 'buff') {                       // light treasure: a golden ring spreads
+        const p = (now - b.t) / 450, rr = b.r * (.3 + .7 * p);
+        ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(b.x, b.y, rr, rr * .6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); continue;
+      }
       if (b.k === 'equip') {                      // a treasure put on: a ring and sparkles in its colour around me
         const p = (now - b.t) / 800, x = me.x, y = me.y, rr = 10 + 26 * p;
         ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = 'rgb(' + b.c + ')'; ctx.lineWidth = 3;
@@ -550,7 +580,7 @@ function frame(now) {
         ctx.fillStyle = 'rgba(60, 60, 60, .45)'; ctx.fillRect(fx + 1, Math.round(H.y - 50 - ((now / 60 + i * 13) % 30)), 3, 3);
       }
     } }); }
-    for (const d of DOORS) drawables.push({ y: d.y, draw: () => drawTower(d, now) });
+    for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.look ? drawStairs(d, now) : drawTower(d, now) });
     if (WELL) drawables.push({ y: WELL.y, draw: () => {
       const x = WELL.x, y = WELL.y, open = save.cleared >= KEY_CH;
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 9, y - 1, 18, 2);
@@ -599,10 +629,19 @@ function frame(now) {
     } }
     if (mode === 'story') for (const ex of EXITS) {          // exits: small blinking arrows at every exit, and a fence while locked for you
       const locked = ex.need && !hasCh(save.cleared, ex.need), mx = (ex.x0 + ex.x1) / 2, my = (ex.y0 + ex.y1) / 2;
+      if (ex.hid && SCENES[curScene].sealHidden && !infoKnown(ex.hid)) {   // a shrine sealed shut (opens after the tower)
+        drawables.push({ y: ex.ent.y - 30, draw: () => {
+          const gx = ex.ent.x + (ex.side === 'e' ? 18 : ex.side === 'w' ? -18 : 0), gy = ex.ent.y, k = .5 + .5 * Math.sin(now / 400), col = ex.hid === 'dark' ? '#3a2266' : '#fff3b0';
+          ctx.save(); ctx.globalAlpha = .45 + .2 * k; ctx.fillStyle = col; ctx.fillRect(gx - 5, gy - 40, 10, 44);
+          ctx.globalAlpha = .9; ctx.strokeStyle = ex.hid === 'dark' ? '#a06bff' : '#ffd84a'; ctx.lineWidth = 1; ctx.strokeRect(gx - 5.5, gy - 40.5, 11, 45);
+          ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(gx, gy - 18, 3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        } });
+        continue;
+      }
       if (ex.hid) {                                          // a hidden way: nothing to see until you hear about it, then it glows
         if (infoKnown(ex.hid)) drawables.push({ y: -1e9, draw: () => {
           const gx = ex.ent.x, gy = ex.ent.y + (ex.side === 's' ? 12 : ex.side === 'n' ? -12 : 0), k = .5 + .5 * Math.sin(now / 220);
-          ctx.save(); ctx.globalAlpha = .35 + .25 * k; ctx.fillStyle = '#ff8a2a';
+          ctx.save(); ctx.globalAlpha = .35 + .25 * k; ctx.fillStyle = { wind: '#78ebaa', thunder: '#ffe14a', water: '#5aaaff', light: '#fff3b0', dark: '#a06bff' }[ex.hid] || '#ff8a2a';   // in the treasure's colour
           ctx.beginPath(); ctx.ellipse(gx, gy, 26, 16, 0, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = .9; ctx.fillStyle = '#ffd36b';
           for (let i = 0; i < 6; i++) { const q = (now / 700 + i / 6) % 1; ctx.fillRect(Math.round(gx - 18 + i * 7), Math.round(gy + 6 - q * 26), 2, 2); }
@@ -635,6 +674,10 @@ function frame(now) {
     }
     if (FLOW.length) drawFlow(now);
     drawHeals(now);
+    for (const p of list) { const u = buffGlow.get(p.slot) || 0; if (u > now) {   // light treasure: a golden glow on powered-up players
+      ctx.save(); ctx.globalAlpha = .3 + .15 * Math.sin(now / 120); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 12, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      drawSparkle(p.x + Math.sin(now / 200 + p.slot) * 9, p.y - 26 + Math.cos(now / 260) * 4, (now / 90) % 4, '#fff3a8'); } }
     for (const b of bossFx) if (b.k === 'aheal') {   // 大海スライム being healed: light from each small slime to it, sparkles all around it
       const q = (now - b.t) / 850;
       ctx.save(); ctx.globalAlpha = q < .6 ? 1 : (1 - q) / .4;

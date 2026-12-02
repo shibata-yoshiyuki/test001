@@ -170,6 +170,7 @@ function joinRoom() {
       else if (d.t === 'warp') onWarp(d);
       else if (d.t === 'chestgone') onChestGone(d);
       else if (d.t === 'info') onInfo(d);
+      else if (d.t === 'tfloor') onTowerFloor(d);
     });
     conn.on('close', () => { if (hostConn === conn) endRoom('親が部屋を閉じたため、部屋が終了しました。'); });
   });

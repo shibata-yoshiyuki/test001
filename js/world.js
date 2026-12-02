@@ -155,6 +155,11 @@ function buildWorld(sc, paint) {
     start = [dx, ky1 + 2];
     KEEP = { kx0, ky0, kx1, ky1, dx };
   }
+  for (const d0 of S.doors || []) {   // stairs to somewhere (城の広場: up to the sky, down underground). Not blocking: they are only there for some
+    const D = { ...d0, x: (d0.t[0] + 1) * TILE, y: (d0.t[1] + 2) * TILE - 1 };
+    for (let y = d0.t[1]; y <= d0.t[1] + 2; y++) for (let x = d0.t[0] - 1; x <= d0.t[0] + 2; x++) if (land[y] && land[y][x] !== undefined) { land[y][x] = true; beach[y][x] = false; if (obst[y][x] !== 3) obst[y][x] = 0; }
+    DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
+  }
   if (ISLE && ISLE.open && ISLE.bx > 0) {   // the bridge (stone, over the sea) and the front of the island
     for (let x = ISLE.bx + 1; x < ISLE.ix - 3; x++) { land[ISLE.by][x] = true; beach[ISLE.by][x] = false; obst[ISLE.by][x] = 0; bridge.set(x + ',' + ISLE.by, 'h'); road.add(x + ',' + ISLE.by); }
     for (let y = ISLE.iy + 1; y <= ISLE.iy + 3; y++) for (let x = ISLE.ix - 3; x <= ISLE.ix + 3; x++) { land[y][x] = true; beach[y][x] = false; obst[y][x] = 0; }
@@ -546,6 +551,8 @@ const OB_SPRITES = {
   mountain: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
   ruin: { 1: [ROCK_SPRITES[0], ROCK_SPRITES[0]], 2: PILLARS },
   cavewater: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: [ROCK_SPRITES[1], ROCK_SPRITES[0]] },
+  sky: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
+  undercity: { 1: DARK_ROCKS, 2: DARK_PILLARS },
   village: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
 };
 const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42', '#2f5a2a']].map(([roof, dark]) => makeSprite(48, 46, g => {

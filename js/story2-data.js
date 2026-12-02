@@ -221,3 +221,85 @@ function useStory(id) {
 }
 // 章の呼び名（新ストーリーの1章は「序章」）
 function chLabel(ch) { return storyId === 'new' ? STORY_NEW.CH_LABELS[ch] || '第' + ch + '章' : '第' + ch + '章'; }
+
+// ================================================================================================
+// クリア後のお楽しみ：空の島（天空の塔）と地下の古代都市（深淵の迷宮）
+// 魔王を倒した人だけ、城の広場のお城の左右の階段から行ける。塔・迷宮は1階ごとにボス。
+// 塔・迷宮で1回やられると、町の人が秘宝のありかを教えてくれる（神殿の封印がとける）。
+// ================================================================================================
+Object.assign(STORY_NEW.CH, {
+  7: { title: '光の秘宝', place: '光の神殿',
+    intro: [{ n: '光の守護者', t: '魔王を倒した者たちか……ならば、その力をためさせてもらおう！' }],
+    bossLine: '光よ、わが剣となれ！',
+    outro: [{ n: '', t: '光の守護者を倒した！ 光の秘宝を手に入れた！（部屋のみんなが使えます）' },
+            { n: '', t: '光の秘宝のため攻撃は、まわりの仲間（自分も）の攻撃力を6秒間1.5倍にする！' }] },
+  8: { title: '闇の秘宝', place: '闇の神殿',
+    intro: [{ n: '闇の守護者', t: '魔王の闇とは別の、古い闇……それを手にする覚悟はあるか！' }],
+    bossLine: '深き闇にのまれるがいい……',
+    outro: [{ n: '', t: '闇の守護者を倒した！ 闇の秘宝を手に入れた！（部屋のみんなが使えます）' },
+            { n: '', t: '闇の秘宝のため攻撃が当たった敵は、6秒間弱って、受けるダメージが1.5倍になる！' }] },
+});
+Object.assign(STORY_NEW.CH_LABELS, { 7: '光の章', 8: '闇の章' });
+Object.assign(STORY_NEW.CH_WAVES, { 7: [], 8: [] });
+Object.assign(STORY_NEW.CH_BOSS, { 7: 17, 8: 18 });
+Object.assign(STORY_NEW.CH_PLACE, { 7: 'skyR', 8: 'underR' });
+Object.assign(RELICS, {
+  light: { name: '光の秘宝', short: '光', ch: 7, mult: 1.5, rng: 1.2, spd: 1.15, col: '255, 244, 170', text: '仲間の攻撃1.5倍（6秒）', buff: 90, buffMs: 6000 },
+  dark:  { name: '闇の秘宝', short: '闇', ch: 8, mult: 1.5, rng: 1.2, spd: 1.15, col: '170, 110, 255', text: '当たった敵が弱る（6秒）', weaken: 6000 },
+});
+Object.assign(INFO_TEXT, {
+  light: '光の神殿の封印がとけた！ 空の島の東のはずれ',
+  dark: '闇の神殿の封印がとけた！ 地下都市の西のはずれ',
+});
+// 塔・迷宮：bosses = 1階ごとに出るボスの順番（くり返す）、mobs = お供、info = やられると聞ける秘宝の情報、back = 戻る町
+const TOWERS = {
+  skyT:   { key: 'sky', name: '天空の塔', back: 'sky', info: 'light', bosses: [12, 0, 9, 10, 1, 13, 2, 14, 3, 16], mobs: [1, 2, 11, 15] },
+  underT: { key: 'under', name: '深淵の迷宮', back: 'under', info: 'dark', bosses: [2, 13, 1, 14, 9, 10, 0, 12, 3, 16], mobs: [2, 3, 14, 15] },
+};
+Object.assign(LINKS, {
+  sky: [['n', 'skyT', 0], ['e', 'skyR', 0, .5, 'light']],        // (back down: the cloud stairs, SCENES.sky.doors)
+  skyT: [['s', 'sky', 0]], skyR: [['w', 'sky', 0]],
+  under: [['s', 'underT', 0], ['w', 'underR', 0, .5, 'dark']],   // (back up: the old stairs, SCENES.under.doors)
+  underT: [['n', 'under', 0]], underR: [['e', 'under', 0]],
+});
+AREA_PLACES.push('skyT', 'underT', 'skyR', 'underR');
+Object.assign(AREA_KIND, { skyT: 'tower', underT: 'tower', skyR: 'bossroom', underR: 'bossroom' });
+Object.assign(FIELD_CH, { skyR: 7, underR: 8 });
+Object.assign(FIELD_BACK, { skyT: 'sky', skyR: 'sky', underT: 'under', underR: 'under' });
+Object.assign(PLACE_NAME, { sky: '空の島', skyT: '天空の塔', skyR: '光の神殿', under: '地下の古代都市', underT: '深淵の迷宮', underR: '闇の神殿' });
+Object.assign(THEMES, {
+  sky:       { g: ['#bfe3b0', '#b9dcaa'], sp: ['#cdeebf', '#a5cc96'], deco: 'flowers', b: '#f2efe2', bs: ['#e4e0cf', '#ffffff'], deep: '#8fc6f0', shal: '#b7dcf7', foam: '#ffffff', wave: 'rgba(255, 255, 255, .6)', shadow: 'rgba(40, 70, 100, .25)' },
+  undercity: { g: ['#3c4155', '#393e51'], sp: ['#474d63', '#2f3446'], deco: 'cracks', b: '#565c74', bs: ['#4a4f66', '#636a84'], deep: '#07060c', shal: '#151325', foam: '#5b4f8a', wave: null, shadow: 'rgba(0, 0, 0, .45)' },
+});
+Object.assign(SCENES, {
+  // the two staircases beside the castle (only for those who beat the demon lord)
+  sky: { village: true, w: 46, h: 30, seed: 621, theme: 'sky', houses: TOWN_HOUSES, sealHidden: true,
+         doors: [{ t: [4, 9], to: 'k0', name: '雲の階段', look: 'skydown' }] },
+  under: { village: true, w: 46, h: 30, seed: 622, theme: 'undercity', houses: TOWN_HOUSES, sealHidden: true,
+           doors: [{ t: [4, 9], to: 'k0', name: '地上への階段', look: 'underup' }] },
+  skyT: { w: 44, h: 34, seed: 8101, oseed: 8102, theme: 'sky', fth: .78, pT: .02, pTl: .01, pR: .03, arriveMsg: '天空の塔だ！ 1階ごとにボスが待っている。どこまでのぼれるか！' },
+  underT: { w: 44, h: 34, seed: 8201, oseed: 8202, theme: 'undercity', fth: .78, pT: .02, pTl: .01, pR: .04, arriveMsg: '深淵の迷宮だ！ 1階ごとにボスが待っている。どこまでおりられるか！' },
+  skyR: { w: 42, h: 32, seed: 8301, oseed: 8302, theme: 'sky', fth: .8, pT: .02, pTl: .01, pR: .02 },
+  underR: { w: 42, h: 32, seed: 8401, oseed: 8402, theme: 'undercity', fth: .8, pT: .02, pTl: .01, pR: .02 },
+});
+// 城の広場の、お城の左（空へ）と右（地下へ）の階段。魔王を倒すまでは見えない
+SCENES.k0.doors = [{ t: [24, 19], to: 'sky', name: '雲の階段', look: 'sky', need: 'end' }, { t: [39, 19], to: 'under', name: '地下への階段', look: 'under', need: 'end' }];
+// 町の人（after = 塔・迷宮で一度やられて、秘宝のことを聞けるようになってからのセリフ）
+Object.assign(NPC_DEFS, {
+  sky: [
+    { k: 'doc', n: '雲の長老', tx: 8, ty: 8, lines: ['魔王がいなくなって、この空の島も目を覚ました。北の天空の塔では、1階ごとに強い番人が待っておる。'],
+      afterInfo: 'light', after: ['塔で力尽きたか……。その勇気に免じて教えよう。島の東の神殿に、光の秘宝がねむっておる。封印はもうとけたはずじゃ。'] },
+    { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。あなたたちは何階まで行けるかな？'] },
+    { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。'] },
+    { k: 'elf_m', n: '旅の詩人', tx: 27, ty: 14, lines: ['東の神殿の扉は、ふしぎな光で閉ざされている……長老なら何か知っているかも。'],
+      afterInfo: 'light', after: ['東の神殿の扉が開いたそうだ！ 光の秘宝は、仲間の力を引き出すという。'] },
+  ],
+  under: [
+    { k: 'wizzard_f', n: '地下の賢者', tx: 8, ty: 8, lines: ['ここは忘れられた古代都市。南の深淵の迷宮は、おりるほど強い番人が待っておる。'],
+      afterInfo: 'dark', after: ['迷宮で倒れたか……。ならば教えよう。都市の西の神殿に、闇の秘宝がねむっている。封印はもうとけたはずだ。'] },
+    { k: 'dwarf_m', n: '鉱夫', tx: 23, ty: 8, lines: ['魔王がいなくなって、地上への階段がまた開いたんだ。ひさしぶりに外の人を見たよ。'] },
+    { k: 'knight_f', n: '迷宮の番兵', tx: 18, ty: 14, lines: ['迷宮でやられても、この都市で目をさます。何度でも挑むがいい。'] },
+    { k: 'elf_f', n: '古代都市の住人', tx: 27, ty: 14, lines: ['西の神殿の扉は、黒い霧で閉ざされているの。賢者さまなら何か知っているかも。'],
+      afterInfo: 'dark', after: ['西の神殿の黒い霧が晴れたんだって！ 闇の秘宝は、敵を弱らせる力があるそうよ。'] },
+  ],
+});

@@ -52,11 +52,12 @@ function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets 
   }
 }
 function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village before this place
-  const back = FIELD_BACK[sc] || START_SC;
+  const back = FIELD_BACK[sc] || START_SC, T = TOWERS[sc];
+  if (T) setTimeout(() => shareInfo(T.info), 2500);   // the tower: now the townspeople tell you about the treasure
   for (const [sl, st] of inside) {
     st.down = false; st.downUntil = 0; st.life = lifeMaxOf(st); st.invUntil = now + 1500; st.sc = back; st.scLock = now + 2000;
     const o = otherBySlot(sl); if (o) o.sc = back;
-    const m = { t: 'warp', sc: back, from: sc, msg: '全滅……気がつくと' + PLACE_NAME[back] + 'にいた' };
+    const m = { t: 'warp', sc: back, from: sc, msg: T ? '力尽きた……（' + (A.floor || 1) + '階）気がつくと' + PLACE_NAME[back] + 'にいた。町の人に話を聞いてみよう' : '全滅……気がつくと' + PLACE_NAME[back] + 'にいた' };
     if (!sendTo(sl, m)) setTimeout(() => onWarp(m), 0);
   }
   clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = [];
@@ -117,6 +118,36 @@ function stepPanels(A, now) {
   }
   A.panels = A.panels.filter(q => now < q.t);
 }
+// ---- 天空の塔・深淵の迷宮（クリア後） ---------------------------------
+// 1階ごとにボス。倒すと次の階へ（上の階ほど強い）。全滅すると町に戻り、秘宝の神殿の封印がとける
+function stepTower(sc, A, inside, now) {
+  const T = TOWERS[sc];
+  if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; }
+  if (A.phase === 'intro' && now >= A.until) {
+    const f = A.floor, bt = T.bosses[(f - 1) % T.bosses.length];
+    const mult = (1 + .5 * (inside.length - 1)) * (1.6 + .3 * (f - 1));     // tougher than the story, and more every floor
+    const e = spawnEnemy(bt, mult, true, 6, bossSpot());
+    if (e) e.haste = Math.min(1.9, 1.2 + .06 * f);                          // and quicker to attack
+    A.bossName = BOSS_NAMES[bt] || ENEMY_TYPES[bt].name; A.phase = 'boss'; A.nextMinion = now + 5000;
+  } else if (A.phase === 'boss') {
+    if (![...enemies.values()].some(e => e.sc === sc && e.boss)) {          // the boss of this floor is down
+      clearPlace(sc); reviveAll(now);
+      for (const [sl, st] of inside) { st.life = Math.min(lifeMaxOf(st), st.life + 1); const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
+      A.phase = 'clear'; A.until = now + 3500;
+    } else if (now >= A.nextMinion) {                                       // its helpers keep coming
+      A.nextMinion = now + Math.max(2500, 6000 - A.floor * 250);
+      const n = [...enemies.values()].filter(e => e.sc === sc && !e.boss).length;
+      if (n < 2 + inside.length + Math.floor(A.floor / 3)) for (let i = 0; i < 1 + Math.floor(A.floor / 5); i++) spawnEnemy(pickOne(T.mobs), 1 + .15 * A.floor);
+    }
+  } else if (A.phase === 'clear' && now >= A.until) { A.floor++; A.phase = 'intro'; A.until = now + 1500; }
+}
+// 塔・迷宮で1つの階をクリアした（自分のブラウザ：最高記録）
+function onTowerFloor(d) {
+  const k = d.k === 'under' ? 'under' : 'sky', f = d.f | 0;
+  save.tower = save.tower || {};
+  const best = (save.tower[k] | 0) < f; if (best) { save.tower[k] = f; writeSave(); }
+  toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (best ? ' 最高記録！' : ''));
+}
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
   const fresh = ([, st]) => !hasCh(st.cleared, ch);
@@ -147,6 +178,7 @@ function stepArea(sc, A, ch, inside, now) {
     if (SCENES[sc].panels) stepPanels(A, now);
     return;
   }
+  if (kind === 'tower') { stepTower(sc, A, inside, now); return; }
   if (kind === 'mid') {                           // the side room: one sleeping mid-boss per visitor, each drops a weapon chest
     if (A.phase === 'idle') { A.phase = 'mid'; A.inst++; A.visitors = new Set(); }
     for (const [sl] of inside) if (!A.visitors.has(sl)) { A.visitors.add(sl); spawnMids(MID_CH[sc], 1, A.visitors.size - 1); }
@@ -158,7 +190,7 @@ function stepArea(sc, A, ch, inside, now) {
     if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : SCENES[sc].gateSpawn ? 2500 : 6000); }
   }
   if (A.phase === 'done' && A.peaceful && inside.some(fresh)) { A.peaceful = false; A.phase = 'intro'; A.until = now + 4000; }   // a newcomer: the enemies come back
-  const spawnBoss = () => { const bt = CH_BOSS[ch]; spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside), true, ch, kind === 'bossroom' ? bossSpot() : null); A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };
+  const spawnBoss = () => { const bt = CH_BOSS[ch]; const e = spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside) * (ch >= 7 ? 1.3 : 1), true, ch, kind === 'bossroom' ? bossSpot() : null); if (e && ch >= 7) e.haste = 1.35; A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };   // (the guardians after the story: stronger and quicker)
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
     if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {
@@ -198,6 +230,7 @@ function onWarp(d) {
 }
 function gameOutFor(sc) {             // what one player needs to know about the place they are in
   if (mode !== 'story') return { ...gameOut(), sc: 'island' };
+  if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: 0, bn: A.bossName || '' }; }
   const ch = FIELD_CH[sc] || 0, A = ch ? areaOf(sc) : null;
   return { m: 'story', sc, ch, ph: A ? A.phase : AREA_KIND[sc] || 'safe', w: A ? A.waveIdx : 0, nw: ch ? CH_WAVES[ch].length : 0, left: A ? A.queue.length + mainLeft(sc) : 0, bn: A ? A.bossName : '' };
 }
@@ -207,6 +240,21 @@ function ensureScene(g) {           // co-op / battle: everybody is on the islan
 }
 
 // ---- 上の表示とバナー --------------------------------------------
+// 塔・迷宮の表示（何階か・ボス・自分の最高記録）
+function towerUI(g) {
+  const T = TOWERS[g.sc], best = (save.tower || {})[T.key] | 0;
+  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'clear' ? '　クリア！' : '') + '　（最高 ' + best + '階）';
+  if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
+  storyPh = g.ph === 'clear' ? 'done' : g.ph;
+  const key = g.sc + ':' + g.ph + ':' + g.tw;
+  if (key === lastUI) return;
+  const arrived = !lastUI.startsWith(g.sc + ':'); lastUI = key;
+  if (arrived) { banner(T.name, 1800); toast(SCENES[g.sc].arriveMsg); }
+  if (g.ph === 'intro') banner(g.tw + '階<small>ボスがやってくる！</small>', 2200);
+  else if (g.ph === 'boss') bossBanner(g.bn);
+  else if (g.ph === 'clear') banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000);
+  else if (g.ph === 'over') banner('力尽きた……', 3500);
+}
 // 上の表示（章・WAVE・次の目的地）、バナー、章の始まり・終わりの会話
 function storyUI(g) {
   if (g.sc !== curScene) return;                     // old news from before we walked on
@@ -214,6 +262,7 @@ function storyUI(g) {
   const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
     (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && hasCh(save.cleared, 6) ? '　★ 魔王を倒した！' : !goal && storyId === 'new' && hasCh(save.cleared, 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
+  if (g.tw) return towerUI(g);
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph;
   const key = g.sc + ':' + g.ph + ':' + g.w;
@@ -294,7 +343,10 @@ function doInteract() {
   if (interact !== 'talk' || !talkTo) return;
   if (talkTo && talkTo.door) {         // a way down (雷の町の時計塔): you can always go, hearing about it only makes it easy to find
     const d = talkTo.door, known = infoKnown(d.info);
-    say([{ n: '', t: known ? d.name + 'の扉の奥に、地下の遺跡へ続く階段がある……' : '古い' + d.name + 'だ。扉のすき間から、ビリビリと音がする……下に何かあるようだ。' },
+    const LOOK = { sky: ['雲の階段が、空の上へ続いている……', '階段をのぼっていく！'], under: ['古い石の階段が、地の底へ続いている……', '階段をおりていく！'],
+                   skydown: ['雲の階段が、地上へ続いている……', '階段をおりていく！'], underup: ['石の階段が、地上へ続いている……', '階段をのぼっていく！'] }[d.look];
+    say(LOOK ? LOOK.map(t => ({ n: '', t })) :
+        [{ n: '', t: known ? d.name + 'の扉の奥に、地下の遺跡へ続く階段がある……' : '古い' + d.name + 'だ。扉のすき間から、ビリビリと音がする……下に何かあるようだ。' },
          { n: '', t: '階段をおりていく！' }], () => goTo(d.to, curScene));
     return;
   }
@@ -308,7 +360,8 @@ function doInteract() {
     if (!save.talked) { save.talked = true; writeSave(); }
   } else {
     const who = talkTo;
-    const lines = who.attack && storyId === 'new' && !hasCh(save.cleared, 1) ? who.attack : who.lines;   // the castle under attack: other words
+    const lines = who.attack && storyId === 'new' && !hasCh(save.cleared, 1) ? who.attack   // the castle under attack: other words
+      : who.after && infoKnown(who.afterInfo) ? who.after : who.lines;                       // after the tower: where the treasure is
     say(lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
   }
 }
@@ -395,6 +448,10 @@ function checkExits(px, py, now) {
   if (mode !== 'story' || now < exitCool || dlgOpen) return;
   for (const ex of EXITS) {
     if (me.x < ex.x0 || me.x >= ex.x1 || me.y < ex.y0 || me.y >= ex.y1) continue;
+    if (ex.hid && SCENES[curScene].sealHidden && !infoKnown(ex.hid)) {   // a shrine still sealed
+      me.x = px; me.y = py; if (now > (me.sealMsg || 0)) { me.sealMsg = now + 3000; toast('ふしぎな力で封じられていて、入れない……'); }
+      return;
+    }
     if (ex.need && !hasCh(save.cleared, ex.need)) {          // the fence: beat this chapter's boss first
       me.x = px; me.y = py; target = null;
       if (now > lockMsgAt) { toast('柵でふさがれている。' + BOSS_NAMES[CH_BOSS[ex.need]] + 'を倒すと通れるようになる'); lockMsgAt = now + 2500; }

@@ -57,15 +57,20 @@ function moveEnemy(e, D, vx, vy, spd, dt, noDetour) {
 // ボスの演出（地ひびき・ワープなど）を全員に
 function sendBossFx(k, x, y, extra) { const m = { t: 'bfx', k, x: Math.round(x), y: Math.round(y), ...(extra || {}) }; broadcast(m); if (SC === curScene) onBossFx(m); }
 // ボスの演出の表示
+const buffGlow = new Map();          // slot -> until when the light treasure's power-up shows
 function onBossFx(d) {
   if (d.sid) shots.delete(String(d.sid));                             // a rocket that burst
   bossFx.push({ k: d.k, x: d.x, y: d.y, r: +d.r || 0, c: d.c ? String(d.c) : '', pts: Array.isArray(d.pts) ? d.pts.slice(0, 8) : null, t: performance.now() });
+  if (d.k === 'buff' && Array.isArray(d.sl)) {                       // light treasure: who is powered up (shown as a golden glow)
+    for (const s of d.sl) buffGlow.set(s | 0, performance.now() + RELICS.light.buffMs);
+    if (d.sl.includes(me.slot)) toast('光の力で、6秒間 攻撃力が1.5倍！');
+  }
   if (d.k === 'gust' && mode === 'story' && !me.down) {             // 大怪鳥's wing beat: blown away from the bird
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
     if (dd < 170) { me.gust = { vx: dx / (dd || 1) * 150, vy: dy / (dd || 1) * 150, until: performance.now() + 650 }; toast('大怪鳥の羽ばたきで吹き飛ばされた！'); }
   }
   if (d.k === 'rage') toast((storyId === 'new' && mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
-  if (d.k === 'shield') toast('魔王が闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
+  if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) banner('合体技「' + C.name + '」！<small>' + C.text + '</small>', 2200); }
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
@@ -309,7 +314,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     }
     return { vx: ux, vy: uy, spd: rage ? 42 : 32 };
   }
-  if (T.key === 'golem') {                       // からくり巨兵: lightning in big warned circles, crosses of lightning, an electric ring, a stomp
+  if (T.key === 'golem' || T.key === 'guard_light') {                       // からくり巨兵: lightning in big warned circles, crosses of lightning, an electric ring, a stomp
     if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
     stepBombs(e, ps, now);
     if (e.act === 1) {
@@ -348,7 +353,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     }
     return { vx: ux, vy: uy, spd: rage ? 30 : 22 };
   }
-  if (T.key === 'maou') {                        // 魔王 (new story): the four lands' powers and darkness; a dark barrier at 1/2 and 1/5 that only charged attacks break
+  if (T.key === 'maou' || T.key === 'guard_dark') {                        // 魔王 (new story): the four lands' powers and darkness; a dark barrier at 1/2 and 1/5 that only charged attacks break
     for (const [k, lim] of [[0, .5], [1, .2]]) if ((e.shields | 0) <= k && e.hp <= e.maxHp * lim) {
       e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.shieldMax = e.shield; e.cd = Math.min(e.cd, .8);
       sendBossFx('shield', e.x, e.y);
@@ -395,7 +400,7 @@ function stepEnemies(dt, now) {
     const ux = tgt ? (tgt.x - e.x) / (best || 1) : 0, uy = tgt ? (tgt.y - e.y) / (best || 1) : 0;
     let mv;
     if (e.stunUntil && now < e.stunUntil) mv = { stop: true, noContact: true };   // stunned (魔王's barrier broke / 蒸気)
-    else if (e.boss) mv = bossStep(e, T, dt, now, tgt, best, ux, uy, ps);
+    else if (e.boss) mv = bossStep(e, T, dt * (e.haste || 1), now, tgt, best, ux, uy, ps);   // (haste: the tower's bosses attack more often)
     else if (T.mid) mv = midStep(e, T, dt, now, tgt, best, ux, uy, ps);
     else if (tgt) {
       if (T.shooter) {             // keep some distance and shoot
@@ -499,12 +504,12 @@ function gameOut() {
   return { m: 'coop', w: game.wave, ph: game.phase, t: Math.max(0, Math.ceil((game.until - performance.now()) / 1000)), left: game.queue.length + enemies.size, bn: game.bossName || '', res: game.phase === 'win' ? game.result : '' };
 }
 // 敵の一覧を送る形に（その場所の分だけ）
-function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.aggro ? 1 : 0, e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0]); }
+function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.aggro ? 1 : 0, e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies
   const next = new Map();
-  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, aggro, shield, stun] of list) {
+  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, aggro, shield, stun, weak] of list) {
     const prev = enemies.get(id);
-    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, aggro: !!aggro, shield: shield | 0, stun: !!stun, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
+    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, aggro: !!aggro, shield: shield | 0, stun: !!stun, weak: !!weak, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
   }
   enemies = next;
 }

@@ -42,6 +42,7 @@ function attackFx(a) {
 // 攻撃ボタン（会話中は文を進める／村では話しかける）
 function fire(aimX, aimY, held) {
   if (dlgOpen) { if (!held) nextLine(); return; }                 // reading: the button turns pages
+  if (mode === 'story' && talkTo && talkTo.door) { if (!held) doInteract(); return; }   // stairs (even where you can fight): the button examines them
   if (mode === 'story' && safePlace()) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages
   const now = performance.now();
   me.w = charWeapon(me.c);
@@ -90,6 +91,11 @@ function performAttack(a, fromPeer) {
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
   if (ch && storyId === 'new' && mode === 'story') tryCombo(a.slot, ch, now);
+  if (ch && RELICS[ch].buff) {                     // light: friends around you (and you) hit harder for a while
+    const src = playerTargets().find(q => q.slot === a.slot), sl = [];
+    if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; sl.push(p.slot); } }
+    sendBossFx('buff', a.x, a.y, { r: RELICS[ch].buff, sl });
+  }
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
     if (p && mode !== 'pvp') for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); }
@@ -235,6 +241,10 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
     return;
   }
   if (e.stunUntil && performance.now() < e.stunUntil && e.boss) dmg *= 1.5;   // stunned: hits hurt more
+  { const t = performance.now(), ast = stats.get(by);
+    if (ast && ast.buffUntil > t) dmg *= 1.5;            // light treasure: this player is powered up
+    if (e.weakUntil > t) dmg *= 1.5;                      // dark treasure: this enemy is weakened
+    if (ch && relicOf(ch, 'weaken', 0)) e.weakUntil = t + RELICS[ch].weaken; }
   e.hp = Math.round((e.hp - dmg) * 100) / 100;      // half-damage weapons: keep the numbers tidy
   if (shotId && !keep) shots.delete(shotId);
   const st = stats.get(by);

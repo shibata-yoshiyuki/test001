@@ -166,6 +166,8 @@ button.chip { cursor: pointer; }
 .swap[data-relic="wind"] { background: #2fae6e; }
 .swap[data-relic="thunder"] { background: #f0c419; color: #2a2200; text-shadow: none; }
 .swap[data-relic="water"] { background: #2d7fd6; }
+.swap[data-relic="light"] { background: #f5e7a0; color: #3a3000; text-shadow: none; }
+.swap[data-relic="dark"] { background: #6b3fd1; }
 .dialog {
   position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px));
   width: min(640px, calc(100% - 24px)); background: rgba(12, 16, 34, .92); color: #f4f1e6;
@@ -270,7 +272,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02f';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-02g';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
