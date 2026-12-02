@@ -36,6 +36,7 @@ function onHostConnection(conn) {
     if (mode === 'story') {
       for (const k of roomInfo) conn.send({ t: 'info', k });                                      // hidden ways someone here has heard about
       for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && storyId === 'new') shareInfo(k);
+      shareRelics();                                                                               // the treasures (and the prologue) are shared by the whole room
     }
     toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
     renderList();

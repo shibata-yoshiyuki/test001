@@ -185,6 +185,7 @@ function joinRoom() {
       else if (d.t === 'heal') onHealFx(d);
       else if (d.t === 'castx') onCastX(d);
       else if (d.t === 'sclear') onStoryClear(d);
+      else if (d.t === 'rshare') onRelicShare(d);
       else if (d.t === 'note') toast(String(d.text));
       else if (d.t === 'warp') onWarp(d);
       else if (d.t === 'chestgone') onChestGone(d);

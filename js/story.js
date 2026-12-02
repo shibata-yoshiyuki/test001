@@ -222,6 +222,30 @@ function onStoryClear(d) {
   }
   toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
+// 親：部屋の秘宝を全員で分ける（だれかが入ってきたとき）。序章クリアと秘宝（炎・風・雷・水・光・闇）の印を、部屋の全員の分を合わせて配る。
+// 魔王クリアはその場にいた人だけのもの（分けない）
+const SHARE_BITS = 1 | 2 | 4 | 8 | 16 | 64 | 128;   // chapters 1-5, 7, 8 (not 6 = 魔王)
+function shareRelics() {
+  if (mode !== 'story' || storyId !== 'new') return;
+  let all = 0; for (const [, st] of stats) all |= (st.cleared | 0) & SHARE_BITS;
+  for (const [sl, st] of stats) {
+    const add = all & ~(st.cleared | 0); if (!add) continue;
+    st.cleared = clampCleared((st.cleared | 0) | add);
+    const m = { t: 'rshare', b: add }; if (!sendTo(sl, m)) onRelicShare(m);
+  }
+}
+// みんな：仲間から秘宝を分けてもらった
+function onRelicShare(d) {
+  const add = (d.b | 0) & SHARE_BITS, before = save.cleared, had4 = relicCount(before) >= 4; if (!add) return;
+  save.cleared = clampCleared((save.cleared | 0) | add);
+  if (!save.talked) save.talked = true;
+  writeSave();
+  const got = Object.keys(RELICS).filter(k => add & (1 << (RELICS[k].ch - 1)) && !hasCh(before, RELICS[k].ch));
+  if (!me.relic && got.length) setRelic(got[0]);
+  if (!had4 && relicCount(save.cleared) >= 4 && curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }   // the bridge appears
+  if (got.length) setTimeout(() => banner('仲間から秘宝を分けてもらった！<small>' + got.map(k => RELICS[k].name).join('・') + '</small>', 4000), 1800);   // after the place name
+  else toast('仲間と同じところまで進みました');
+}
 // 全滅してお城に戻されたとき
 function onWarp(d) {
   goTo(d.sc, d.from);
