@@ -139,8 +139,8 @@ function doCombo(key, x, y, by, now) {
     for (const p of alivePlayers()) { if (!near(p, r)) continue; const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life = Math.min(lifeMaxOf(s2), s2.life + n); healed.push(p.slot); } }
     if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed, r: r === Infinity ? 0 : r }; broadcast(m); if (SC === curScene) onHealFx(m); }
   };
-  // stronger with more treasures, just like the enemies (the same 1 + 0.35 per treasure of the strongest one here)
-  const M = typeof tierOf === 'function' ? tierOf([...stats.entries()].filter(([, st]) => (st.sc || 'island') === SC)) : 1;
+  // stronger with more treasures: +25% per treasure (fire/wind/thunder/water) of whoever here has the most (4 → x2)
+  const M = storyId === 'new' ? 1 + .25 * Math.max(0, ...[...stats.values()].filter(st => (st.sc || 'island') === SC).map(st => relicCount(st.cleared))) : 1;
   let r = 130;
   if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
     const pts = [[Math.round(x), Math.round(y)]]; let from = { x, y }; const left = [...enemies.values()].filter(e => e.sc === SC);
