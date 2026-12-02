@@ -1,14 +1,14 @@
 // ================================================================================================
 // js/world.js — マップを作る・当たり判定
 // one map per place (built from a fixed seed so everyone gets the same one), the host can switch
-// between places with withMap(); coastlines, the maze, villages, the castle; trees/rocks sprites;
+// between places with withMap(); coastlines, villages, the castle; trees/rocks sprites;
 // collision (canStand / canStandE) and finding free spots
 // (loaded 4/12: may use anything from the files loaded before it)
 // ================================================================================================
 // host side
 function spawnPoint(slot) {          // in the map that is active right now (SC)
   if (ENTS && ENTS.start) return { x: ENTS.start.x + (slot - 2.5) * 20, y: ENTS.start.y };
-  return { x: WORLD_W / 2 + (slot - 2.5) * 28, y: WORLD_H / 2 + (SCENES[SC] && SCENES[SC].lair ? 22 : 0) };
+  return { x: WORLD_W / 2 + (slot - 2.5) * 28, y: WORLD_H / 2 };
 }
 // 敵がその位置に立てるか（r＝体の大きさ）
 function canStandE(x, y, r) { return walkable(x - r, y) && walkable(x + r, y) && walkable(x - r, y - 3) && walkable(x + r, y - 3); }
@@ -29,15 +29,15 @@ function randomLandSpot() {          // somewhere walkable in the active map (SC
 // maps are built from a fixed seed per scene, so every player sees the same one
 let land = [], beach = [], obst = [], reach = [];     // obst: 0 none, 1 low (rock...), 2 tall (tree...), 3 invisible block
 const world = document.createElement('canvas');
-let curScene = '', THEME = THEMES.grass, LAIR = null, KING = null, DOOR = null, PORTAL = null;
-let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], WELL = null, CHEST_SPOTS = [], DOORS = [], FLOW = [];   // DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
+let curScene = '', THEME = THEMES.grass, KING = null, DOOR = null, PORTAL = null;
+let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], DOORS = [], FLOW = [];   // DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
 // every place's map is kept as data so the host can run several places at once
 const MAPS = {};
 
 // ---- 場所ごとのマップ --------------------------------------------
 // 今のマップの中身をまとめて取り出す／戻す（親がほかの場所を動かすときに使う）
-function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, DOORS, FLOW, THEME, SC }; }
-function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, LAIR, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, WELL, CHEST_SPOTS, DOORS, FLOW, THEME, SC } = M); }
+function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, FLOW, THEME, SC }; }
+function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, FLOW, THEME, SC } = M); }
 // その場所のマップ（なければ作って覚えておく）
 function getMap(sc) {
   if (!SCENES[sc]) sc = 'island';
@@ -54,7 +54,7 @@ function loadScene(sc) {              // show this place (and make it the active
 }
 
 // ---- マップを作る ------------------------------------------------
-function addExits(sc, carve, bridge, short, hiddenCells) {   // exits on the map edge toward other places (+ a road to the middle)
+function addExits(sc, carve, bridge, hiddenCells) {   // exits on the map edge toward other places (+ a road to the middle)
   const L = LINKS[sc]; if (!L) return;
   const cx = MAP_W / 2 | 0, cy = MAP_H / 2 | 0;
   for (const [side, to, need, pos0, hid] of L) {
@@ -68,7 +68,6 @@ function addExits(sc, carve, bridge, short, hiddenCells) {   // exits on the map
     if (ns && px !== cx) for (let x = Math.min(px, cx) - 1; x <= Math.max(px, cx); x++) for (let y = cy - 1; y <= cy + 1; y++) cells.push([x, y]);   // bend toward the middle
     if (!ns && py !== cy) for (let y = Math.min(py, cy) - 1; y <= Math.max(py, cy) + 1; y++) for (let x = cx - 1; x <= cx; x++) cells.push([x, y]);
     if (carve) for (const [x, y] of cells) {
-      if (short && Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y) > 1) continue;   // the maze: only through the border
       if (bridge && !land[y][x]) bridge.set(x + ',' + y, ns ? 'v' : 'h');                         // over the water: a stone bridge
       land[y][x] = true; beach[y][x] = false; obst[y][x] = 0; carve.add(x + ',' + y);
       if (hid && hiddenCells) hiddenCells.add(x + ',' + y);   // a hidden way: no paving, just a gap in the trees
@@ -77,14 +76,14 @@ function addExits(sc, carve, bridge, short, hiddenCells) {   // exits on the map
     ENTS[to] = ent;
   }
 }
-// マップを作る：海に囲まれた島（ふち・木・岩）、出口への道と石の橋、武器の番人の広場。paint=true で絵も描く
+// マップを作る：海に囲まれた島（ふち・木・岩）、出口への道と石の橋、城の広場のお城と魔王の島。paint=true で絵も描く
 function buildWorld(sc, paint) {
   const S = SCENES[sc];
   SC = sc; THEME = THEMES[S.theme];
   MAP_W = S.w; MAP_H = S.h; WORLD_W = MAP_W * TILE; WORLD_H = MAP_H * TILE;
   land = []; beach = []; obst = []; reach = [];
-  LAIR = KING = DOOR = null; PORTAL = { x: WORLD_W / 2, y: WORLD_H / 2 - 4 * TILE };
-  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; WELL = null; CHEST_SPOTS = []; DOORS = []; FLOW = [];
+  KING = DOOR = null; PORTAL = { x: WORLD_W / 2, y: WORLD_H / 2 - 4 * TILE };
+  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = [];
   if (paint) { world.width = WORLD_W; world.height = WORLD_H; }
   if (S.hall) { buildHall(S, paint); return; }
   if (S.village) { buildVillage(sc, S, paint); return; }
@@ -104,8 +103,6 @@ function buildWorld(sc, paint) {
   const isLand = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && land[y][x];
   let s2 = S.oseed; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
   let start = [MAP_W / 2 | 0, MAP_H / 2 | 0];
-  if (S.maze) start = buildMaze(r2);
-  else {
   for (let y = 0; y < MAP_H; y++) {
     land.push([]); beach.push([]);
     for (let x = 0; x < MAP_W; x++) {
@@ -135,7 +132,6 @@ function buildWorld(sc, paint) {
       obst[y].push(o);
     }
   }
-  }
   let ISLE = null;
   if (S.bay) {                      // the demon castle's island (and, with all four treasures, the bridge to it)
     const ix = Math.round(MAP_W * .79), iy = Math.round(MAP_H * .17), by = Math.round(MAP_H * .16 + 2);
@@ -144,7 +140,7 @@ function buildWorld(sc, paint) {
   }
   if (S.currents) for (let y = 0; y < MAP_H; y++) FLOW.push(y > 5 && y < MAP_H - 6 && y % 9 >= 4 && y % 9 <= 5 && Math.abs(y - MAP_H / 2) > 2 ? ((y / 9 | 0) % 2 ? 1 : -1) : 0);
   const road = new Set(), bridge = new Map();
-  addExits(sc, road, bridge, S.maze);
+  addExits(sc, road, bridge);
   let KEEP = null;
   if (S.keep) {                     // the castle in the middle of 城の広場 (blocks), with its door at the bottom
     const kx0 = MAP_W / 2 - 4, ky0 = MAP_H / 2 - 8, kx1 = kx0 + 7, ky1 = ky0 + 6, dx = MAP_W / 2 - 1;
@@ -181,17 +177,6 @@ function buildWorld(sc, paint) {
     }
   };
   flood();
-  if (S.lair) {                     // the side-quest clearing where the mid-bosses guard their chests
-    const cand = [];
-    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
-      const d = Math.hypot(x - MAP_W / 2, y - MAP_H / 2);
-      if (d >= 14 && d <= 20 && reach[y][x] && !beach[y][x] && Math.abs(y - (MAP_H / 2 | 0)) > 4) cand.push([x, y]);
-    }
-    const [lx, ly] = S.lairCenter ? [MAP_W / 2 | 0, (MAP_H / 2 | 0) - 2] : cand.length ? cand[r2() * cand.length | 0] : [MAP_W / 2 + 15 | 0, MAP_H / 2 - 8 | 0];
-    for (let y = ly - 3; y <= ly + 3; y++) for (let x = lx - 3; x <= lx + 3; x++) if (y >= 0 && x >= 0 && y < MAP_H && x < MAP_W && Math.hypot(x - lx, y - ly) <= 3.2) obst[y][x] = 0;
-    LAIR = { x: lx * TILE + 8, y: ly * TILE + 10 };
-    flood();
-  }
   if (!paint) return;
   const T = THEME, f = world.getContext('2d');
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
@@ -236,10 +221,6 @@ function buildWorld(sc, paint) {
     if (T.deco === 'flowers') {
       if (r < .06) { f.fillStyle = ['#f2e15c', '#f5f5f5', '#e98aa6'][rnd() * 3 | 0]; f.fillRect(fx, fy, 1, 1); f.fillRect(fx + 3, fy + 2, 1, 1); }
       else if (r < .09) { f.fillStyle = '#6a9a5c'; f.fillRect(fx, fy, 1, 3); f.fillRect(fx + 2, fy + 1, 1, 2); f.fillRect(fx - 2, fy + 1, 1, 2); }
-    } else if (T.deco === 'mushrooms' && r < .05) {
-      f.fillStyle = '#e0e0d0'; f.fillRect(fx + 1, fy + 2, 1, 2); f.fillStyle = rnd() > .5 ? '#d9534f' : '#c99a5b'; f.fillRect(fx, fy, 3, 2);
-    } else if (T.deco === 'bones' && r < .05) {
-      f.fillStyle = '#d8d4c4'; f.fillRect(fx, fy, 4, 1); f.fillRect(fx - 1, fy - 1, 1, 1); f.fillRect(fx + 4, fy + 1, 1, 1);
     } else if (T.deco === 'cracks' && r < .06) {
       f.fillStyle = '#6b2a1a'; f.fillRect(fx, fy, 3, 1); f.fillRect(fx + 2, fy + 1, 2, 1);
     }
@@ -247,13 +228,6 @@ function buildWorld(sc, paint) {
   }
   if (KEEP) paintKeep(f, KEEP);
   if (S.bay) paintDemonIsle(f, T, ISLE);
-  if (LAIR) {                       // dark clearing with a ring of stones
-    f.fillStyle = 'rgba(0, 0, 0, .16)'; f.beginPath(); f.ellipse(LAIR.x, LAIR.y, 46, 32, 0, 0, Math.PI * 2); f.fill();
-    for (let i = 0; i < 14; i++) {
-      const a = i / 14 * Math.PI * 2, sx = Math.round(LAIR.x + Math.cos(a) * 46), sy = Math.round(LAIR.y + Math.sin(a) * 32);
-      f.fillStyle = '#5d6168'; f.fillRect(sx - 2, sy - 1, 4, 3); f.fillStyle = '#9ea3aa'; f.fillRect(sx - 1, sy - 1, 2, 1);
-    }
-  }
 }
 // 城の広場のまんなかのお城（正面の壁・塔・旗・扉）
 function paintKeep(f, K) {
@@ -309,50 +283,6 @@ function paintDemonIsle(f, T, ISLE) {
     f.fillStyle = '#5f5a52'; f.fillRect(px, py + 2, i === 3 ? 7 : TILE, 2); f.fillRect(px, py + 13, i === 3 ? 6 : TILE, 2);
   }
 }
-function buildMaze(rnd) {             // 迷いの森: corridors 3 tiles wide between walls of trees
-  const P = 5, C = (MAP_W - 2) / P | 0, R = (MAP_H - 2) / P | 0;
-  for (let y = 0; y < MAP_H; y++) { land.push(new Array(MAP_W).fill(true)); beach.push(new Array(MAP_W).fill(false)); obst.push(new Array(MAP_W).fill(4)); }
-  const open = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) obst[y][x] = 0; };
-  const X = i => 2 + i * P, Y = j => 2 + j * P;
-  const seen = [], deg = []; for (let j = 0; j < R; j++) { seen.push(new Array(C).fill(false)); deg.push(new Array(C).fill(0)); }
-  const ei = C / 2 | 0, ej = R - 1; seen[ej][ei] = true; open(X(ei), Y(ej), X(ei) + 2, Y(ej) + 2);
-  const join = (i, j, a, b) => { deg[j][i]++; deg[b][a]++; open(Math.min(X(i), X(a)), Math.min(Y(j), Y(b)), Math.max(X(i), X(a)) + 2, Math.max(Y(j), Y(b)) + 2); };
-  const N4 = (i, j) => [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < C && b < R);
-  // randomized Prim: grows outward in every direction, so there are many forks and side paths
-  const front = []; const addFront = (i, j) => { for (const [a, b] of N4(i, j)) if (!seen[b][a] && !front.some(f => f[0] === a && f[1] === b)) front.push([a, b]); };
-  addFront(ei, ej);
-  while (front.length) {
-    const [a, b] = front.splice(rnd() * front.length | 0, 1)[0];
-    const done = N4(a, b).filter(([i, j]) => seen[j][i]);
-    const [i, j] = done[rnd() * done.length | 0];
-    seen[b][a] = true; join(i, j, a, b); addFront(a, b);
-  }
-  // a few extra openings make loops, so there is more than one way through
-  const wallOpen = (i, j, a, b) => obst[(Y(j) + Y(b)) / 2 + 1 | 0][(X(i) + X(a)) / 2 + 1 | 0] === 0;
-  for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) for (const [a, b] of [[i + 1, j], [i, j + 1]])
-    if (a < C && b < R && !wallOpen(i, j, a, b) && deg[j][i] > 1 && deg[b][a] > 1 && rnd() < .12) join(i, j, a, b);
-  const a0 = -1, a1 = -1;            // (no clearing inside: the boss and the mid-boss are in rooms past the two far exits)
-  PORTAL = null;
-  const dist = []; for (let j = 0; j < R; j++) dist.push(new Array(C).fill(-1));
-  const q = [[ei, ej]]; dist[ej][ei] = 0;
-  const linked = (i, j, a, b) => obst[(Y(j) + Y(b)) / 2 + 1 | 0][(X(i) + X(a)) / 2 + 1 | 0] === 0;
-  while (q.length) {
-    const [i, j] = q.shift();
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < C && b < R && dist[b][a] < 0 && linked(i, j, a, b)) { dist[b][a] = dist[j][i] + 1; q.push([a, b]); }
-  }
-  const best = null;
-  const ends = [];                     // dead ends get small treasure chests: one in each third of the forest
-  for (let j = 0; j < R; j++) for (let i = 0; i < C; i++)
-    if (deg[j][i] === 1 && !(i === ei && j === ej) && !(j === 0 && (i === 2 || i === 8))) ends.push([dist[j][i], i, j]);
-  ends.sort((p, q) => q[0] - p[0]);
-  const picks = [];
-  for (let band = 0; band < 3; band++) { const inBand = ends.filter(([, i]) => (i * 3 / C | 0) === band), far = inBand.slice(0, Math.max(1, Math.ceil(inBand.length / 2))); if (far.length) picks.push(far[rnd() * far.length | 0]); }   // somewhere in the farther half of each third
-  for (const e of ends) if (picks.length < 3 && !picks.includes(e)) picks.push(e);
-  CHEST_SPOTS = picks.map(([, i, j]) => ({ x: (X(i) + 1.5) * TILE, y: (Y(j) + 1.5) * TILE + 4 }));
-  const far = picks.reduce((b, p, k) => p[0] > picks[b][0] ? k : b, 0);
-  if (CHEST_SPOTS[far]) CHEST_SPOTS[far].heart = true;   // the farthest chest holds a heart (one more life)
-  return [X(ei) + 1, Y(ej) + 1];
-}
 function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all around
   const w = S.w, h = S.h, cx = w / 2 | 0, cy = h / 2 | 0, ox = (w - 32) / 2 | 0, oy = (h - 22) / 2 | 0;   // the 32x22 village sits in a forest
   let ts = S.seed * 7 + 1; const tr = () => (ts = (ts * 16807) % 2147483647) / 2147483647;
@@ -366,7 +296,7 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
   }
   const road = new Set(), paved = new Set(), hiddenCells = new Set();
   for (let x = 2; x < w - 2; x++) for (let y = cy - 1; y <= cy + 1; y++) road.add(x + ',' + y);
-  addExits(sc, paved, null, false, hiddenCells);
+  addExits(sc, paved, null, hiddenCells);
   for (const k of hiddenCells) paved.delete(k);       // a hidden way stays grass (only a gap in the trees)
   for (const k of paved) { road.add(k); const [x, y] = k.split(',').map(Number); if (!(x < ox + 2 || y < oy + 2 || x >= ox + 30 || y >= oy + 20)) paved.delete(k); }   // stone path through the woods
   for (const k of [...road, ...hiddenCells]) { const [x, y] = k.split(',').map(Number); obst[y][x] = 0; reach[y][x] = true; }
@@ -374,11 +304,11 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
   houses.forEach(([hx0, hy0], i) => {
     const hx = hx0 + ox, hy = hy0 + oy;
     for (let y = hy + 1; y <= hy + 2; y++) for (let x = hx; x <= hx + 2; x++) { obst[y][x] = 3; reach[y][x] = false; }
-    HOUSES.push({ x: (hx + 1.5) * TILE, y: (hy + 3) * TILE - 1, v: (i + S.seed) % 3, burn: S.town && i % 3 !== 1 });
+    HOUSES.push({ x: (hx + 1.5) * TILE, y: (hy + 3) * TILE - 1, v: (i + S.seed) % 3 });
   });
   for (const d0 of NPC_DEFS[sc] || []) {
     const d = { ...d0, tx: d0.tx + ox, ty: d0.ty + oy };
-    if (!d.hide) { obst[d.ty][d.tx] = 3; reach[d.ty][d.tx] = false; }
+    obst[d.ty][d.tx] = 3; reach[d.ty][d.tx] = false;
     NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 });
   }
   for (const d0 of S.doors || []) {   // a building to しらべる that leads down somewhere (雷の町: the clock tower)
@@ -386,11 +316,6 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     for (let y = dy; y <= dy + 1; y++) for (let x = dx; x <= dx + 1; x++) { obst[y][x] = 3; reach[y][x] = false; }
     const D = { ...d0, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 };
     DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
-  }
-  if (S.well) {                       // the old well: the secret way to the demon castle
-    const wx = S.well[0] + ox, wy = S.well[1] + oy;
-    obst[wy][wx] = 3; reach[wy][wx] = false;
-    WELL = { x: wx * TILE + 8, y: wy * TILE + 14 }; ENTS.f4 = { x: WELL.x, y: WELL.y + 22 };
   }
   ENTS.start = { x: cx * TILE, y: cy * TILE + 8 };
   PORTAL = null;
@@ -519,12 +444,6 @@ const DEAD_TREES = [0, 1].map(v => makeSprite(26, 34, g => {
   const br = v ? [[13, 14, -1, -1, 8], [13, 18, 1, -1, 9], [13, 10, 1, -1, 5]] : [[13, 13, 1, -1, 9], [13, 17, -1, -1, 9], [13, 9, -1, -1, 5]];
   for (const [x0, y0, dx, dy, n] of br) for (let i = 0; i < n; i++) { g.fillStyle = i % 3 ? c1 : c2; g.fillRect(x0 + dx * i, y0 + dy * Math.floor(i / 2), 2, 2); }
 }));
-const TOMBS = [0, 1].map(v => makeSprite(14, 18, g => {
-  g.fillStyle = '#3e4246'; g.fillRect(1, 3, 12, 15); g.fillRect(3, 1, 8, 2);
-  g.fillStyle = v ? '#8a8f95' : '#7d8288'; g.fillRect(2, 3, 10, 14); g.fillRect(4, 2, 6, 1);
-  g.fillStyle = '#a9aeb3'; g.fillRect(3, 4, 2, 10);
-  g.fillStyle = '#4f5459'; if (v) { g.fillRect(6, 5, 2, 8); g.fillRect(4, 7, 6, 2); } else { g.fillRect(4, 7, 6, 1); g.fillRect(4, 10, 6, 1); }
-}));
 // お城の柱の絵
 const PILLAR = (c) => makeSprite(26, 34, g => {
   g.fillStyle = c.edge; g.fillRect(6, 2, 14, 4); g.fillRect(8, 6, 10, 24); g.fillRect(6, 29, 14, 5);
@@ -539,8 +458,6 @@ const DARK_ROCKS = [0, 1].map(v => makeSprite(16, 13, g => {
 }));
 const OB_SPRITES = {
   grass: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
-  forest: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: DARK_TREES },
-  grave: { 1: TOMBS, 2: DEAD_TREES },
   demon: { 1: DARK_ROCKS, 2: DARK_PILLARS },
   castle: { 1: ROCK_SPRITES, 2: PILLARS },
   wind: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
@@ -553,7 +470,6 @@ const OB_SPRITES = {
   cavewater: { 1: [ROCK_SPRITES[1], ROCK_SPRITES[1]], 2: [ROCK_SPRITES[1], ROCK_SPRITES[0]] },
   sky: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
   undercity: { 1: DARK_ROCKS, 2: DARK_PILLARS },
-  village: { 1: ROCK_SPRITES, 2: TREE_SPRITES },
 };
 const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42', '#2f5a2a']].map(([roof, dark]) => makeSprite(48, 46, g => {
   g.fillStyle = '#5a4630'; g.fillRect(3, 20, 42, 26);                       // walls
@@ -571,7 +487,7 @@ const HOUSE_SPRITES = [['#b3463c', '#7a2a24'], ['#3f6fb0', '#26467a'], ['#4f8a42
 
 // ---- 当たり判定 --------------------------------------------------
 // blocking boxes inside a tile (x0, y0, x1, y1)
-const OB_BOX = { 1: [1, 4, 15, 15], 2: [4, 8, 12, 16], 3: [0, 0, 16, 16], 4: [0, 0, 16, 16] };   // 4: a maze wall of trees (no squeezing between them)
+const OB_BOX = { 1: [1, 4, 15, 15], 2: [4, 8, 12, 16], 3: [0, 0, 16, 16] };
 // その位置にある木・岩・壁（なければ 0）
 function obstacleAt(px, py) {
   const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);

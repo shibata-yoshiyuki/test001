@@ -46,7 +46,7 @@ $('back').addEventListener('click', () => show('select'));
 // 4けたの部屋番号
 function randomCode() { let s = ''; for (let i = 0; i < 4; i++) s += pickOne(CODE_CHARS); return s; }
 // 部屋づくり中はボタンを押せなくする
-function busy(b) { for (const id of ['create', 'create-coop', 'create-story', 'create-story2', 'join']) $(id).disabled = b; }
+function busy(b) { for (const id of ['create', 'create-coop', 'create-story', 'join']) $(id).disabled = b; }
 // 通信エラーをわかりやすい日本語に
 function errorText(type) {
   return ({
@@ -58,42 +58,36 @@ function errorText(type) {
 }
 $('create').addEventListener('click', () => createRoom(0, 'pvp'));
 $('create-coop').addEventListener('click', () => createRoom(0, 'coop'));
-$('create-story').addEventListener('click', () => createRoom(0, 'story', 'old'));
-$('create-story2').addEventListener('click', () => createRoom(0, 'story', 'new'));
-// 旧ストーリーはふだんは出さない（debug.html で「旧ストーリー」を選んだタブだけ）
-function oldStoryOn() { return debugOpts().sid === 'old'; }
-$('create-story').hidden = !oldStoryOn();
+$('create-story').addEventListener('click', () => createRoom(0, 'story'));
 // ロビーに出すストーリーの進み具合と「記録を消す」
 function renderSaveInfo() {
   const el = $('story-save'); if (!el) return;
   el.replaceChildren();
-  for (const [id, D, label] of [['new', STORY_NEW, 'ストーリー（四つの秘宝）'], ...(oldStoryOn() ? [['old', STORY_OLD, '旧ストーリー']] : [])]) {
-    let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
-    const c = v && v.v === 2 ? v.cleared | 0 : v ? 1 : 0;
-    const line = document.createElement('span'); line.style.display = 'block';
-    line.append(label + 'の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : id === 'new' ? (c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') : c >= D.LAST_CH ? '全' + D.LAST_CH + '章クリア！' : c ? '第' + c + '章までクリア' : '冒険中') + '　');
-    if (v) {
-      const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
-      let armed = 0;
-      b.addEventListener('click', () => {
-        if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
-        clearTimeout(armed); try { localStorage.removeItem(D.SAVE_KEY); } catch (e) {}
-        if (storyId === id) save = loadSave();
-        renderSaveInfo();
-      });
-      line.append(b);
-    }
-    el.append(line);
+  let v = null; try { v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  const c = v ? v.cleared | 0 : 0;
+  const line = document.createElement('span'); line.style.display = 'block';
+  line.append('ストーリー（四つの秘宝）の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
+  if (v) {
+    const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
+    let armed = 0;
+    b.addEventListener('click', () => {
+      if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
+      clearTimeout(armed); try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+      save = loadSave();
+      renderSaveInfo();
+    });
+    line.append(b);
   }
+  el.append(line);
 }
 // ---- デバッグページ（debug.html）からの指定 ---------------------------
-// sessionStorage の dotwalk_debug：{ sid: 'new' | 'old', start: 始める場所, god: 無敵 }。このタブで部屋を作ったときだけ使う
+// sessionStorage の dotwalk_debug：{ start: 始める場所, god: 無敵 }。このタブで部屋を作ったときだけ使う
 function debugOpts() { try { return JSON.parse(sessionStorage.getItem('dotwalk_debug') || 'null') || {}; } catch (e) { return {}; } }
 let DEBUG = {};                         // what debug.html asked for, read when this tab makes a room
-function applyDebug(m, sid) {
+function applyDebug(m) {
   const D = DEBUG = debugOpts();
   if (D.god) toast('デバッグ：無敵');
-  if (m !== 'story' || !D.start || D.sid !== sid || !SCENES[D.start] || D.start === curScene) return;
+  if (m !== 'story' || !D.start || !SCENES[D.start] || D.start === curScene) return;
   setTimeout(() => {
     dlgQueue = []; for (let i = 0; i < 12 && dlgOpen; i++) nextLine();
     if (!save.talked) { save.talked = true; writeSave(); }
@@ -101,9 +95,9 @@ function applyDebug(m, sid) {
     toast('デバッグ：' + (PLACE_NAME[D.start] || D.start) + 'から開始');
   }, 500);
 }
-// 部屋を作る（自分が親）。mode: pvp=対戦 / coop=協力 / story=ストーリー（sid: 'new' 四つの秘宝 / 'old' 旧ストーリー）
-function createRoom(tries, m, sid) {
-  if (m === 'story') useStory(sid);
+// 部屋を作る（自分が親）。mode: pvp=対戦 / coop=協力 / story=ストーリー
+function createRoom(tries, m) {
+  save = loadSave();                    // (read again: another tab, e.g. debug.html, may have changed it)
   busy(true); lobbyMsg('部屋を作っています…');
   const code = randomCode();
   const p = new Peer(ID_PREFIX + code);
@@ -113,20 +107,19 @@ function createRoom(tries, m, sid) {
     mode = m;
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
-    roomChests.clear();
     loadScene(m === 'story' ? START_SC : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
-    setupStat(stats.get(1), me.c, save.hearts);
-    if (m === 'story') { const st = stats.get(1); st.cleared = st.own = save.cleared; st.chests = new Set(save.chests); }
+    setupStat(stats.get(1), me.c);
+    if (m === 'story') { const st = stats.get(1); st.cleared = st.own = save.cleared; }
     setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
     p.on('connection', onHostConnection);
     enterPlay();
-    applyDebug(m, sid);
+    applyDebug(m);
   });
   p.on('error', err => {
-    if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m, sid); return; }
+    if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m); return; }
     if (peer === p) { console.warn('peer error (room kept)', err.type); return; }   // already hosting: keep the room, 'disconnected' reconnects
     p.destroy(); busy(false); lobbyMsg(errorText(err.type), true);
   });
@@ -135,13 +128,10 @@ function createRoom(tries, m, sid) {
 $('join').addEventListener('click', joinRoom);
 $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
-// そのストーリーの自分の記録（部屋に入るときに親に送る）
-function svOf(D) {
-  let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
-  if (!v || typeof v !== 'object') return { c: 0, k: [], h: 0, info: [] };
-  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0, info: Array.isArray(v.info) ? v.info.filter(k => typeof k === 'string') : [] };
-}
+// ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章と聞いた話）
+function svOf() { return { c: save.cleared | 0, info: save.info.slice() }; }
 function joinRoom() {
+  save = loadSave();
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
   if (!/^\d{4}$/.test(code)) { lobbyMsg('部屋コードは4桁の数字です。', true); return; }
   busy(true); lobbyMsg('通信サーバーにつないでいます…');
@@ -149,7 +139,7 @@ function joinRoom() {
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
-    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(STORY_OLD), sv2: svOf(STORY_NEW), info: svOf(STORY_NEW).info } });   // both records: the host's story decides which one counts
+    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(), info: save.info.slice() } });
     slowMsg = setTimeout(() => { if (!hostConn) lobbyMsg('部屋の親につないでいます…（時間がかかっています。親の画面が開いたままか確認してください）'); }, 8000);
     giveUp = setTimeout(() => {
       if (hostConn) return;
@@ -167,7 +157,6 @@ function joinRoom() {
       if (d.t === 'welcome') {
         clearTimeout(giveUp); clearTimeout(slowMsg);
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
-        if (mode === 'story') useStory(d.sid === 'new' ? 'new' : 'old');
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
@@ -189,7 +178,6 @@ function joinRoom() {
       else if (d.t === 'rshare') onRelicShare(d);
       else if (d.t === 'note') toast(String(d.text));
       else if (d.t === 'warp') onWarp(d);
-      else if (d.t === 'chestgone') onChestGone(d);
       else if (d.t === 'info') onInfo(d);
       else if (d.t === 'tfloor') onTowerFloor(d);
     });

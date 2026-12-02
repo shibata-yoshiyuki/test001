@@ -1,12 +1,12 @@
 // ================================================================================================
-// js/story2-data.js — 新ストーリー「四つの秘宝」のデータと、ストーリーの切りかえ（useStory）
-// the castle in the middle, four towns (north 風 / east 雷 / south 炎 / west 水) and the demon castle
-// across the sea. Step 1: the castle defense (序章) and the four towns. The dungeons and treasures come next.
+// js/story2-data.js — ストーリー「四つの秘宝」のデータ（章・セリフ・場所・町の人・秘宝・合体技・塔）
+// the castle in the middle, four towns (north 風 / east 雷 / south 炎 / west 水), their dungeons and treasures,
+// the demon castle across the sea, and after the story: the sky island and the old city under the ground.
 // (loaded 4/13: may use anything from the files loaded before it)
 // ================================================================================================
 const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {
-  KINGDOM: 'ドット王国', LAST_CH: 6, KEY_CH: 99,      // 1 = 序章 (castle defense); 2-5 = the four treasures (to come); 6 = 魔王城
+  KINGDOM: 'ドット王国', LAST_CH: 6,      // 1 = 序章 (castle defense); 2-5 = the four treasures; 6 = 魔王城 (7 光 / 8 闇: after the story)
   CH: {
     1: { title: '城の防衛戦', place: '城の広場',
       intro: [{ n: '兵士', t: '魔王の手下だ！ 東西南北の門から攻めてくるぞ、城を守れ！' }],
@@ -61,7 +61,6 @@ const STORY_NEW = {
            { n: '王様', t: KINGDOM_NAME + 'に平和が戻った。そなたたちこそ、まことの英雄じゃ！ 国中で宴をひらこうぞ！' }],
   CH_WAVES: { 1: [[0, 1], [1, 9], [9, 2]], 2: [], 3: [], 4: [], 5: [], 6: [] },    // slimes and goblins, then orc soldiers, then skeletons (炎の神殿: straight to the boss)
   CH_BOSS: { 1: 9, 2: 10, 3: 12, 4: 13, 5: 14, 6: 16 },        // オーク隊長 / 炎の魔人 / 大怪鳥 / からくり巨兵 / 大海スライム
-  MID_FOR_CH: {}, CH_POOL: {},
   SAVE_KEY: 'dotwalk_story_new_v1',
   CH_PLACE: { 1: 'k0', 2: 'fdb', 3: 'wdb', 4: 'tdb', 5: 'adb', 6: 'dcb' },
   START_SC: 'castle2', HUB: 'k0',
@@ -101,7 +100,7 @@ Object.assign(LINKS, {
   dc: [['s', 'k0', 0], ['n', 'dcb', 0]], dcb: [['s', 'dc', 0]],
 });
 // 秘宝が4つそろって、海に橋がかかっているか（自分の記録で決まる。橋の上を歩けるのも自分の記録しだい）
-function bridgeOpen() { return storyId === 'new' && relicCount(prog()) >= 4; }
+function bridgeOpen() { return relicCount(prog()) >= 4; }
 AREA_PLACES.push('k0', 'fd', 'fdb', 'wd', 'wdb', 'td', 'tdb', 'ad', 'adb', 'dc', 'dcb');
 // dungeons: monsters keep coming / the temples: straight to the boss
 Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom', wd: 'maze', wdb: 'bossroom', td: 'maze', tdb: 'bossroom', ad: 'maze', adb: 'bossroom', dc: 'maze', dcb: 'bossroom' });
@@ -226,16 +225,8 @@ Object.assign(NPC_DEFS, {
   ],
 });
 
-// ---- ストーリーの切りかえ ----------------------------------------------
-// 遊ぶストーリー（'new' 四つの秘宝 / 'old' 旧ストーリー）の章の設定と記録に切りかえる
-function useStory(id) {
-  const S = id === 'new' ? STORY_NEW : STORY_OLD;
-  storyId = id === 'new' ? 'new' : 'old';
-  ({ KINGDOM, LAST_CH, KEY_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, MID_FOR_CH, CH_POOL, SAVE_KEY, CH_PLACE, START_SC, HUB } = S);
-  save = loadSave();
-}
-// 章の呼び名（新ストーリーの1章は「序章」）
-function chLabel(ch) { return storyId === 'new' ? STORY_NEW.CH_LABELS[ch] || '第' + ch + '章' : '第' + ch + '章'; }
+// 章の呼び名（1章は「序章」）
+function chLabel(ch) { return STORY_NEW.CH_LABELS[ch] || '第' + ch + '章'; }
 
 // ================================================================================================
 // クリア後のお楽しみ：空の島（天空の塔）と地下の古代都市（深淵の迷宮）
@@ -318,3 +309,7 @@ Object.assign(NPC_DEFS, {
       afterInfo: 'dark', after: ['西の神殿の黒い霧が晴れたんだって！ 闇の秘宝は、敵を弱らせる力があるそうよ。'] },
   ],
 });
+
+// ---- ゲームが使う章の設定と記録 ------------------------------------------
+const { KINGDOM, LAST_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, SAVE_KEY, CH_PLACE, START_SC, HUB } = STORY_NEW;
+let save = loadSave();

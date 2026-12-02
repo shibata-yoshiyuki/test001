@@ -19,7 +19,7 @@ function addShot(d, trusted) {
   return sh;
 }
 // 秘宝が使えるモード（ストーリー「四つの秘宝」と対戦）
-function relicMode() { return mode === 'pvp' || (mode === 'story' && storyId === 'new'); }
+function relicMode() { return mode === 'pvp' || mode === 'story'; }
 // 親：その人がその秘宝を持っているか（対戦は拾った秘宝、ストーリーは記録と部屋の共有）
 function hasRelic(st, k) { return !!(st && RELICS[k]) && (mode === 'pvp' ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
 // 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
@@ -95,7 +95,7 @@ function performAttack(a, fromPeer) {
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
-  if (ch && storyId === 'new' && mode === 'story') tryCombo(a.slot, ch, now);
+  if (ch && mode === 'story') tryCombo(a.slot, ch, now);
   if (ch && RELICS[ch].buff) {                     // light: friends around you (and you) hit harder for a while
     const src = playerTargets().find(q => q.slot === a.slot), sl = [];
     if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; sl.push(p.slot); } }
@@ -145,7 +145,7 @@ function doCombo(key, x, y, by, now) {
     if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed, r: r === Infinity ? 0 : r }; broadcast(m); if (SC === curScene) onHealFx(m); }
   };
   // stronger with more treasures: +25% per treasure (fire/wind/thunder/water) of whoever here has the most (4 → x2)
-  const M = storyId === 'new' ? 1 + .25 * Math.max(0, ...[...stats.values()].filter(st => (st.sc || 'island') === SC).map(st => relicCount(st.cleared))) : 1;
+  const M = 1 + .25 * Math.max(0, ...[...stats.values()].filter(st => (st.sc || 'island') === SC).map(st => relicCount(st.cleared)));
   let r = 130;
   if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
     const pts = [[Math.round(x), Math.round(y)]]; let from = { x, y }; const left = [...enemies.values()].filter(e => e.sc === SC);
@@ -262,7 +262,7 @@ function resolveSlam(att, W) {
   for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
   if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true, pvpDmg(att.ch));
 }
-// 敵にダメージ（倒れたら撃破数・落とし物・武器の番人の武器）
+// 敵にダメージ（倒れたら撃破数・落とし物・対戦の大きな魔物は秘宝）
 function hitEnemy(e, by, dmg, shotId, keep, ch) {
   const T = ENEMY_TYPES[e.type];
   if (e.shield > 0) {                                // 魔王's dark barrier: only a charged attack (or a combo) takes it down
@@ -282,16 +282,11 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   e.hp = Math.round((e.hp - dmg) * 100) / 100;      // half-damage weapons: keep the numbers tidy
   if (shotId && !keep) shots.delete(shotId);
   const st = stats.get(by);
-  if (T.mid && !e.aggro) wakeMids(e);
   if (e.hp <= 0) {
     enemies.delete(e.id); if (st && mode !== 'pvp') st.ko++;   // (a battle counts players knocked out)
     if (T.mid && mode === 'pvp') {        // battle: a bigger monster drops a treasure
       const k = pvpDropRelic(e.x, e.y);
       toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');
-    }
-    else if (T.mid) {                         // drops a weapon to keep (one per person per visit)
-      dropItem('food', e.x - 8, e.y); dropItem('drink', e.x + 8, e.y);
-      if (SC === curScene) toast(slotName(by) + 'が' + T.name + 'を倒した！ ケーキとメロンソーダを落とした');
     }
     else if (e.boss && mode === 'story') { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x, e.y); }
     else if (e.boss) { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x - 12, e.y); dropItem('drink', e.x + 12, e.y); }
@@ -381,25 +376,10 @@ function stepShots(dt, now) {
 }
 
 // ---- 落ちている物 ------------------------------------------------
-// 親：宝箱があけられた → この部屋では二度と出さず、部屋にいる全員の記録にも「あけた」と残す
-const roomChests = new Set();
-function chestGone(key) {
-  if (!key) return;
-  roomChests.add(key);
-  for (const st of stats.values()) st.chests.add(key);
-  const m = { t: 'chestgone', key };
-  for (const { conn } of conns.values()) if (conn.open) conn.send(m);
-  onChestGone(m);
-}
-// 宝箱がなくなったことを自分の記録に残す（全員のブラウザで動く）
-function onChestGone(d) {
-  const k = String(d.key || '');
-  if (k && mode === 'story' && !save.chests.includes(k)) { save.chests.push(k); writeSave(); }
-}
-// 地面に物を置く（武器・アイテム・宝箱）
+// 地面に物を置く（ケーキ・メロンソーダ・対戦の秘宝）
 function spawnPickup(w, x, y, extra) {
-  const here = [...pickups.values()].filter(p => p.sc === SC);   // at most 10 things on the ground per place; chests stay
-  if (here.length >= 10) { const old = here.find(p => p.w !== 'tchest' && !String(p.w).startsWith('relic_')); if (old) pickups.delete(old.id); }
+  const here = [...pickups.values()].filter(p => p.sc === SC);   // at most 10 things on the ground per place; treasures stay
+  if (here.length >= 10) { const old = here.find(p => !String(p.w).startsWith('relic_')); if (old) pickups.delete(old.id); }
   const id = ++pickSeq; pickups.set(id, { id, w, x, y, sc: SC, ...(extra || {}) }); return id;
 }
 // 敵が倒れた場所に落とし物
@@ -417,21 +397,6 @@ function stepPickups(now) {      // host
     for (const t of alivePlayers()) {
       if (Math.abs(t.x - pk.x) < 11 && Math.abs(t.y - pk.y) < 9) {
         const st = stats.get(t.slot);
-        if (pk.w === 'tchest') {             // a treasure chest: whoever opens it first gets it, then it is gone for everyone
-          pickups.delete(pk.id);
-          chestGone(pk.key);
-          if (pk.heart) {                    // the heart chest: one more life, for good (saved by the opener)
-            st.lm = lifeMaxOf(st) + 1; st.life = st.lm;
-            const m = { t: 'pick', id: pk.id, slot: t.slot, w: 'tchest', item: 'heart', key: pk.key };
-            broadcast(m); if (SC === curScene) onPick(m); syncFromStats();
-            break;
-          }
-          const item = Math.random() < .5 ? 'food' : 'drink';
-          spawnPickup(item, pk.x, pk.y + 14);
-          const m = { t: 'pick', id: pk.id, slot: t.slot, w: 'tchest', item, key: pk.key };
-          broadcast(m); if (SC === curScene) onPick(m);
-          break;
-        }
         if (String(pk.w).startsWith('relic_')) {   // battle: a treasure, usable right away
           const k = pk.w.slice(6); if (!RELICS[k]) continue;
           st.prel = st.prel || new Set(); st.prel.add(k);
@@ -462,24 +427,6 @@ function onPick(d) {
     else toast(slotName(d.slot) + 'が' + R.name + 'を拾った！');
     return;
   }
-  if (d.w === 'tchest') {
-    sparks.push({ x: d.x || me.x, y: me.y - 14, t: performance.now(), col: '255, 215, 90' });
-    if (d.item === 'heart') {
-      if (d.slot === me.slot) {
-        banner('いのちのハート！<small>ライフの上限が1つ増えた（ずっと続きます）</small>', 3500);
-        save.hearts = (save.hearts | 0) + 1;
-        if (d.key && !save.chests.includes(d.key)) save.chests.push(String(d.key));
-        writeSave();
-      } else toast(slotName(d.slot) + 'が宝箱から「いのちのハート」を見つけた！');
-      refreshListIfChanged();
-      return;
-    }
-    if (d.slot === me.slot) {
-      toast('宝箱をあけた！ ' + (ITEMS[d.item] ? ITEMS[d.item].name : '') + 'が出てきた');
-      if (d.key && !save.chests.includes(d.key)) { save.chests.push(String(d.key)); writeSave(); }
-    }
-    return;
-  }
   const it = ITEMS[d.w];
   if (it) {
     const p = d.slot === me.slot ? me : otherBySlot(d.slot);
@@ -495,7 +442,7 @@ function onPick(d) {
 // 子：親から届いた地面の物の一覧
 function applyPickups(list) {
   pickups.clear();
-  for (const [id, w, x, y] of list) if (ITEMS[w] || w === 'tchest' || (String(w).startsWith('relic_') && RELICS[String(w).slice(6)])) pickups.set(id, { id, w, x, y, sc: curScene });
+  for (const [id, w, x, y] of list) if (ITEMS[w] || (String(w).startsWith('relic_') && RELICS[String(w).slice(6)])) pickups.set(id, { id, w, x, y, sc: curScene });
 }
 
 // ---- プレイヤーへのダメージ --------------------------------------

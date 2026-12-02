@@ -1,7 +1,7 @@
 // ================================================================================================
-// js/enemies.js — 敵・武器の番人・ボスの動き、協力モードのウェーブ
-// enemy spawning and moving, mid-bosses that sleep until you come near, each boss's attack pattern,
-// and the co-op wave mode
+// js/enemies.js — 敵・大きな魔物・ボスの動き、協力モードのウェーブ、対戦モード
+// enemy spawning and moving, the bigger monsters of a battle, each boss's attack pattern,
+// the co-op wave mode and the battle mode (small fry, treasures, the first to 5 knock-outs wins)
 // (loaded 8/12: may use anything from the files loaded before it)
 // ================================================================================================
 function spawnWaveRewards() {   // co-op: a cake or a melon soda per player when a wave is cleared
@@ -69,39 +69,18 @@ function onBossFx(d) {
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
     if (dd < 170) { me.gust = { vx: dx / (dd || 1) * 150, vy: dy / (dd || 1) * 150, until: performance.now() + 650 }; toast('大怪鳥の羽ばたきで吹き飛ばされた！'); }
   }
-  if (d.k === 'rage') toast((storyId === 'new' && mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
+  if (d.k === 'rage') toast((mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
   if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) comboFound(d.c); if (C) banner('合体技「' + C.name + '」！<small>' + C.text + (+d.m > 1 && !C.heal ? '（秘宝の力で威力' + (+d.m) + '倍）' : '') + '</small>', 2200); }
   if (d.k === 'pvpbig') toast('大きな魔物（' + (d.c || '？') + '）があらわれた！ 倒すと秘宝を落とす');
-  if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
 
-// ---- 武器の番人 ------------------------------------------------------
-// 武器の番人が目を覚ます
-function wakeMids(src) {
-  let woke = false;
-  for (const o of enemies.values()) if (o.sc === SC && ENEMY_TYPES[o.type].mid && !o.aggro) { o.aggro = true; woke = true; }
-  if (woke) sendBossFx('wake', src.x, src.y);
-}
-function spawnMids(ch, n, start) {     // one mid-boss per visitor, around the stone ring
-  if (!LAIR || !MID_FOR_CH[ch]) return;
-  const type = MID_FOR_CH[ch], T = ENEMY_TYPES[type];
-  for (let k = 0; k < n; k++) {
-    const i = (start || 0) + k, a = i * 1.7, s = standableNear(LAIR.x + Math.cos(a) * 24, LAIR.y + Math.sin(a) * 16, 8) || LAIR;
-    const e = { id: ++enemySeq, sc: SC, type, boss: false, aggro: false, lv: ch, x: s.x, y: s.y, hp: T.hp, maxHp: T.hp, face: i % 2 ? -1 : 1, cd: 1.5 + i * .4, wx: 0, wy: 0, wt: 0, pat: 0 };
-    enemies.set(e.id, e);
-  }
-}
-// 武器の番人の動き（ねぐらから離れすぎない）
+// ---- 大きな魔物（対戦モードで秘宝を落とす。もとはストーリーの番人） ----------------------
+// 大きな魔物の動き（近づいて、ときどき大技）
 function midStep(e, T, dt, now, tgt, best, ux, uy, ps) {
-  if (!e.aggro) { if (tgt && best < 120) wakeMids(e); return { stop: true }; }
   e.stT = (e.stT || 0) - dt;
-  if (LAIR && Math.hypot(e.x - LAIR.x, e.y - LAIR.y) > 230) {      // stays near its treasure
-    const d = Math.hypot(LAIR.x - e.x, LAIR.y - e.y) || 1;
-    return { vx: (LAIR.x - e.x) / d, vy: (LAIR.y - e.y) / d, spd: T.spd * 1.3 };
-  }
   if (!tgt) return { stop: true };
   if (e.act === 1) {
     if (e.stT <= 0) {
@@ -571,7 +550,7 @@ function stepWaves(now) {        // host, co-op only
 }
 // その場所の敵の数
 function enemiesIn(sc) { let n = 0; for (const e of enemies.values()) if (e.sc === sc) n++; return n; }
-// その場所の、武器の番人以外の敵の数
+// その場所の、大きな魔物以外の敵の数
 function mainLeft(sc) { let n = 0; for (const e of enemies.values()) if (e.sc === (sc || SC) && !ENEMY_TYPES[e.type].mid) n++; return n; }
 // 協力モードの進み具合（親→子）
 function gameOut() {

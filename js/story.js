@@ -15,7 +15,7 @@ function clearPlace(sc, keepMids) {
   for (const e of [...enemies.values()]) if (e.sc === sc && (!keepMids || !ENEMY_TYPES[e.type].mid)) enemies.delete(e.id);
   for (const [id, sh] of [...shots]) if (sh.sc === sc && sh.slot === 0) shots.delete(id);
 }
-// 1つの場所を1回分進める。種類（AREA_KIND）ごとに：草原=弱い敵が少し / 迷路=敵がわき続ける / 武器の番人の部屋 / ボス部屋 / それ以外=WAVE→ボス
+// 1つの場所を1回分進める。種類（AREA_KIND）ごとに：ダンジョン=敵がわき続ける / ボス部屋 / 塔・迷宮 / それ以外=WAVE→ボス
 function stepAreas(now) {             // host, story
   for (const sc of AREA_PLACES) {
     const A = areaOf(sc);
@@ -45,7 +45,7 @@ function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets 
   A.phase = 'done'; A.peaceful = false; reviveAll(now);
   for (const [, st] of inside) if (!st.down) st.life = Math.min(lifeMaxOf(st), st.life + 1);
   // a treasure of the new story is shared by everyone in the room, wherever they are
-  const who = storyId === 'new' && ch >= 2 ? [...stats.entries()] : inside;
+  const who = ch >= 2 ? [...stats.entries()] : inside;
   for (const [sl, st] of who) {
     st.cleared = addCh(st.cleared, ch); st.own = addCh(st.own | 0, ch);
     const m = { t: 'sclear', ch }; if (!sendTo(sl, m)) onStoryClear(m);
@@ -83,7 +83,7 @@ function middleSpot() {
   return null;                          // (spawnEnemy picks somewhere else)
 }
 // 新ストーリー：敵の強さ（その場にいる人の中で、いちばん多く持っている秘宝の数に合わせて強くなる）
-function tierOf(inside) { return storyId === 'new' ? 1 + .35 * Math.max(0, ...inside.map(([, st]) => relicCount(st.cleared))) : 1; }
+function tierOf(inside) { return 1 + .35 * Math.max(0, ...inside.map(([, st]) => relicCount(st.cleared))); }
 // 溶岩洞：足もとが赤く光って（1秒）、炎が噴き出す
 function stepVents(A, now) {
   A.vents = A.vents || [];
@@ -157,34 +157,23 @@ function stepArea(sc, A, ch, inside, now) {
   if (!['idle', 'done'].includes(A.phase) && !alive.length) { A.phase = 'over'; A.until = now + 4000; A.queue = []; clearPlace(sc, true); return; }
   if (kind !== 'waves')                           // no waves to wait for: a downed player gets up after a while
     for (const [, st] of inside) if (st.down && st.downUntil > now + 60000) st.downUntil = now + 8000;
-  if (kind === 'hub' || kind === 'maze') {        // 草原: a few weak monsters / 迷いの森: they keep coming
-    const dungeon = !!SCENES[sc].mobs;               // the new story's dungeons: livelier than the old maze
+  if (kind === 'maze') {                          // a dungeon: monsters keep coming on the way to the boss
+    const types = SCENES[sc].mobs || [0, 1, 1];
     if (A.phase === 'idle') {
-      A.phase = kind; A.inst++; A.nextSpawn = now + (dungeon ? 1300 : kind === 'maze' ? 1500 : 2500);
-      if (dungeon) for (let i = 0; i < 5 + 2 * inside.length; i++) {   // monsters are already there, around the middle of the map
-        const at = middleSpot(); spawnEnemy(pickOne(SCENES[sc].mobs), tierOf(inside), false, 0, at);
+      A.phase = kind; A.inst++; A.nextSpawn = now + 1300;
+      for (let i = 0; i < 5 + 2 * inside.length; i++) {   // monsters are already there, around the middle of the map
+        const at = middleSpot(); spawnEnemy(pickOne(types), tierOf(inside), false, 0, at);
       }
-      CHEST_SPOTS.forEach((c, k) => {       // a chest anyone has opened is gone for good (this room, and everyone's records)
-        const key = sc + ':' + k;
-        if (!roomChests.has(key) && !inside.some(([, st]) => st.chests.has(key))) spawnPickup('tchest', c.x, c.y, c.heart ? { key, heart: 1 } : { key });
-      });
     }
-    const lv = Math.max(0, ...inside.map(([, st]) => st.cleared || 0));
-    const types = SCENES[sc].mobs || (kind === 'maze' ? [0, 1, 1] : lv >= 2 ? [0, 1, 1] : lv >= 1 ? [0, 0, 1] : [0]);
     if (now >= A.nextSpawn) {
-      A.nextSpawn = now + (dungeon ? 1300 : kind === 'maze' ? 2200 : 3500);
-      if (mainLeft(sc) < (dungeon ? 6 + 2 * inside.length : (kind === 'maze' ? 3 : 2) + inside.length)) spawnEnemy(pickOne(types), tierOf(inside));
+      A.nextSpawn = now + 1300;
+      if (mainLeft(sc) < 6 + 2 * inside.length) spawnEnemy(pickOne(types), tierOf(inside));
     }
     if (SCENES[sc].vents) stepVents(A, now);
     if (SCENES[sc].panels) stepPanels(A, now);
     return;
   }
   if (kind === 'tower') { stepTower(sc, A, inside, now); return; }
-  if (kind === 'mid') {                           // the side room: one sleeping mid-boss per visitor, each drops a weapon chest
-    if (A.phase === 'idle') { A.phase = 'mid'; A.inst++; A.visitors = new Set(); }
-    for (const [sl] of inside) if (!A.visitors.has(sl)) { A.visitors.add(sl); spawnMids(MID_CH[sc], 1, A.visitors.size - 1); }
-    return;
-  }
   if (A.phase === 'idle') {
     A.inst++; A.waveIdx = 0; A.queue = []; A.bossName = ''; A.visitors = new Set(); A.tier = tierOf(inside);
     A.peaceful = !inside.some(fresh);                // everyone here has beaten it already: no attack, just passing through
@@ -216,25 +205,25 @@ function onStoryClear(d) {
   const ch = d.ch | 0;
   save.cleared = clampCleared(addCh(save.cleared, ch));
   writeSave();
-  if (storyId === 'new') for (const k in RELICS) if (RELICS[k].ch === ch) setRelic(k);   // a new treasure goes onto your weapon right away
-  if (storyId === 'new' && ch >= 2 && ch <= 5 && relicCount(prog()) >= 4 && relicCount(prog() & ~(1 << (ch - 1))) < 4) {     // the fourth treasure: the bridge appears
+  for (const k in RELICS) if (RELICS[k].ch === ch) setRelic(k);   // a new treasure goes onto your weapon right away
+  if (ch >= 2 && ch <= 5 && relicCount(prog()) >= 4 && relicCount(prog() & ~(1 << (ch - 1))) < 4) {     // the fourth treasure: the bridge appears
     setTimeout(() => banner('4つの秘宝がそろった！<small>海に橋がかかった。城の広場の北東から、魔王の城へ渡れる</small>', 6000), 4500);
     if (curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }
   }
-  if (storyId === 'new' && ch >= 2 && ch <= 5 && relicCount(save.cleared) === 2 && !save.combos.length)   // the second treasure: combos are possible now
+  if (ch >= 2 && ch <= 5 && relicCount(save.cleared) === 2 && !save.combos.length)   // the second treasure: combos are possible now
     afterTalk(() => setTimeout(() => banner('ヒント：合体技<small>仲間とちがう秘宝を付けて、近くでいっしょにため攻撃！<br>見つけた合体技は、右下の「合体技」ボタンで見られる</small>', 7000), 4500));
-  if (storyId === 'new' && (ch === 7 || ch === 8))
+  if (ch === 7 || ch === 8)
     afterTalk(() => setTimeout(() => banner('ヒント：' + (ch === 7 ? '光' : '闇') + 'の合体技<small>' + (ch === 7 ? '光' : '闇') + 'の秘宝も、ほかの秘宝と合わせると新しい合体技になる</small>', 6000), 4500));
-  toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
+  toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
 // 部屋の進み具合：部屋にいる全員の「序章・秘宝・魔王・光・闇のクリア」を合わせたもの。同じ部屋にいる間だけ、自分の記録になくても
 // その秘宝を使えたり、その先へ行けたりする（記録には残さない）。部屋を出ると 0 にもどる
 let roomBits = 0;
 // 使える・行ける判定に使う進み具合（自分の記録 ＋ 部屋の進み具合）
-function prog() { return storyId === 'new' ? (save.cleared | 0) | roomBits : save.cleared; }
+function prog() { return (save.cleared | 0) | roomBits; }
 // 親：部屋の進み具合を計算して、みんなに配る（だれかが入ってきたとき・だれかがクリアしたとき）。抜けた人の分も部屋があるうちは残す
 function shareRelics() {
-  if (mode !== 'story' || storyId !== 'new') return;
+  if (mode !== 'story') return;
   let all = roomBits; for (const [, st] of stats) all |= st.cleared | 0;
   all &= 255;
   for (const [, st] of stats) st.cleared = clampCleared((st.cleared | 0) | all);   // the host checks with this (treasures, fences)
@@ -243,7 +232,7 @@ function shareRelics() {
 }
 // みんな：部屋の進み具合が届いた
 function onRelicShare(d) {
-  if (storyId !== 'new') return;
+  if (mode !== 'story') return;
   const before = prog(), had4 = relicCount(before) >= 4;
   roomBits = (d.b | 0) & 255;
   const now = prog(), add = now & ~before; if (!add) return;
@@ -257,7 +246,7 @@ function onRelicShare(d) {
 // ---- 合体技図鑑 ----------------------------------------------------
 // 合体技を見た（同じ場所にいた人みんな）：はじめてなら図鑑に記録
 function comboFound(key) {
-  if (storyId !== 'new' || mode !== 'story' || !COMBOS[key]) return;
+  if (mode !== 'story' || !COMBOS[key]) return;
   save.combos = save.combos || [];
   if (save.combos.includes(key)) return;
   save.combos.push(key); writeSave();
@@ -282,7 +271,7 @@ function openComboBook(open) {
 }
 $('cbook').addEventListener('click', () => openComboBook());
 $('cbook-close').addEventListener('click', () => openComboBook(false));
-addEventListener('keydown', e => { if (e.code === 'KeyC' && screen === 'play' && mode === 'story' && storyId === 'new' && !(e.target instanceof HTMLInputElement)) openComboBook(); if (e.code === 'Escape') openComboBook(false); });
+addEventListener('keydown', e => { if (e.code === 'KeyC' && screen === 'play' && mode === 'story' && !(e.target instanceof HTMLInputElement)) openComboBook(); if (e.code === 'Escape') openComboBook(false); });
 // お話（会話）が終わってから fn をする（場所の名前の表示のあと、少なくとも1.8秒待つ。お話が続けて出ることがあるので、閉じてから0.8秒あけて確かめる）
 function afterTalk(fn) {
   let quiet = 0;
@@ -328,7 +317,7 @@ function storyUI(g) {
   const C = CH[g.ch], place = PLACE_NAME[g.sc] || '', goal = storyGoal();
   const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
-    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && storyId === 'new' && hasCh(save.cleared, 6) ? '　★ 魔王を倒した！' : !goal && storyId === 'new' && hasCh(prog(), 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
+    (goal === START_SC ? '　▶ 王様に話しかけよう' : goal && goal !== g.sc ? '　▶ 次の目的地：' + PLACE_NAME[goal] : !goal && hasCh(save.cleared, 6) ? '　★ 魔王を倒した！' : !goal && hasCh(prog(), 1) ? '　▶ ' + STORY_NEW.freeGoal : '');
   if (g.tw) return towerUI(g);
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph;
@@ -339,12 +328,11 @@ function storyUI(g) {
   if (!g.ch) {
     if (arrived) {
       banner(place, 1800);
-      if (g.sc === START_SC && !save.talked && storyId === 'new') say(STORY_NEW.OPENING, () => { save.talked = true; writeSave(); toast('下の扉から城の広場へ出よう'); });   // the story begins
+      if (g.sc === START_SC && !save.talked) say(STORY_NEW.OPENING, () => { save.talked = true; writeSave(); toast('下の扉から城の広場へ出よう'); });   // the story begins
       else if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
       else if (SCENES[g.sc] && SCENES[g.sc].village) toast('村の人に話しかけると、冒険のヒントが聞けるかも');
       else if (SCENES[g.sc] && SCENES[g.sc].arriveMsg) toast(SCENES[g.sc].arriveMsg);
-      else if (AREA_KIND[g.sc] === 'maze') toast('迷路だ！ 敵がどんどんわいてくる。奥の出口を目指そう');
-      else if (AREA_KIND[g.sc] === 'mid') toast('番人が眠っている。近づくと目を覚ますぞ（倒すとケーキとメロンソーダを落とす。倒さなくても先へ進めます）');
+      else if (AREA_KIND[g.sc] === 'maze') toast('敵がどんどんわいてくる。奥の出口を目指そう');
     }
     return;
   }
@@ -357,7 +345,7 @@ function storyUI(g) {
   else if (g.ph === 'fight') banner('WAVE ' + g.w + ' / ' + g.nw, 1500);
   else if (g.ph === 'rest') banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500);
   else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }]); }
-  else if (g.ph === 'done' && C && storyId === 'new' && g.ch === 1) {   // the castle is saved: back to the king, who tells you about the treasures
+  else if (g.ph === 'done' && C && g.ch === 1) {   // the castle is saved: back to the king, who tells you about the treasures
     banner(chLabel(g.ch) + ' クリア！', 4000);
     say(C.outro, () => { goTo(START_SC, 'portal'); setTimeout(() => say(STORY_NEW.AFTER_DEFENSE, () => toast('下の扉から城の広場へ。東西南北の町で、秘宝のうわさを聞こう')), 900); });
   }
@@ -422,17 +410,12 @@ function doInteract() {
          { n: '', t: '階段をおりていく！' }], () => goTo(d.to, curScene));
     return;
   }
-  if (talkTo === 'well') {
-    if (save.cleared >= KEY_CH) say([{ n: '', t: '古井戸に、はしごがかかっている。地下道は魔王城へ続いているようだ……' }, { n: '', t: '井戸の中へおりていく！' }], () => goTo('f4', 'v2'));
-    else say([{ n: '', t: 'ふるい井戸だ。のぞいても真っ暗で、底が見えない……' }]);
-    return;
-  }
   if (talkTo === 'king') {
     say(kingLines(prog()));
     if (!save.talked) { save.talked = true; writeSave(); }
   } else {
     const who = talkTo;
-    const lines = who.attack && storyId === 'new' && !hasCh(prog(), 1) ? who.attack   // the castle under attack: other words
+    const lines = who.attack && !hasCh(prog(), 1) ? who.attack   // the castle under attack: other words
       : who.after && infoKnown(who.afterInfo) ? who.after : who.lines;                       // after the tower: where the treasure is
     say(lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
   }
@@ -458,34 +441,30 @@ function onInfo(d) {
 
 // ---- 移動と案内（矢印） ------------------------------------------
 let talkTo = null, exitCool = 0, lockMsgAt = 0;
-// 戦う場所か（章の場所・草原・迷路・武器の番人の部屋）
+// 戦う場所か（章の場所・ダンジョン・塔）
 function fightPlace() { return !!FIELD_CH[curScene] || !!AREA_KIND[curScene]; }
 function safePlace() { return !fightPlace() || (SCENES[curScene].village && storyPh === 'done'); }   // a saved town is safe again
-// the guide: which place to head for next (shown in the top chip everywhere), and which exit the yellow arrow on 草原 points to
+// the guide: which place to head for next (shown in the top chip everywhere), and which exit the yellow arrow on 城の広場 points to
 function storyGoal() {
   if (!save.talked) return START_SC;
-  if (storyId === 'new') { const c = prog(); return !hasCh(c, 1) ? CH_PLACE[1] : relicCount(c) >= 4 && !hasCh(c, 6) ? CH_PLACE[6] : ''; }   // the four lands in any order, then the demon castle
-  return save.cleared >= LAST_CH ? '' : CH_PLACE[save.cleared + 1] || '';
+  const c = prog(); return !hasCh(c, 1) ? CH_PLACE[1] : relicCount(c) >= 4 && !hasCh(c, 6) ? CH_PLACE[6] : '';   // the four lands in any order, then the demon castle
 }
 // 次の目的地へ行くには、どの場所に進めばよいか
 function nextHop(goal) {
   if (!goal || goal === curScene) return '';
-  const edges = sc => (LINKS[sc] || []).map(l => l[1]).concat(sc === 'v2' && save.cleared >= KEY_CH ? ['f4'] : []).concat(sc === 'k0' && bridgeOpen() ? ['dc'] : []);
+  const edges = sc => (LINKS[sc] || []).map(l => l[1]).concat(sc === 'k0' && bridgeOpen() ? ['dc'] : []);
   const prev = { [curScene]: null }, q = [curScene];
   while (q.length) { const a = q.shift(); if (a === goal) break; for (const b of edges(a)) if (!(b in prev)) { prev[b] = a; q.push(b); } }
   if (!(goal in prev)) return '';
   let n = goal; while (prev[n] !== curScene) n = prev[n];
   return n;
 }
-function guideTarget() {             // the arrow only shows on the crossroads (草原 / 城の広場)
+function guideTarget() {             // the arrow only shows on the crossroads (城の広場)
   if (mode !== 'story' || curScene !== HUB) return null;
   const goal = storyGoal();
   const hop = nextHop(goal); if (!hop) return null;
-  if (hop === 'f4' && WELL) return { x: WELL.x, y: WELL.y };
   const ex = EXITS.find(e => e.to === hop); return ex ? { x: (ex.x0 + ex.x1) / 2, y: (ex.y0 + ex.y1) / 2 } : null;
 }
-// 村人を表示するか（町の人は町を救うまで家に隠れている）
-function npcShown(n) { return !n.hide || storyPh === 'done'; }
 // walk into another place (everyone's own browser does this for itself)
 function goTo(sc, from) {
   loadScene(sc);
@@ -502,16 +481,16 @@ function goTo(sc, from) {
 function showTheEnd() {
   const el = $('theend'), roll = $('te-roll');
   el.querySelector('.te-big').textContent = 'THE END'; $('te-close').textContent = '冒険を続ける'; delete el.dataset.pvp;
-  $('te-title').textContent = storyId === 'new' ? 'ドット王国 〜四つの秘宝〜' : 'ドット王国 〜北の魔王〜';
+  $('te-title').textContent = 'ドット王国 〜四つの秘宝〜';
   const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => (CHARS[p.c] || CHARS[0])[1]);
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
   roll.replaceChildren(
     line('ともに戦った仲間', 'te-h'), ...party.map(n => line(n)),
-    ...(storyId === 'new' ? [line('4つの秘宝', 'te-h'), (() => { const p = document.createElement('p'); p.className = 'te-relics';
-      for (const [t, c] of [['炎', '#ff8a3a'], ['風', '#4fd08a'], ['雷', '#ffd84a'], ['水', '#5aa8ff']]) { const s = document.createElement('span'); s.textContent = t; s.style.color = c; p.append(s); } return p; })()] : []),
+    line('4つの秘宝', 'te-h'), (() => { const p = document.createElement('p'); p.className = 'te-relics';
+      for (const [t, c] of [['炎', '#ff8a3a'], ['風', '#4fd08a'], ['雷', '#ffd84a'], ['水', '#5aa8ff']]) { const s = document.createElement('span'); s.textContent = t; s.style.color = c; p.append(s); } return p; })(),
     line('遊んでくれて、ありがとう！', 'te-h'),
     line('冒険はこれからも続けられます。'),
-    ...(storyId === 'new' ? [line('クリア後のお楽しみ：空の島と、地下の古代都市')] : []));
+    line('クリア後のお楽しみ：空の島と、地下の古代都市'));
   [...roll.children].forEach((p, i) => { p.style.animationDelay = (1.4 + i * .25).toFixed(2) + 's'; });   // the roll comes in line by line
   el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
@@ -539,7 +518,7 @@ function checkExits(px, py, now) {
 
 // ---- 秘宝（新ストーリー） ------------------------------------------
 // 持っている秘宝（部屋で手に入れたもの。記録の印でわかる）
-function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); return storyId === 'new' ? Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)) : []; }
+function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); return Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)); }
 // 秘宝を武器に付ける（'' で外す）。親にも知らせる
 function setRelic(r) {
   me.relic = r || '';

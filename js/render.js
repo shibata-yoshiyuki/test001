@@ -26,8 +26,8 @@ function pushObstacleDrawables(list) {     // only those near the screen
     const o = obst[y][x]; if (!o || o === 3) continue;
     const v = ((x * 7 + y * 13) % 2);
     const bx = x * TILE + 8, by = y * TILE + 15;
-    const set = OB_SPRITES[SCENES[curScene].theme] || OB_SPRITES.grass, im = set[o === 4 ? 2 : o][v];
-    if (o === 2 || o === 4) list.push({ y: by, draw: () => {
+    const set = OB_SPRITES[SCENES[curScene].theme] || OB_SPRITES.grass, im = set[o][v];
+    if (o === 2) list.push({ y: by, draw: () => {
       const behind = me.y < by && me.y > by - 30 && Math.abs(me.x - bx) < 15;   // you are behind this tree: see through it
       if (behind) ctx.globalAlpha = .5;
       ctx.drawImage(im, bx - (im.width >> 1), by - im.height + 1);
@@ -121,7 +121,7 @@ function drawWind(w, now) {
   ctx.restore();
 }
 // その階段・建物を使えるか（城の広場の空と地下への階段は、魔王を倒した人だけ）
-function doorOpen(d) { return d.need !== 'end' || (storyId === 'new' && hasCh(prog(), 6)); }
+function doorOpen(d) { return d.need !== 'end' || hasCh(prog(), 6); }
 // 階段（空へ：光の柱と雲の段／地下へ：暗い穴と石段）
 function drawStairs(d, now) {
   const x = Math.round(d.x), y = Math.round(d.y), up = d.look === 'sky' || d.look === 'underup';
@@ -175,7 +175,7 @@ function drawPickup(pk, now) {
     ctx.strokeText(R.short, x, y - 25 + bob); ctx.fillText(R.short, x, y - 25 + bob);
     ctx.restore(); return;
   }
-  const im = pk.w === 'tchest' ? CHEST_IMG : ITEM_IMGS[pk.w]; if (!im || !im.complete || !im.naturalWidth) return;
+  const im = ITEM_IMGS[pk.w]; if (!im || !im.complete || !im.naturalWidth) return;
   const bob = Math.round(Math.sin(now / 250 + pk.id) * 2), sc = im.height > 24 ? .5 : 1;
   const w = Math.round(im.width * sc), h = Math.round(im.height * sc), x = Math.round(pk.x), y = Math.round(pk.y);
   ctx.fillStyle = 'rgba(255, 240, 150, .35)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -246,8 +246,8 @@ function drawEnemy(e, x, y, now) {
     const bw = e.boss ? 40 : T.mid ? 24 : 12, bx = Math.round(x - bw / 2), by = dy - 4;
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
     ctx.fillStyle = e.boss ? '#ff4d6d' : T.mid ? '#ff9f43' : '#f2c14e'; ctx.fillRect(bx, by, Math.max(0, Math.round(bw * e.hp / e.maxHp)), 2);
-    if (e.boss || T.mid) {               // a tag so a boss and a mid-boss are never mixed up
-      const tag = e.boss ? 'BOSS' : '番人';
+    if (e.boss || T.mid) {               // a tag so a boss and a bigger monster are never mixed up
+      const tag = e.boss ? 'BOSS' : '大物';
       ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#000'; ctx.fillText(tag, Math.round(x) + 1, by - 2);
       ctx.fillStyle = e.boss ? '#ff6b7f' : '#ffb366'; ctx.fillText(tag, Math.round(x), by - 3);
@@ -268,7 +268,7 @@ function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
   ctx.globalAlpha = 1;
   // life hearts above the tag
   const lv = p.life === undefined ? lifeMaxOf(p) : p.life;
-  const nH = lifeMaxOf(p);                       // 3 hearts, or more after finding いのちのハート (kept centred)
+  const nH = lifeMaxOf(p);                       // one heart per life (kept centred)
   for (let i = 0; i < nH; i++) {
     const hx = dx + 1 - (nH - 3) * 3 + i * 6, hy = dy - 8;
     ctx.fillStyle = i < lv ? '#e5484d' : 'rgba(30,30,30,.55)';
@@ -349,13 +349,12 @@ function frame(now) {
     if (mode === 'story' && !dlgOpen) {
       let best = 30;
       if (KING && Math.hypot(me.x - KING.x, me.y - KING.y) < 36) { interact = 'talk'; talkTo = 'king'; best = 0; }
-      for (const n of NPCS) { if (!npcShown(n)) continue; const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
-      if (WELL && Math.hypot(me.x - WELL.x, me.y - WELL.y) < Math.min(best, 28)) { interact = 'talk'; talkTo = 'well'; }
+      for (const n of NPCS) { const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
       for (const d of DOORS) if (doorOpen(d) && Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
     }
     const inTown = mode === 'story' && safePlace();
     const relics = relicMode() ? ownedRelics() : [];
-    const look = talkTo === 'well' || !!(talkTo && talkTo.door);
+    const look = !!(talkTo && talkTo.door);
     const wkey = me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
@@ -367,7 +366,7 @@ function frame(now) {
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
       $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
-      $('cbook').hidden = !(mode === 'story' && storyId === 'new');   // the combo book
+      $('cbook').hidden = mode !== 'story';   // the combo book
       { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
         b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
@@ -580,27 +579,9 @@ function frame(now) {
       ctx.restore();
     } });
     for (const pk of pickups.values()) if (!pk.sc || pk.sc === curScene) drawables.push({ y: pk.y, draw: () => drawPickup(pk, now) });
-    const burning = mode === 'story' && SCENES[curScene].town && storyPh && storyPh !== 'done';
-    for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => {
-      ctx.drawImage(im, Math.round(H.x - 24), H.y - 45);
-      if (burning && H.burn) for (let i = 0; i < 7; i++) {            // the town is on fire
-        const ph = (now / 120 + i * 1.7) % 6, fx = Math.round(H.x - 14 + i * 4 + Math.sin(now / 200 + i) * 2), fy = Math.round(H.y - 36 - ph * 2);
-        ctx.fillStyle = ph < 2 ? '#ffe066' : ph < 4 ? '#ff8a2a' : '#d23a1a'; ctx.fillRect(fx, fy, 3, 4 - (ph / 2 | 0));
-        ctx.fillStyle = 'rgba(60, 60, 60, .45)'; ctx.fillRect(fx + 1, Math.round(H.y - 50 - ((now / 60 + i * 13) % 30)), 3, 3);
-      }
-    } }); }
+    for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
     for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.look ? drawStairs(d, now) : drawTower(d, now) });
-    if (WELL) drawables.push({ y: WELL.y, draw: () => {
-      const x = WELL.x, y = WELL.y, open = save.cleared >= KEY_CH;
-      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x - 9, y - 1, 18, 2);
-      ctx.fillStyle = '#7d8288'; ctx.fillRect(x - 8, y - 10, 16, 10); ctx.fillStyle = '#9ea3aa'; ctx.fillRect(x - 8, y - 10, 16, 2);
-      ctx.fillStyle = '#5d6168'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 8 + i * 4, y - 6, 1, 6);
-      ctx.fillStyle = open ? ((now / 200 | 0) % 2 ? '#7a3bd1' : '#5a2aa0') : '#1b1d22'; ctx.fillRect(x - 6, y - 12, 12, 3);
-      ctx.fillStyle = '#6b4a2b'; ctx.fillRect(x - 8, y - 24, 2, 14); ctx.fillRect(x + 6, y - 24, 2, 14); ctx.fillStyle = '#8a3a2a'; ctx.fillRect(x - 10, y - 26, 20, 3);
-      if (open) { ctx.fillStyle = 'rgba(190, 120, 255, .55)'; for (let i = 0; i < 4; i++) { const k = (now / 400 + i / 4) % 1; ctx.fillRect(Math.round(x - 4 + i * 3), Math.round(y - 12 - k * 16), 2, 2); } }
-      if (talkTo === 'well' || open) { const b = (now / 300 | 0) % 2; ctx.fillStyle = open ? '#e8c547' : '#fff'; ctx.fillRect(x - 1, y - 38 - b, 3, 6); ctx.fillRect(x - 1, y - 30 - b, 3, 2); }
-    } });
-    for (const n of NPCS) if (npcShown(n)) drawables.push({ y: n.y, draw: () => {
+    for (const n of NPCS) drawables.push({ y: n.y, draw: () => {
       const im = NPC_IMGS[n.k]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(n.x - 6, n.y - 1, 12, 2);
       if (im && im.complete && im.naturalWidth) { const fh = im.height; ctx.drawImage(im, (Math.floor(now / 250 + n.tx) % 4) * 16, 0, 16, fh, n.x - 8, n.y - fh + 1, 16, fh); }
       if (talkTo === n) { const b = (now / 300 | 0) % 2, top = n.y - (im && im.height || 28) - 8 - b; ctx.fillStyle = '#fff'; ctx.fillRect(n.x + 4, top, 9, 7); ctx.fillStyle = '#222'; ctx.fillRect(n.x + 6, top + 3, 1, 1); ctx.fillRect(n.x + 8, top + 3, 1, 1); ctx.fillRect(n.x + 10, top + 3, 1, 1); }
@@ -609,14 +590,14 @@ function frame(now) {
       if (!ex.ent || (ex.hid && !infoKnown(ex.hid))) continue;   // a hidden way: no sign until someone has heard about it
       const ns = ex.side === 'n' || ex.side === 's', side = !ns ? 0 : walkable(ex.ent.x + 30, ex.ent.y) ? 30 : walkable(ex.ent.x + 20, ex.ent.y) ? 20 : walkable(ex.ent.x - 20, ex.ent.y) ? -20 : 0;   // beside the road, never inside a wall
       const sx = Math.round(ex.ent.x + side), sy = Math.round(ex.ent.y + (ns ? 0 : -26));
-      const kind = FIELD_CH[ex.to] && !hasCh(prog(), FIELD_CH[ex.to]) ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
+      const kind = FIELD_CH[ex.to] && !hasCh(prog(), FIELD_CH[ex.to]) ? 'boss' : '';   // a boss's place gets a marked sign
       drawables.push({ y: sy, draw: () => {
         const name = PLACE_NAME[ex.to] || '', locked = ex.need && !hasCh(prog(), ex.need);
-        ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
+        ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
         const tw = Math.max(34, wOf(name) + 6, label ? wOf(label) + 6 : 0);
         const top = kind ? 10 : 0;                       // marked signs have a second row on top
         ctx.fillStyle = '#5a3d22'; ctx.fillRect(sx - 1, sy - 12, 2, 12);
-        ctx.fillStyle = kind === 'boss' ? '#5a1622' : kind === 'mid' ? '#6b3b12' : '#4a321d'; ctx.fillRect(sx - tw / 2 - 1, sy - 24 - top, tw + 2, 13 + top);
+        ctx.fillStyle = kind === 'boss' ? '#5a1622' : '#4a321d'; ctx.fillRect(sx - tw / 2 - 1, sy - 24 - top, tw + 2, 13 + top);
         if (kind) {
           ctx.fillStyle = locked ? '#7d6a6a' : kind === 'boss' ? '#c8323f' : '#e07b24'; ctx.fillRect(sx - tw / 2, sy - 23 - top, tw, 10);
           ctx.fillStyle = '#fff3c4'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sx, sy - 18 - top);

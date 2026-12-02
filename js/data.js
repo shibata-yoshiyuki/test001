@@ -105,4 +105,4 @@ function eDims(e) {
 const NPC_IMGS = {};
 for (const k of ['doc', 'elf_f', 'elf_m', 'knight_m', 'knight_f', 'dwarf_m', 'dwarf_f', 'wizzard_f', 'lizard_m']) { const im = new Image(); im.src = 'assets/story/npc_' + k + '.png'; NPC_IMGS[k] = im; }
 const KING_IMG = new Image(); KING_IMG.src = 'assets/story/king.png';
-const CHEST_IMG = new Image(); CHEST_IMG.src = 'assets/story/chest.png';
+

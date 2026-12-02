@@ -4,10 +4,10 @@
 // players send their own position. In story mode each player only gets news of the place they are in
 // (loaded 6/12: may use anything from the files loaded before it)
 // ================================================================================================
-// 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）を入れる。hearts = ストーリーで見つけたハートの数
-function setupStat(st, c, hearts) {
+// 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）を入れる
+function setupStat(st, c) {
   st.c = c; st.weapon = charWeapon(c);
-  st.lm = charLife(c) + (mode === 'story' ? Math.max(0, Math.min(3, hearts | 0)) : 0); st.life = st.lm;
+  st.lm = charLife(c); st.life = st.lm;
 }
 function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }
 // 親：子が入ってきたとき（P番号を決める・記録を受け取る・子からのメッセージを受け取る）
@@ -23,18 +23,16 @@ function onHostConnection(conn) {
     const sp = withMap(startSc, () => spawnPoint(slot));
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
-    const stt = freshStat(), sv = (storyId === 'new' ? conn.metadata.sv2 : conn.metadata.sv) || {};   // the guest's record of the story being played
+    const stt = freshStat(), sv = conn.metadata.sv || {};   // the guest's record of the story
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
-    setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
-    stt.chests = new Set(Array.isArray(sv.k) ? sv.k.filter(k => typeof k === 'string').slice(0, 200) : []);
+    setupStat(stt, st.c);                 // the character decides the weapon and the lives
     stt.sc = startSc;
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
-    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sid: storyId, sc: startSc });
-    for (const key of roomChests) { conn.send({ t: 'chestgone', key }); stt.chests.add(key); }   // chests already opened in this room
+    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc });
     if (mode === 'story') {
       for (const k of roomInfo) conn.send({ t: 'info', k });                                      // hidden ways someone here has heard about
-      for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && storyId === 'new') shareInfo(k);
+      for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && mode === 'story') shareInfo(k);
       shareRelics();                                                                               // the treasures (and the prologue) are shared by the whole room
     }
     toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
