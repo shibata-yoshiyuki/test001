@@ -178,6 +178,8 @@ function joinRoom() {
       else if (d.t === 'shot') addShot(d, true);
       else if (d.t === 'atk') attackFx(d);
       else if (d.t === 'pick') onPick(d);
+      else if (d.t === 'prel') onPvpRelics(d);
+      else if (d.t === 'pvpend') onPvpEnd(d);
       else if (d.t === 'ehit') onEhit(d);
       else if (d.t === 'hit') onHit(d);
       else if (d.t === 'respawn') onRespawn(d);
@@ -216,8 +218,8 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
-  DEBUG = {}; roomBits = 0;
-  $('theend').hidden = true;
+  DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set();
+  $('theend').hidden = true; delete $('theend').dataset.pvp;
   const p = peer;
   peer = null; hostConn = null; isHost = false;
   conns.clear(); others = new Map(); me.held.clear(); target = null; stick = null; ptr = null;
@@ -268,7 +270,7 @@ function renderList() {
     life.textContent = p.down ? 'ダウン' : '♥'.repeat(lv) + '♡'.repeat(Math.max(0, lifeMaxOf(p) - lv));
     const wk = p.you ? me.w : p.w;
     const where = mode === 'story' ? '［' + (PLACE_NAME[p.you ? curScene : p.sc] || '') + '］' : '';
-    li.append(dot, 'P' + p.slot + '　' + (NAMES[p.c] || '？') + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where + '　', life, '　撃破 ' + (p.ko | 0) + (wk && wk !== 'knife' ? '　' + WEAPONS[wk].name : ''));
+    li.append(dot, 'P' + p.slot + '　' + (NAMES[p.c] || '？') + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where + '　', life, (mode === 'pvp' ? '　倒した ' + (p.ko | 0) + '／' + PVP_WIN : '　撃破 ' + (p.ko | 0)) + (wk && wk !== 'knife' ? '　' + WEAPONS[wk].name : ''));
     return li;
   }));
 }

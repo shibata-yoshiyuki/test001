@@ -369,7 +369,12 @@ function updateGameUI(g) {
   ensureScene(g);
   if (g.m === 'story') { mode = 'story'; storyUI(g); return; }
   mode = g.m === 'coop' ? 'coop' : 'pvp';
-  if (mode !== 'coop') { $('mode-chip').textContent = '対戦'; return; }
+  if (mode !== 'coop') {                // battle: the first to knock others out 5 times wins
+    const chip = '対戦　先に' + PVP_WIN + '回倒したら勝ち';
+    if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
+    if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！<small>先に' + PVP_WIN + '回倒した人の勝ち<br>雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 4500); }
+    return;
+  }
   const chip = (g.ph === 'win' ? '協力　ゲームクリア！' : '協力　WAVE ' + g.w + ' / ' + LAST_WAVE) + (g.ph === 'fight' ? '　残り ' + g.left + '　→ ボス' : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'rest' ? '　まもなく開始' : '');
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   const key = g.ph + ':' + g.w;
@@ -496,6 +501,7 @@ function goTo(sc, from) {
 // ---- THE END（エンディングのあとの終わりの画面とエンドロール） ----------------
 function showTheEnd() {
   const el = $('theend'), roll = $('te-roll');
+  el.querySelector('.te-big').textContent = 'THE END'; $('te-close').textContent = '冒険を続ける'; delete el.dataset.pvp;
   $('te-title').textContent = storyId === 'new' ? 'ドット王国 〜四つの秘宝〜' : 'ドット王国 〜北の魔王〜';
   const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => (CHARS[p.c] || CHARS[0])[1]);
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
@@ -509,7 +515,7 @@ function showTheEnd() {
   [...roll.children].forEach((p, i) => { p.style.animationDelay = (1.4 + i * .25).toFixed(2) + 's'; });   // the roll comes in line by line
   el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
-$('te-close').addEventListener('click', () => { $('theend').hidden = true; toast('冒険を続けよう！'); });
+$('te-close').addEventListener('click', () => { if ($('theend').dataset.pvp) { endRoom(''); return; } $('theend').hidden = true; toast('冒険を続けよう！'); });
 // 出口に入ったら次の場所へ（柵が閉まっていれば押し戻す）、光る門でお城へ
 function checkExits(px, py, now) {
   if (mode !== 'story' || now < exitCool || dlgOpen) return;
@@ -533,16 +539,16 @@ function checkExits(px, py, now) {
 
 // ---- 秘宝（新ストーリー） ------------------------------------------
 // 持っている秘宝（部屋で手に入れたもの。記録の印でわかる）
-function ownedRelics() { return storyId === 'new' ? Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)) : []; }
+function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); return storyId === 'new' ? Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)) : []; }
 // 秘宝を武器に付ける（'' で外す）。親にも知らせる
 function setRelic(r) {
   me.relic = r || '';
-  if (isHost) { const st = stats.get(me.slot); if (st) st.relic = me.relic && hasCh(st.cleared, RELICS[me.relic].ch) ? me.relic : ''; }
+  if (isHost) { const st = stats.get(me.slot); if (st) st.relic = me.relic && hasRelic(st, me.relic) ? me.relic : ''; }
   else if (hostConn && hostConn.open) hostConn.send({ t: 'relic', r: me.relic });
 }
 // 「秘宝」ボタン・Qキー：付ける秘宝を順番に切りかえ（なし → 炎 → …）
 function cycleWeapon() {
-  if (mode !== 'story' || storyId !== 'new') return;
+  if (!relicMode()) return;
   const list = ownedRelics(); if (!list.length) { toast('まだ秘宝を持っていません'); return; }
   const all = ['', ...list], r = all[(all.indexOf(me.relic || '') + 1) % all.length];
   setRelic(r);
@@ -552,7 +558,7 @@ function cycleWeapon() {
 const SWAP_MS = 1000;
 let swapHold = 0;                     // when the hold started (0 = not holding)
 function swapHoldStart() {
-  if (mode !== 'story' || storyId !== 'new') return;
+  if (!relicMode()) return;
   if (!ownedRelics().length) { toast('まだ秘宝を持っていません'); return; }
   swapHold = performance.now();
 }

@@ -164,6 +164,17 @@ function drawSpeedTrail(x, y, now) {
 }
 // 地面の物（武器・アイテム・宝箱）を描く
 function drawPickup(pk, now) {
+  if (String(pk.w).startsWith('relic_')) {        // battle: a treasure on the ground, a glowing orb in its colour
+    const R = RELICS[pk.w.slice(6)]; if (!R) return;
+    const x = Math.round(pk.x), y = Math.round(pk.y), bob = Math.round(Math.sin(now / 220 + pk.id) * 2);
+    ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = .35 + .15 * Math.sin(now / 160); ctx.fillStyle = 'rgb(' + R.col + ')'; ctx.beginPath(); ctx.arc(x, y - 12 + bob, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y - 12 + bob, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 2, y - 16 + bob, 3, 3);
+    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 3;
+    ctx.strokeText(R.short, x, y - 25 + bob); ctx.fillText(R.short, x, y - 25 + bob);
+    ctx.restore(); return;
+  }
   const W = WEAPONS[pk.w], im = pk.w === 'chest' || pk.w === 'tchest' ? CHEST_IMG : W ? W_IMGS[W.icon] : ITEM_IMGS[pk.w]; if (!im || !im.complete || !im.naturalWidth) return;
   const bob = Math.round(Math.sin(now / 250 + pk.id) * 2), sc = im.height > 24 ? .5 : 1;
   const w = Math.round(im.width * sc), h = Math.round(im.height * sc), x = Math.round(pk.x), y = Math.round(pk.y);
@@ -333,7 +344,7 @@ function frame(now) {
       const places = new Set([curScene]);
       for (const sh of shots.values()) places.add(sh.sc || curScene);
       for (const e of enemies.values()) places.add(e.sc);
-      for (const sc of places) withMap(sc, () => { stepShots(dt, now); if (mode !== 'pvp') stepEnemies(dt, now); });
+      for (const sc of places) withMap(sc, () => { stepShots(dt, now); stepEnemies(dt, now); });
     } else stepShots(dt, now);
     if (!isHost) for (const e of enemies.values()) {
       const k = 1 - Math.pow(0.001, dt);
@@ -350,7 +361,7 @@ function frame(now) {
       for (const d of DOORS) if (doorOpen(d) && Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
     }
     const inTown = mode === 'story' && safePlace();
-    const relics = mode === 'story' ? ownedRelics() : [];
+    const relics = relicMode() ? ownedRelics() : [];
     const look = talkTo === 'well' || !!(talkTo && talkTo.door);
     const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
     if (wkey !== lastWeaponKey) {

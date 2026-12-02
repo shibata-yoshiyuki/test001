@@ -18,6 +18,12 @@ function addShot(d, trusted) {
   shots.set(id, sh);
   return sh;
 }
+// 秘宝が使えるモード（ストーリー「四つの秘宝」と対戦）
+function relicMode() { return mode === 'pvp' || (mode === 'story' && storyId === 'new'); }
+// 親：その人がその秘宝を持っているか（対戦は拾った秘宝、ストーリーは記録と部屋の共有）
+function hasRelic(st, k) { return !!(st && RELICS[k]) && (mode === 'pvp' ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
+// 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
+function pvpDmg(ch) { return ch === 'fire' ? 2 : 1; }
 // ため攻撃の威力の倍率（秘宝なしは1）
 function chargeMult(ch) { return relicOf(ch, 'mult', 1); }
 // 秘宝の設定の値（秘宝なし・知らない名前なら def）
@@ -49,7 +55,7 @@ function fire(aimX, aimY, held) {
   const W = WEAPONS[me.w];
   if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w) || now < (me.castUntil || 0)) return;
   if (W.kind === 'heal' && held) return;            // the heal staff starts only on a new press
-  const charging = mode === 'story' && me.relic && W.kind !== 'heal';   // a treasure on the weapon: hold to charge, no auto-fire
+  const charging = relicMode() && me.relic && W.kind !== 'heal';   // a treasure on the weapon: hold to charge, no auto-fire
   if (held && charging) return;
   if (aimX !== undefined) {
     const n = Math.hypot(aimX, aimY);
@@ -81,10 +87,11 @@ function performAttack(a, fromPeer) {
   const wk = charWeapon(st.c), W = WEAPONS[wk];     // every character has its own weapon, for good
   st.weapon = wk;
   if (now - st.lastAtk < cdOf(st.c, wk) * 0.75) return;      // too fast: ignore
+  if (mode === 'pvp' && pvp.over) return;                    // the battle is over
   st.lastAtk = now;
   // a charged attack counts only with a treasure this player has and has put on, and not too often
   const R = a.ch && typeof RELICS !== 'undefined' && RELICS[a.ch];
-  const ch = R && st.relic === a.ch && hasCh(st.cleared, R.ch) && now - (st.lastCh || 0) > CHARGE_MS * .8 ? a.ch : '';
+  const ch = R && st.relic === a.ch && hasRelic(st, a.ch) && now - (st.lastCh || 0) > CHARGE_MS * .8 ? a.ch : '';
   if (ch) st.lastCh = now;
   const att = { ...a, w: wk, ch };
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
@@ -98,7 +105,8 @@ function performAttack(a, fromPeer) {
   }
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
-    if (p && mode !== 'pvp') for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); }
+    if (p) for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); }
+    if (p && mode === 'pvp') for (const t of playerTargets()) if (t.slot !== a.slot && Math.hypot(t.x - p.x, (t.y - p.y) / .7) <= RELICS[ch].zap + 6) damagePlayer(t.slot, t.x - p.x, t.y - p.y, a.slot, '', now, true);   // battle: other players too
   }
   if (ch && RELICS[ch].heal && now - (st.lastWaterHeal || -1e9) > RELICS[ch].healCd) {   // water: heal friends around you (now and then)
     st.lastWaterHeal = now;
@@ -280,11 +288,8 @@ function resolveMelee(att, W, now) {
     if (d > W.reach + rad) return false;
     return d < rad + 3 || angleDiff(Math.atan2(dy, dx), base) <= W.arc;
   };
-  if (mode !== 'pvp') {
-    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (inArc(e.x, e.y - D.hh / 2, D.hw)) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
-  } else {
-    for (const t of playerTargets()) if (t.slot !== att.slot && inArc(t.x, t.y - 12, 7)) damagePlayer(t.slot, t.x - att.x, t.y - att.y, att.slot, '', now, true);
-  }
+  for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (inArc(e.x, e.y - D.hh / 2, D.hw)) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && inArc(t.x, t.y - 12, 7)) damagePlayer(t.slot, t.x - att.x, t.y - att.y, att.slot, '', now, true, pvpDmg(att.ch));
 }
 // 大ハンマー：周りの円に当たったか
 function resolveSlam(att, W) {
@@ -292,11 +297,8 @@ function resolveSlam(att, W) {
   const st = stats.get(att.slot); if (!st || st.down) return;
   const p = att.slot === me.slot ? me : otherBySlot(att.slot); if (!p) return;
   const now = performance.now(), cx = p.x, cy = p.y - 8;
-  if (mode !== 'pvp') {
-    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
-  } else {
-    for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true);
-  }
+  for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true, pvpDmg(att.ch));
 }
 // 敵にダメージ（倒れたら撃破数・落とし物・武器の番人の武器）
 function hitEnemy(e, by, dmg, shotId, keep, ch) {
@@ -320,8 +322,12 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   const st = stats.get(by);
   if (T.mid && !e.aggro) wakeMids(e);
   if (e.hp <= 0) {
-    enemies.delete(e.id); if (st) st.ko++;
-    if (T.mid) {                         // drops a weapon to keep (one per person per visit)
+    enemies.delete(e.id); if (st && mode !== 'pvp') st.ko++;   // (a battle counts players knocked out)
+    if (T.mid && mode === 'pvp') {        // battle: a bigger monster drops a treasure
+      const k = pvpDropRelic(e.x, e.y);
+      toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');
+    }
+    else if (T.mid) {                         // drops a weapon to keep (one per person per visit)
       dropItem('food', e.x - 8, e.y); dropItem('drink', e.x + 8, e.y);   // (weapons are fixed per character now)
       if (SC === curScene) toast(slotName(by) + 'が' + T.name + 'を倒した！ ケーキとメロンソーダを落とした');
     }
@@ -331,9 +337,9 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
       const r = Math.random();
       if (r < 0.08) dropItem('food', e.x, e.y); else if (r < 0.14) dropItem('drink', e.x, e.y);
     } else {
-      const r = Math.random();
-      if (r < 0.08) dropItem('food', e.x, e.y);
-      else if (r < 0.20) dropItem('drink', e.x, e.y);
+      const r = Math.random(), f = mode === 'pvp' ? .25 : .08, dr = mode === 'pvp' ? .45 : .20;   // battle: small fry drop more
+      if (r < f) dropItem('food', e.x, e.y);
+      else if (r < dr) dropItem('drink', e.x, e.y);
     }
   }
   const msg = { t: 'ehit', id: shotId || '', keep: !!keep, eid: e.id, hp: e.hp, x: e.x, y: e.y - eDims(e).hh * .6 };
@@ -344,6 +350,7 @@ function nearestFoe(sh, maxD) {    // for homing shots
   if (mode !== 'pvp') {
     for (const e of enemies.values()) { if (isHost && e.sc !== SC) continue; const x = isHost ? e.x : e.dx, y = isHost ? e.y : e.dy, d = Math.hypot(x - sh.x, y - sh.y); if (d < bd) { bd = d; best = { x, y }; } }
   } else {
+    for (const e of enemies.values()) { if (isHost && e.sc !== SC) continue; const x = isHost ? e.x : e.dx, y = isHost ? e.y : e.dy, d = Math.hypot(x - sh.x, y - sh.y); if (d < bd) { bd = d; best = { x, y }; } }
     const cand = [{ slot: me.slot, x: me.x, y: me.y, down: me.down }, ...[...others.values()].filter(o => (o.sc || 'island') === SC).map(o => ({ slot: o.slot, x: o.dx, y: o.dy, down: o.down }))];
     for (const c of cand) { if (c.slot === sh.slot || c.down) continue; const d = Math.hypot(c.x - sh.x, c.y - sh.y); if (d < bd) { bd = d; best = c; } }
   }
@@ -354,11 +361,8 @@ function nearestFoe(sh, maxD) {    // for homing shots
 function explodeShot(sh) {
   const r = sh.blast, now = performance.now();
   sendBossFx('blast', sh.x, sh.y, { r: Math.round(r), sid: sh.id });
-  if (mode !== 'pvp') {
-    for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - sh.x, (e.y - D.hh / 2 - (sh.y - 12)) / .8) <= r + D.hw) hitEnemy(e, sh.slot, sh.dmg, '', true, sh.ch); }
-  } else {
-    for (const t of playerTargets()) if (t.slot !== sh.slot && Math.hypot(t.x - sh.x, (t.y - sh.y) / .8) <= r + 6) damagePlayer(t.slot, t.x - sh.x, t.y - sh.y, sh.slot, '', now, true);
-  }
+  for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - sh.x, (e.y - D.hh / 2 - (sh.y - 12)) / .8) <= r + D.hw) hitEnemy(e, sh.slot, sh.dmg, '', true, sh.ch); }
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== sh.slot && Math.hypot(t.x - sh.x, (t.y - sh.y) / .8) <= r + 6) damagePlayer(t.slot, t.x - sh.x, t.y - sh.y, sh.slot, '', now, true, pvpDmg(sh.ch));
 }
 // ---- 弾 ----------------------------------------------------------
 // 飛んでいる弾を動かして、当たりを調べる（親）
@@ -391,7 +395,7 @@ function stepShots(dt, now) {
     }
     if (!isHost) continue;                      // only the host decides hits
     const oy = sh.y - 12;                       // where the shot is drawn
-    if (sh.slot !== 0 && mode !== 'pvp') {      // co-op / story: player shots hit enemies only
+    if (sh.slot !== 0) {                        // player shots hit enemies (and, in a battle, other players too)
       for (const e of [...enemies.values()]) {
         if (e.sc !== SC || sh.hits.has('e' + e.id)) continue;
         const D = eDims(e);
@@ -402,13 +406,13 @@ function stepShots(dt, now) {
           if (!sh.pierce) break;
         }
       }
-      continue;
+      if (mode !== 'pvp' || !shots.has(sh.id)) continue;
     }
     for (const t of playerTargets()) {
       if (t.slot === sh.slot || sh.hits.has('p' + t.slot)) continue;
       if (Math.abs(sh.x - t.x) <= 9 && oy >= t.y - 30 && oy <= t.y + 2) {
         if (sh.blast) { explodeShot(sh); shots.delete(sh.id); break; }
-        if (damagePlayer(t.slot, sh.vx, sh.vy, sh.slot, sh.id, now, sh.pierce)) { sh.hits.add('p' + t.slot); if (!sh.pierce) break; }
+        if (damagePlayer(t.slot, sh.vx, sh.vy, sh.slot, sh.id, now, sh.pierce, sh.slot ? pvpDmg(sh.ch) : 1)) { sh.hits.add('p' + t.slot); if (!sh.pierce) break; }
       }
     }
   }
@@ -470,6 +474,14 @@ function stepPickups(now) {      // host
           broadcast(m); if (SC === curScene) onPick(m);
           break;
         }
+        if (String(pk.w).startsWith('relic_')) {   // battle: a treasure, usable right away
+          const k = pk.w.slice(6); if (!RELICS[k]) continue;
+          st.prel = st.prel || new Set(); st.prel.add(k);
+          pickups.delete(pk.id);
+          const m = { t: 'pick', id: pk.id, slot: t.slot, w: pk.w }; broadcast(m); if (SC === curScene) onPick(m);
+          const m2 = { t: 'prel', slot: t.slot, rs: [...st.prel] }; if (!sendTo(t.slot, m2)) onPvpRelics(m2);
+          break;
+        }
         if (pk.w === 'food') { if (st.life >= lifeMaxOf(st)) continue; st.life++; }     // full life: leave the cake for someone else
         else if (pk.w === 'drink') st.fastUntil = now + FAST_MS;
         else if (pk.keep) {                    // story: a mid-boss's weapon, kept forever (one per person per visit)
@@ -490,6 +502,14 @@ function stepPickups(now) {      // host
 // 拾ったときの表示（全員のブラウザで動く）
 function onPick(d) {
   pickups.delete(d.id);
+  if (String(d.w).startsWith('relic_')) {        // battle: someone picked up a treasure
+    const k = d.w.slice(6), R = RELICS[k]; if (!R) return;
+    const p = d.slot === me.slot ? me : otherBySlot(d.slot);
+    if (p) for (let i = 0; i < 10; i++) sparks.push({ x: (p === me ? me.x : p.dx) + (Math.random() - .5) * 18, y: (p === me ? me.y : p.dy) - 10 - Math.random() * 16, t: performance.now() + i * 25, col: R.col });
+    if (d.slot === me.slot) { me.prel = me.prel || new Set(); me.prel.add(k); setRelic(k); banner(R.name + 'を手に入れた！<small>攻撃ボタンを長押しして離すと、ため攻撃（' + (k === 'fire' ? 'プレイヤーに2ダメージ' : R.text) + '）<br>やられると落としてしまう</small>', 4000); }
+    else toast(slotName(d.slot) + 'が' + R.name + 'を拾った！');
+    return;
+  }
   if (d.w === 'tchest') {
     sparks.push({ x: d.x || me.x, y: me.y - 14, t: performance.now(), col: '255, 215, 90' });
     if (d.item === 'heart') {
@@ -539,7 +559,7 @@ function onPick(d) {
 // 子：親から届いた地面の物の一覧
 function applyPickups(list) {
   pickups.clear();
-  for (const [id, w, x, y] of list) if (WEAPONS[w] || ITEMS[w] || w === 'chest' || w === 'tchest') pickups.set(id, { id, w, x, y, sc: curScene });
+  for (const [id, w, x, y] of list) if (WEAPONS[w] || ITEMS[w] || w === 'chest' || w === 'tchest' || (String(w).startsWith('relic_') && RELICS[String(w).slice(6)])) pickups.set(id, { id, w, x, y, sc: curScene });
 }
 
 // ---- プレイヤーへのダメージ --------------------------------------
@@ -550,15 +570,17 @@ function playerTargets() {            // players standing in the map being simul
   return L;
 }
 // host: one point of damage. by = shooter slot, 0 = enemy. Returns true if it landed.
-function damagePlayer(slot, kx, ky, by, shotId, now, keep) {
+function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
   const st = stats.get(slot);
   if (!st || st.down || now < st.invUntil) return false;
-  st.life = Math.max(0, st.life - 1); st.invUntil = now + INV_MS;
+  if (mode === 'pvp' && pvp.over) return false;        // the battle is over
+  st.life = Math.max(0, st.life - (dmg || 1)); st.invUntil = now + INV_MS;
   if (st.castId) cancelCast(slot, 'hit');              // praying with the heal staff: a hit breaks it
   if (st.life === 0) {
     st.down = true;
     st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op / story: revive when the wave is cleared
     const bySt = stats.get(by); if (by && bySt) bySt.ko++;
+    if (mode === 'pvp') { pvpLoseRelics(slot); if (by && bySt && bySt.ko >= PVP_WIN) pvpWin(by); }   // battle: treasures fall / 5 knock-outs win
   }
   const v = Math.hypot(kx, ky) || 1;
   const msg = { t: 'hit', id: shotId || '', keep: !!keep, victim: slot, by, life: st.life, kx: kx / v, ky: ky / v };

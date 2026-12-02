@@ -49,7 +49,7 @@ function onHostConnection(conn) {
       return;
     }
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
-    if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasCh(st.cleared, RELICS[d.r].ch) ? String(d.r) : ''; return; }
+    if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t === 'castx') { const sst = stats.get(rec.slot); withMap((sst && sst.sc) || 'island', () => cancelCast(rec.slot, 'release')); return; }
     if (d.t !== 's') return;
     rec.last = performance.now();
@@ -160,6 +160,7 @@ function netTick() {
     stepAuras(now);
     if (DEBUG.god) { const st = stats.get(me.slot); if (st) { st.invUntil = now + 2000; if (st.down) { st.down = false; st.life = lifeMaxOf(st); } } }   // debug: invincible (debug.html)
     if (mode === 'coop') withMap('island', () => stepWaves(now));
+    else if (mode === 'pvp') withMap('island', () => stepPvp(now));
     else if (mode === 'story') stepAreas(now);
     syncFromStats();
     const places = new Set([...stats.values()].map(st => st.sc || 'island'));
@@ -168,7 +169,7 @@ function netTick() {
     for (const [pid, rec] of conns) {          // everyone gets the news of their own place
       if (!rec.conn.open) continue;
       const o = others.get(pid), sc = (o && o.sc) || 'island';
-      rec.conn.send({ t: 'all', ps, g: gameOutFor(sc), en: mode !== 'pvp' ? enemiesOut(sc) : undefined,
+      rec.conn.send({ t: 'all', ps, g: gameOutFor(sc), en: enemiesOut(sc),
         pk: [...pickups.values()].filter(p => p.sc === sc).map(p => [p.id, p.w, Math.round(p.x), Math.round(p.y)]) });
     }
     updateGameUI(gameOutFor(curScene));

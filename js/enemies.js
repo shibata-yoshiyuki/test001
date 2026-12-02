@@ -74,6 +74,7 @@ function onBossFx(d) {
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
   if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) comboFound(d.c); if (C) banner('合体技「' + C.name + '」！<small>' + C.text + (+d.m > 1 && !C.heal ? '（秘宝の力で威力' + (+d.m) + '倍）' : '') + '</small>', 2200); }
+  if (d.k === 'pvpbig') toast('大きな魔物（' + (d.c || '？') + '）があらわれた！ 倒すと秘宝を落とす');
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
 
@@ -459,7 +460,71 @@ function resetGame() {
   for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
   if (mode === 'story') { game.phase = 'story'; return; }
   if (mode === 'coop') { game.wave = 1; game.phase = 'rest'; game.until = performance.now() + 4000; game.startAt = performance.now(); }
-  else { game.wave = 0; game.phase = 'wait'; }
+  else { game.wave = 0; game.phase = 'wait'; pvpReset(performance.now()); }
+}
+// ---- 対戦モード：雑魚と大きめの魔物・秘宝・先に5回倒したら勝ち -----------------
+const PVP_WIN = 5;                       // knock out other players this many times to win
+const PVP_MOBS = [0, 0, 1, 1, 2, 3];     // small fry: drop cakes and melon sodas now and then
+const PVP_BIGS = [5, 6, 7, 8];           // a bigger monster (the story's mid-bosses): drops a treasure
+const PVP_RELICS = ['fire', 'wind', 'thunder', 'water'];
+let pvp = { nextMob: 0, nextBig: 0, over: false, endTimer: 0 };
+function pvpReset(now) { clearTimeout(pvp.endTimer); pvp = { nextMob: now + 2500, nextBig: now + 20000, over: false, endTimer: 0 }; }
+// 親：島に雑魚を出し続け、大きめの魔物は倒されて30秒たつとまた出る（最初は20秒後）
+function stepPvp(now) {
+  if (pvp.over) return;
+  const list = [...enemies.values()].filter(e => e.sc === SC), n = Math.max(1, stats.size);
+  if (now >= pvp.nextMob) {
+    pvp.nextMob = now + 3000;
+    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + n) spawnEnemy(pickOne(PVP_MOBS), 1, false);
+  }
+  if (list.some(e => ENEMY_TYPES[e.type].mid)) pvp.nextBig = now + 30000;
+  else if (now >= pvp.nextBig) {
+    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (n - 1), false); e.aggro = true; pvp.nextBig = now + 30000;
+    sendBossFx('pvpbig', e.x, e.y, { c: ENEMY_TYPES[e.type].name });
+  }
+}
+// 親：大きめの魔物が倒れたら秘宝を1つ落とす（だれも持っていない・落ちていないものから）
+function pvpDropRelic(x, y) {
+  const taken = new Set();
+  for (const st of stats.values()) for (const k of (st.prel || [])) taken.add(k);
+  for (const pk of pickups.values()) if (String(pk.w).startsWith('relic_')) taken.add(pk.w.slice(6));
+  const free = PVP_RELICS.filter(k => !taken.has(k)), k = pickOne(free.length ? free : PVP_RELICS);
+  dropAt('relic_' + k, x, y);
+  return k;
+}
+// 親：倒された人の秘宝は、その場に全部落ちる
+function pvpLoseRelics(slot) {
+  const st = stats.get(slot); if (!st || !st.prel || !st.prel.size) return;
+  const p = playerTargets().find(q => q.slot === slot), x = p ? p.x : 0, y = p ? p.y : 0;
+  if (p) [...st.prel].forEach((k, i) => dropAt('relic_' + k, x + (i - (st.prel.size - 1) / 2) * 14, y + 6));
+  st.prel.clear(); st.relic = '';
+  const m = { t: 'prel', slot, rs: [] }; if (!sendTo(slot, m)) onPvpRelics(m);
+}
+// みんな：自分の持っている秘宝が変わった（対戦）
+function onPvpRelics(d) {
+  if (d.slot !== me.slot) return;
+  me.prel = new Set((d.rs || []).filter(k => RELICS[k]));
+  if (me.relic && !me.prel.has(me.relic)) setRelic('');
+  if (!d.rs || !d.rs.length) toast('秘宝を落としてしまった！');
+}
+// 親：だれかが5回倒した → 試合終了
+function pvpWin(slot) {
+  if (pvp.over) return;
+  pvp.over = true;
+  const rows = [...stats.entries()].map(([sl, st]) => [sl, st.c, st.ko | 0]).sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+  const m = { t: 'pvpend', w: slot, rows }; broadcast(m); onPvpEnd(m);
+}
+// みんな：勝った人と順位を出して、少しすると部屋を終える
+function onPvpEnd(d) {
+  const el = $('theend'), name = sl => 'P' + sl + ' ' + (NAMES[(d.rows.find(r => r[0] === sl) || [])[1]] || '？');
+  el.querySelector('.te-big').textContent = 'WINNER';
+  $('te-title').textContent = name(d.w) + 'の勝ち！' + (d.w === me.slot ? ' おめでとう！' : '');
+  const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
+  $('te-roll').replaceChildren(line('結果', 'te-h'), ...d.rows.map(([sl, c, ko], i) => line((i + 1) + '位　' + name(sl) + (sl === me.slot ? '（あなた）' : '') + '　' + ko + '回倒した')),
+    line('15秒後にロビーにもどります', 'te-h'));
+  $('te-close').textContent = 'ロビーにもどる'; el.dataset.pvp = '1';
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  clearTimeout(pvp.endTimer); pvp.endTimer = setTimeout(() => endRoom('対戦が終わりました'), isHost ? 16000 : 15000);   // (the host closes the room last)
 }
 function reviveAll(now) {            // players downed in this place (SC) come back
   for (const [slot, st] of stats) if (st.down && (st.sc || 'island') === SC) st.downUntil = now;
