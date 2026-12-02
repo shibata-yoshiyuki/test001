@@ -248,8 +248,13 @@ function onRelicShare(d) {
   if (!had4 && relicCount(now) >= 4 && curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }   // the bridge appears
   const end = add & 32 ? 'クリア後の「空の島」「地下の古代都市」へも行ける（城の広場の階段から）' : '';
   const sub = [got.length ? got.map(k => RELICS[k].name).join('・') + ' を使える' : '', end].filter(Boolean).join('<br>');
-  if (sub) setTimeout(() => banner('この部屋にいる間、仲間の力を借りられる！<small>' + sub + '</small>', 5000), 1800);   // after the place name
-  else toast('この部屋にいる間は、仲間と同じところまで行けます');
+  afterTalk(() => { if (sub) banner('この部屋にいる間、仲間の力を借りられる！<small>' + sub + '</small>', 5000); else toast('この部屋にいる間は、仲間と同じところまで行けます'); });
+}
+// お話（会話）が終わってから fn をする（場所の名前の表示のあと、少なくとも1.8秒待つ。お話が続けて出ることがあるので、閉じてから0.8秒あけて確かめる）
+function afterTalk(fn) {
+  let quiet = 0;
+  const check = () => { if (dlgOpen) quiet = 0; else if (++quiet >= 2) return fn(); setTimeout(check, 400); };
+  setTimeout(check, 1800);
 }
 // 全滅してお城に戻されたとき
 function onWarp(d) {
