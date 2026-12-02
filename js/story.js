@@ -371,8 +371,25 @@ function goTo(sc, from) {
   if (isHost) { const st = stats.get(me.slot); if (st) st.sc = sc; }
   exitCool = performance.now() + 500;
   renderList();
-  if (from === 'portal4') say(ENDING, () => banner('おしまい<small>遊んでくれてありがとう！ また何度でも冒険に出られます</small>', 7000));
+  if (from === 'portal4') say(ENDING, showTheEnd);
 }
+// ---- THE END（エンディングのあとの終わりの画面とエンドロール） ----------------
+function showTheEnd() {
+  const el = $('theend'), roll = $('te-roll');
+  $('te-title').textContent = storyId === 'new' ? 'ドット王国 〜四つの秘宝〜' : 'ドット王国 〜北の魔王〜';
+  const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => (CHARS[p.c] || CHARS[0])[1]);
+  const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
+  roll.replaceChildren(
+    line('ともに戦った仲間', 'te-h'), ...party.map(n => line(n)),
+    ...(storyId === 'new' ? [line('4つの秘宝', 'te-h'), (() => { const p = document.createElement('p'); p.className = 'te-relics';
+      for (const [t, c] of [['炎', '#ff8a3a'], ['風', '#4fd08a'], ['雷', '#ffd84a'], ['水', '#5aa8ff']]) { const s = document.createElement('span'); s.textContent = t; s.style.color = c; p.append(s); } return p; })()] : []),
+    line('遊んでくれて、ありがとう！', 'te-h'),
+    line('冒険はこれからも続けられます。'),
+    line(storyId === 'new' ? 'クリア後のお楽しみ：空の塔と、地の底の迷宮（準備中）' : '新ストーリー「四つの秘宝」もどうぞ'));
+  [...roll.children].forEach((p, i) => { p.style.animationDelay = (1.4 + i * .25).toFixed(2) + 's'; });   // the roll comes in line by line
+  el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+}
+$('te-close').addEventListener('click', () => { $('theend').hidden = true; toast('冒険を続けよう！'); });
 // 出口に入ったら次の場所へ（柵が閉まっていれば押し戻す）、光る門でお城へ
 function checkExits(px, py, now) {
   if (mode !== 'story' || now < exitCool || dlgOpen) return;

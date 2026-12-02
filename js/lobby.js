@@ -195,6 +195,7 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
+  $('theend').hidden = true;
   const p = peer;
   peer = null; hostConn = null; isHost = false;
   conns.clear(); others = new Map(); me.held.clear(); target = null; stick = null; ptr = null;

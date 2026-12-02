@@ -94,6 +94,24 @@ button.chip { cursor: pointer; }
   background: rgba(16, 22, 28, .78); color: #f1f4f6; padding: 6px 12px; font-size: .85rem; transition: opacity .6s;
 }
 .toast:empty { display: none; }
+.theend {                             /* the end of the story: a full screen THE END and a short roll */
+  position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(30, 22, 48, .94), rgba(4, 3, 8, .98)); color: #fff; text-align: center;
+}
+.theend[hidden] { display: none; }
+.te-inner { width: min(92vw, 520px); padding: 20px 12px; }
+.te-big { margin: 0; font: clamp(3rem, 14vw, 5.5rem)/1 var(--display); letter-spacing: .12em; color: #ffe58a; text-shadow: 0 4px 0 #6a3a00, 0 0 24px rgba(255, 210, 90, .55); }
+.te-title { margin: 10px 0 18px; font: 1.15rem var(--display); color: #e8dcff; }
+.te-roll { font: .95rem/1.7 var(--body); color: #d8d2e6; }
+.te-roll p { margin: 0; }
+.te-roll .te-h { margin-top: 14px; font-weight: 700; color: #ffd98a; }
+.te-relics span { font: 1.6rem var(--display); margin: 0 8px; text-shadow: 0 2px 0 #000; }
+.te-close { margin-top: 22px; }
+.theend.show .te-big { animation: teIn 1.6s ease-out both; }
+.theend.show .te-title { animation: teIn 1.6s .6s ease-out both; }
+.theend.show .te-roll p { animation: teIn .9s ease-out both; }
+.theend.show .te-close { animation: teIn .9s 4.2s ease-out both; }
+@keyframes teIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .banner {
   position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); margin: 0; pointer-events: none;
   font: 2.4rem/1.2 var(--display); color: #fff; text-align: center; white-space: nowrap;
@@ -225,6 +243,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   </div>
   <p class="toast" id="play-msg" role="status"></p>
   <p class="banner" id="banner" aria-live="polite"></p>
+  <div class="theend" id="theend" hidden role="dialog" aria-label="THE END">
+    <div class="te-inner">
+      <p class="te-big">THE END</p>
+      <p class="te-title" id="te-title"></p>
+      <div class="te-roll" id="te-roll"></div>
+      <button class="btn primary te-close" id="te-close">冒険を続ける</button>
+    </div>
+  </div>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">ナイフ</span><small id="atk-ammo"></small></button>
   <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（1秒ほど長押し。Qキーの長押しでも可）">秘宝：なし</button>
@@ -244,7 +270,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02e';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-02f';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
