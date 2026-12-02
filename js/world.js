@@ -30,14 +30,14 @@ function randomLandSpot() {          // somewhere walkable in the active map (SC
 let land = [], beach = [], obst = [], reach = [];     // obst: 0 none, 1 low (rock...), 2 tall (tree...), 3 invisible block
 const world = document.createElement('canvas');
 let curScene = '', THEME = THEMES.grass, KING = null, DOOR = null, PORTAL = null;
-let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], DOORS = [], FLOW = [];   // DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
+let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], DOORS = [], FLOW = [], SWITCHES = [], REWARD = null;   // SWITCHES / REWARD: the treasure detours / DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
 // every place's map is kept as data so the host can run several places at once
 const MAPS = {};
 
 // ---- 場所ごとのマップ --------------------------------------------
 // 今のマップの中身をまとめて取り出す／戻す（親がほかの場所を動かすときに使う）
-function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, FLOW, THEME, SC }; }
-function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, FLOW, THEME, SC } = M); }
+function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, FLOW, THEME, SC }; }
+function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, FLOW, THEME, SC } = M); }
 // その場所のマップ（なければ作って覚えておく）
 function getMap(sc) {
   if (!SCENES[sc]) sc = 'island';
@@ -76,6 +76,18 @@ function addExits(sc, carve, bridge, hiddenCells) {   // exits on the map edge t
     ENTS[to] = ent;
   }
 }
+// 秘宝で開く扉（東の出口）と、その手前の道の上下に2つの台を置く
+function placeSeal(SE) {
+  const ex = EXITS.find(e => e.to === SE.to); if (!ex) return;
+  ex.seal = true;
+  const py = Math.round(ex.y0 / TILE) + 1, tx = MAP_W - 8;   // (away from the exit's sign)
+  SE.sw.forEach(([relic, kind], i) => {
+    const ty = py + (i ? 4 : -4);
+    for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (y >= 0 && x >= 0 && y < MAP_H && x < MAP_W) { land[y][x] = true; beach[y][x] = false; obst[y][x] = 0; }
+    obst[ty][tx] = 3;
+    SWITCHES.push({ id: i, relic, kind, x: tx * TILE + 8, y: ty * TILE + 14 });
+  });
+}
 // マップを作る：海に囲まれた島（ふち・木・岩）、出口への道と石の橋、城の広場のお城と魔王の島。paint=true で絵も描く
 function buildWorld(sc, paint) {
   const S = SCENES[sc];
@@ -83,7 +95,7 @@ function buildWorld(sc, paint) {
   MAP_W = S.w; MAP_H = S.h; WORLD_W = MAP_W * TILE; WORLD_H = MAP_H * TILE;
   land = []; beach = []; obst = []; reach = [];
   KING = DOOR = null; PORTAL = { x: WORLD_W / 2, y: WORLD_H / 2 - 4 * TILE };
-  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = [];
+  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = []; SWITCHES = []; REWARD = null;
   if (paint) { world.width = WORLD_W; world.height = WORLD_H; }
   if (S.hall) { buildHall(S, paint); return; }
   if (S.village) { buildVillage(sc, S, paint); return; }
@@ -141,6 +153,8 @@ function buildWorld(sc, paint) {
   if (S.currents) for (let y = 0; y < MAP_H; y++) FLOW.push(y > 5 && y < MAP_H - 6 && y % 9 >= 4 && y % 9 <= 5 && Math.abs(y - MAP_H / 2) > 2 ? ((y / 9 | 0) % 2 ? 1 : -1) : 0);
   const road = new Set(), bridge = new Map();
   addExits(sc, road, bridge);
+  if (typeof SEALS !== 'undefined' && SEALS[sc]) placeSeal(SEALS[sc]);   // a treasure detour: a closed door and two stands beside it
+  if (S.reward) REWARD = { k: S.reward, x: WORLD_W / 2, y: WORLD_H / 2 + 6 };
   let KEEP = null;
   if (S.keep) {                     // the castle in the middle of 城の広場 (blocks), with its door at the bottom
     const kx0 = MAP_W / 2 - 4, ky0 = MAP_H / 2 - 8, kx1 = kx0 + 7, ky1 = ky0 + 6, dx = MAP_W / 2 - 1;

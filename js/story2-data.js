@@ -310,6 +310,30 @@ Object.assign(NPC_DEFS, {
   ],
 });
 
+// ================================================================================================
+// 秘宝で開く寄り道（2か所）：扉の前の2つの台に、決まった秘宝のため攻撃を当てると扉が開く。奥にごほうび（1人1つ、記録に残る）
+// ================================================================================================
+const SEALS = {
+  fd: { to: 'fdx', sw: [['fire', 'torch'], ['water', 'basin']], hint: '古い石の扉が閉まっている。そばの燭台と水の器……炎と水の力で開くらしい' },
+  wd: { to: 'wdx', sw: [['wind', 'mill'], ['thunder', 'coil']], hint: '古い鉄の扉が閉まっている。そばの風車と雷の装置……風と雷の力で開くらしい' },
+};
+const SWITCH_TEXT = { torch: '燭台に火がともった！', basin: '水の器が満ちた！', mill: '風車が回りだした！', coil: '雷の装置が動きだした！' };
+// ごほうび（ストーリーの中だけで効く）
+const GEAR = {
+  heart: { name: 'いのちのハート', text: 'ライフの上限が1つ増えた（ストーリーで、ずっと）' },
+  shoes: { name: '風の靴', text: '歩く速さ・走る速さが上がった（ストーリーで、ずっと）' },
+};
+const SHOES_MULT = 1.18;               // the same step as ふつう → 早い
+LINKS.fd.push(['e', 'fdx', 0]); LINKS.wd.push(['e', 'wdx', 0]);
+Object.assign(LINKS, { fdx: [['w', 'fd', 0]], wdx: [['w', 'wd', 0]] });
+Object.assign(PLACE_NAME, { fdx: '溶岩洞のわき道', wdx: '風の山道のわき道' });
+Object.assign(SCENES, {
+  fdx: { w: 30, h: 22, seed: 7121, oseed: 7122, theme: 'lava', fth: .8, pT: .02, pTl: .01, pR: .05, reward: 'heart', arriveMsg: '奥の台に、何かが光っている……' },
+  wdx: { w: 30, h: 22, seed: 7321, oseed: 7322, theme: 'mountain', fth: .7, pT: .08, pTl: .02, pR: .08, reward: 'shoes', arriveMsg: '奥の台に、何かが光っている……' },
+});
+NPC_DEFS.fv.find(n => n.n === '町の衛兵').lines.push('溶岩洞の東のはずれに、古い石の扉があるらしい。炎と水の力がないと開かないそうだ。');
+NPC_DEFS.wv.find(n => n.n === '風車番').lines.push('風の山道の東に、風車のついた古い扉があるんだ。風と雷の力で開くって、じいさんが言ってたよ。');
+
 // ---- ゲームが使う章の設定と記録 ------------------------------------------
 const { LAST_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, SAVE_KEY, CH_PLACE, START_SC, HUB } = STORY_NEW;
 let save = loadSave();

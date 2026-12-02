@@ -12,13 +12,13 @@ function addCh(c, ch) { return (c | 0) | (1 << (ch - 1)); }
 function clampCleared(c) { return Math.max(0, Math.min(255, c | 0)); }
 // 手に入れた秘宝の数（炎・風・雷・水。序章や光・闇は数えない）
 function relicCount(c) { let n = 0; for (let b = ((c | 0) >> 1) & 15; b; b >>= 1) n += b & 1; return n; }   // (bits 2-5: 炎 風 雷 水)
-// ストーリーの記録を読み込む（クリアした章・はじまりのお話を見たか・聞いた話・塔の最高記録・合体技図鑑）
+// ストーリーの記録を読み込む（クリアした章・はじまりのお話を見たか・聞いた話・塔の最高記録・合体技図鑑・寄り道のごほうび）
 function loadSave() {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (v && typeof v === 'object') return { v: 2, cleared: clampCleared(v.cleared), info: (Array.isArray(v.info) ? v.info : []).filter(k => typeof k === 'string').slice(0, 20), talked: !!v.talked, tower: { sky: Math.max(0, (v.tower || {}).sky | 0), under: Math.max(0, (v.tower || {}).under | 0) }, combos: (Array.isArray(v.combos) ? v.combos : []).filter(k => typeof k === 'string').slice(0, 40) };
+    if (v && typeof v === 'object') return { v: 2, cleared: clampCleared(v.cleared), info: (Array.isArray(v.info) ? v.info : []).filter(k => typeof k === 'string').slice(0, 20), talked: !!v.talked, tower: { sky: Math.max(0, (v.tower || {}).sky | 0), under: Math.max(0, (v.tower || {}).under | 0) }, combos: (Array.isArray(v.combos) ? v.combos : []).filter(k => typeof k === 'string').slice(0, 40), gear: { heart: !!(v.gear || {}).heart, shoes: !!(v.gear || {}).shoes } };
   } catch (e) {}
-  return { v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [] };
+  return { v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [], gear: { heart: false, shoes: false } };
 }
 // ストーリーの記録を保存
 function writeSave() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} renderSaveInfo(); }

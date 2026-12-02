@@ -182,6 +182,64 @@ function drawPickup(pk, now) {
   ctx.drawImage(im, x - Math.round(w / 2), y - h - 4 + bob, w, h);
   if ((now / 400 | 0) % 2) { ctx.fillStyle = '#fff8c8'; ctx.fillRect(x + 5, y - h - 6 + bob, 1, 1); ctx.fillRect(x - 6, y - 8 + bob, 1, 1); }
 }
+// 秘宝で開く寄り道：扉の前の台（燭台・水の器・風車・雷の装置）。光っていないうちは、その秘宝を持っているとうっすら光る
+function drawSwitch(s, now) {
+  const on = sealSw.has(s.id), col = RELICS[s.relic].col, x = Math.round(s.x), y = Math.round(s.y), hint = !on && ownedRelics().includes(s.relic);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x - 8, y - 1, 16, 2);
+  if (hint || on) { ctx.globalAlpha = on ? .35 : .18 + .12 * Math.sin(now / 300); ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.ellipse(x, y - 10, 13, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+  if (s.kind === 'torch') {                       // 燭台
+    ctx.fillStyle = '#4a4248'; ctx.fillRect(x - 1, y - 16, 3, 16); ctx.fillRect(x - 5, y - 2, 11, 2); ctx.fillStyle = '#6d6470'; ctx.fillRect(x - 5, y - 19, 11, 3);
+    if (on) for (let i = 0; i < 3; i++) { const f = (now / 90 + i) % 3; ctx.fillStyle = ['#ffe066', '#ff8a2a', '#d23a1a'][i]; ctx.fillRect(x - 2 + (i - 1), Math.round(y - 25 + i * 2 - f), 3, 5 - i); }
+  } else if (s.kind === 'basin') {                // 水の器
+    ctx.fillStyle = '#5d6168'; ctx.fillRect(x - 2, y - 9, 5, 9); ctx.fillStyle = '#8a8f95'; ctx.fillRect(x - 7, y - 14, 15, 5); ctx.fillStyle = '#6b7076'; ctx.fillRect(x - 6, y - 15, 13, 1);
+    if (on) { ctx.fillStyle = '#3f8fd6'; ctx.fillRect(x - 6, y - 14, 13, 2); ctx.fillStyle = 'rgba(220, 235, 245, .7)'; for (let i = 0; i < 3; i++) { const q = (now / 600 + i / 3) % 1; ctx.fillRect(x - 4 + i * 4, Math.round(y - 17 - q * 12), 2, 2); } }
+  } else if (s.kind === 'mill') {                 // 風車
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x - 1, y - 18, 3, 18); ctx.fillStyle = '#5a3d22'; ctx.fillRect(x - 4, y - 2, 9, 2);
+    const a0 = on ? now / 120 : .4;
+    ctx.strokeStyle = on ? '#e8fff0' : '#b9b2a2'; ctx.lineWidth = 2;
+    for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(x + .5, y - 18); ctx.lineTo(x + .5 + Math.cos(a) * 9, y - 18 + Math.sin(a) * 9); ctx.stroke(); }
+  } else {                                        // 雷の装置
+    ctx.fillStyle = '#4b5560'; ctx.fillRect(x - 6, y - 14, 13, 14); ctx.fillStyle = '#6f7d8a'; ctx.fillRect(x - 5, y - 13, 11, 3); ctx.fillStyle = '#c9a33a'; ctx.fillRect(x - 1, y - 20, 3, 6);
+    ctx.fillStyle = on ? ((now / 120 | 0) % 2 ? '#fff6a0' : '#ffd84a') : '#2b3138'; ctx.fillRect(x - 3, y - 8, 7, 3);
+    if (on && (now / 90 | 0) % 3 === 0) { ctx.strokeStyle = '#fff6a0'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 20); ctx.lineTo(x - 4, y - 25); ctx.lineTo(x + 2, y - 27); ctx.lineTo(x - 2, y - 32); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+// 秘宝で開く扉（閉まっている間は、2つの台の色の印がつく）
+function drawSealDoor(ex, now) {
+  const x0 = ex.x0, y0 = ex.y0 - 6, w = ex.x1 - ex.x0, h = ex.y1 - ex.y0 + 6, open = sealOpen(), sw = SWITCHES;
+  ctx.save();
+  ctx.fillStyle = '#3a3238'; ctx.fillRect(x0 - 2, y0 - 6, w + 4, 6); ctx.fillRect(x0 - 2, y0, 4, h); ctx.fillRect(x0 + w - 2, y0, 4, h);   // the frame
+  if (open) { ctx.fillStyle = 'rgba(10, 8, 14, .85)'; ctx.fillRect(x0 + 2, y0, w - 4, h); ctx.fillStyle = 'rgba(255, 240, 170, ' + (.25 + .15 * Math.sin(now / 250)).toFixed(2) + ')'; ctx.fillRect(x0 + 6, y0 + h / 2 - 4, w - 12, 8); }
+  else {
+    ctx.fillStyle = sw[0] && sw[0].kind === 'mill' ? '#5b636b' : '#7a7068'; ctx.fillRect(x0 + 2, y0, w - 4, h);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x0 + w / 2 - 1, y0, 2, h);
+    sw.forEach((s, i) => { const lit = sealSw.has(s.id); ctx.fillStyle = lit ? 'rgb(' + RELICS[s.relic].col + ')' : 'rgba(' + RELICS[s.relic].col + ', .35)'; ctx.fillRect(Math.round(x0 + w / 2 - 3), Math.round(y0 + h * (i ? .62 : .22)), 6, 6); });
+  }
+  ctx.restore();
+}
+// わき道の奥の台と、ごほうび（自分がまだ取っていなければ浮かんで光る）
+function drawReward(R, now) {
+  const x = Math.round(R.x), y = Math.round(R.y), got = save.gear[R.k], b = Math.round(Math.sin(now / 300) * 2);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x - 10, y - 1, 20, 2);
+  ctx.fillStyle = '#8a8478'; ctx.fillRect(x - 9, y - 8, 18, 8); ctx.fillStyle = '#a8a294'; ctx.fillRect(x - 9, y - 9, 18, 2); ctx.fillStyle = '#6b665c'; ctx.fillRect(x - 9, y - 1, 18, 1);
+  if (!got) {
+    ctx.globalAlpha = .35 + .15 * Math.sin(now / 200); ctx.fillStyle = R.k === 'heart' ? '#ff8aa8' : '#9dffc8'; ctx.beginPath(); ctx.arc(x, y - 20 + b, 11, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    if (R.k === 'heart') {                        // いのちのハート
+      ctx.fillStyle = '#7a1d2b'; for (const [dx, dy, ww] of [[-5, -4, 4], [1, -4, 4], [-6, -3, 12], [-6, -2, 12], [-5, -1, 10], [-4, 0, 8], [-3, 1, 6], [-2, 2, 4], [-1, 3, 2]]) ctx.fillRect(x + dx, y - 20 + b + dy, ww, 1);
+      ctx.fillStyle = '#ff4d6d'; for (const [dx, dy, ww] of [[-4, -3, 3], [2, -3, 3], [-5, -2, 10], [-4, -1, 8], [-3, 0, 6], [-2, 1, 4], [-1, 2, 2]]) ctx.fillRect(x + dx, y - 20 + b + dy, ww, 1);
+      ctx.fillStyle = '#ffd0dc'; ctx.fillRect(x - 4, y - 23 + b, 2, 1);
+    } else {                                      // 風の靴
+      ctx.fillStyle = '#2f6b4a'; ctx.fillRect(x - 5, y - 26 + b, 5, 8); ctx.fillRect(x - 5, y - 19 + b, 10, 3);
+      ctx.fillStyle = '#4fd08a'; ctx.fillRect(x - 4, y - 25 + b, 3, 7); ctx.fillRect(x - 4, y - 18 + b, 8, 1);
+      ctx.fillStyle = '#e8fff0'; ctx.fillRect(x + 1, y - 24 + b, 4, 1); ctx.fillRect(x + 2, y - 22 + b, 4, 1);   // the wind wings
+    }
+    if ((now / 400 | 0) % 2) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 8, y - 28 + b, 1, 1); ctx.fillRect(x - 9, y - 14 + b, 1, 1); }
+  }
+  ctx.restore();
+}
 // 敵を描く（ボスの予告線・ためなども）
 function drawEnemy(e, x, y, now) {
   const T = ENEMY_TYPES[e.type], im = ENEMY_IMGS[e.type], D = eDims(e), sc = D.sc;
@@ -298,7 +356,7 @@ function frame(now) {
     cardCtx.forEach((c, i) => { c.clearRect(0, 0, FW, FH); if (imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
   }
   if (screen === 'play') {
-    const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1) * SPD_MULT[charStat(me.c).spd];   // each character walks at its own speed
+    const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1) * SPD_MULT[charStat(me.c).spd] * (mode === 'story' && save.gear.shoes ? SHOES_MULT : 1);   // each character walks at its own speed
     // input priority: keys / pad  >  stick
     let vx = 0, vy = 0, step = speed * dt, dir = null;
     const prevX = me.x, prevY = me.y;
@@ -328,6 +386,7 @@ function frame(now) {
     }
     if (!canStand(me.x, me.y)) { const sp = spawnPoint(me.slot); me.x = sp.x; me.y = sp.y; }   // safety net: never stuck in the sea
     checkExits(prevX, prevY, now);
+    stepReward();
     camX = Math.round(me.x - VW / 2); camY = Math.round(me.y - 16 - VH / 2);
     stepSwapHold(now);
     if (atkHeld) fire(undefined, undefined, true);
@@ -400,9 +459,9 @@ function frame(now) {
     drawWaves(now);
     const VD = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const list = [
-      { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil,
+      { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil, sh: mode === 'story' && save.gear.shoes,
         p: { life: me.life, lm: me.lm, down: me.down, inv: me.inv, atkT: me.atkT, ax: me.aimX, ay: me.aimY } },
-      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0,
+      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh,
         p: { life: o.life, lm: o.lm, down: o.down, inv: o.inv, atkT: o.atkT, ax: (VD[o.dir] || [0, 1])[0], ay: (VD[o.dir] || [0, 1])[1] } })),
     ].sort((a, b) => a.y - b.y);
     // shots: shadow on the ground, shot at chest height
@@ -580,6 +639,8 @@ function frame(now) {
     } });
     for (const pk of pickups.values()) if (!pk.sc || pk.sc === curScene) drawables.push({ y: pk.y, draw: () => drawPickup(pk, now) });
     for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
+    for (const s of SWITCHES) drawables.push({ y: s.y, draw: () => drawSwitch(s, now) });
+    if (REWARD) drawables.push({ y: REWARD.y, draw: () => drawReward(REWARD, now) });
     for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.look ? drawStairs(d, now) : drawTower(d, now) });
     for (const n of NPCS) drawables.push({ y: n.y, draw: () => {
       const im = NPC_IMGS[n.k]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(n.x - 6, n.y - 1, 12, 2);
@@ -628,6 +689,10 @@ function frame(now) {
         } });
         continue;
       }
+      if (ex.seal) {                                         // a treasure detour: the old door (open when both stands are lit)
+        drawables.push({ y: ex.y1, draw: () => drawSealDoor(ex, now) });
+        continue;
+      }
       if (ex.hid) {                                          // a hidden way: nothing to see until you hear about it, then it glows
         if (infoKnown(ex.hid)) drawables.push({ y: -1e9, draw: () => {
           const gx = ex.ent.x, gy = ex.ent.y + (ex.side === 's' ? 12 : ex.side === 'n' ? -12 : 0), k = .5 + .5 * Math.sin(now / 220);
@@ -664,6 +729,9 @@ function frame(now) {
     }
     if (FLOW.length) drawFlow(now);
     drawHeals(now);
+    for (const p of list) if (p.sh && p.f) {         // 風の靴: little green lights at the feet while walking
+      ctx.save(); for (let i = 0; i < 3; i++) { const q = (now / 260 + i / 3 + p.slot * .17) % 1; ctx.globalAlpha = .8 * (1 - q); ctx.fillStyle = i % 2 ? '#9dffc8' : '#4fd08a'; ctx.fillRect(Math.round(p.x - 6 + i * 5), Math.round(p.y - 1 - q * 6), 2, 2); } ctx.restore();
+    }
     for (const p of list) { const u = buffGlow.get(p.slot) || 0; if (u > now) {   // light treasure: a golden glow on powered-up players
       ctx.save(); ctx.globalAlpha = .3 + .15 * Math.sin(now / 120); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 12, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();

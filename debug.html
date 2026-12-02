@@ -48,6 +48,8 @@
       <label><input type="checkbox" id="n-talked"> はじまりのお話を見た</label>
       <label>天空の塔の最高 <input type="number" id="n-sky" min="0" max="999"> 階</label>
       <label>深淵の迷宮の最高 <input type="number" id="n-under" min="0" max="999"> 階</label>
+      <label><input type="checkbox" id="n-heart"> いのちのハート（溶岩洞のわき道）</label>
+      <label><input type="checkbox" id="n-shoes"> 風の靴（風の山道のわき道）</label>
       <label>合体技図鑑 <select id="n-combos"><option value="keep">そのまま</option><option value="all">全部見つけた</option><option value="none">空にする</option></select></label>
     </div>
     <div class="btns">
@@ -79,7 +81,7 @@
 const KEY_NEW = 'dotwalk_story_new_v1', KEY_DEBUG = 'dotwalk_debug';
 const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-const blank = () => ({ v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [] });
+const blank = () => ({ v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [], gear: { heart: false, shoes: false } });
 const flash = (id, t) => { $(id).textContent = t; setTimeout(() => { if ($(id).textContent === t) $(id).textContent = ''; }, 3000); };
 
 // ---- ストーリー ----
@@ -106,7 +108,7 @@ function readNew() { const v = read(KEY_NEW); return { ...blank(), ...(v && type
 function fillNew(v) {
   document.querySelectorAll('[data-ch]').forEach(el => { el.checked = !!(v.cleared & (1 << (el.dataset.ch - 1))); });
   document.querySelectorAll('[data-info]').forEach(el => { el.checked = (v.info || []).includes(el.dataset.info); });
-  $('n-talked').checked = !!v.talked; $('n-sky').value = v.tower.sky | 0; $('n-under').value = v.tower.under | 0;
+  $('n-talked').checked = !!v.talked; $('n-heart').checked = !!(v.gear || {}).heart; $('n-shoes').checked = !!(v.gear || {}).shoes; $('n-sky').value = v.tower.sky | 0; $('n-under').value = v.tower.under | 0;
 }
 function showNew() { $('n-json').textContent = '保存されている内容：' + (localStorage.getItem(KEY_NEW) || '（なし）'); }
 $('n-save').addEventListener('click', () => {
@@ -116,6 +118,7 @@ $('n-save').addEventListener('click', () => {
   const COMBO_KEYS = ['thunder+wind', 'fire+wind', 'water+wind', 'fire+thunder', 'thunder+water', 'fire+water', 'fire+light', 'light+wind', 'light+thunder', 'light+water', 'dark+fire', 'dark+wind', 'dark+thunder', 'dark+water', 'dark+light'];
   if ($('n-combos').value === 'all') v.combos = COMBO_KEYS.slice(); else if ($('n-combos').value === 'none') v.combos = [];
   $('n-combos').value = 'keep';
+  v.gear = { heart: $('n-heart').checked, shoes: $('n-shoes').checked };
   v.talked = $('n-talked').checked; v.tower = { sky: Math.max(0, $('n-sky').value | 0), under: Math.max(0, $('n-under').value | 0) };
   localStorage.setItem(KEY_NEW, JSON.stringify(v)); showNew(); flash('n-msg', '保存しました');
 });
@@ -123,7 +126,7 @@ $('n-clear').addEventListener('click', () => { if (!confirm('ストーリーの�
 
 // ---- 好きな場所から始める ----
 const PLACES = [['', '（ふつうにお城から）'], ['castle2', 'お城'], ['k0', '城の広場'],
-        ['fv', '炎の町'], ['fd', '溶岩洞'], ['fdb', '炎の神殿（ボス）'], ['wv', '風の村'], ['wd', '風の山道'], ['wdb', '風の神殿（ボス）'],
+        ['fv', '炎の町'], ['fd', '溶岩洞'], ['fdx', '溶岩洞のわき道'], ['fdb', '炎の神殿（ボス）'], ['wv', '風の村'], ['wd', '風の山道'], ['wdx', '風の山道のわき道'], ['wdb', '風の神殿（ボス）'],
         ['tv', '雷の町'], ['td', '雷の遺跡'], ['tdb', '遺跡の奥（ボス）'], ['av', '水の町'], ['ad', '滝の裏の洞窟'], ['adb', '水の神殿（ボス）'],
         ['dc', '魔王の城'], ['dcb', '玉座の間（魔王）'], ['sky', '空の島'], ['skyT', '天空の塔'], ['skyR', '光の神殿（守護者）'],
         ['under', '地下の古代都市'], ['underT', '深淵の迷宮'], ['underR', '闇の神殿（守護者）']];

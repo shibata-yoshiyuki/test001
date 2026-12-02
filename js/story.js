@@ -25,7 +25,7 @@ function stepAreas(now) {             // host, story
         if (!A.emptySince) A.emptySince = now;
         else if (now - A.emptySince > 5000) {
           clearPlace(sc); for (const pk of [...pickups.values()]) if (pk.sc === sc) pickups.delete(pk.id);
-          A.phase = 'idle'; A.visitors = new Set(); A.queue = [];
+          A.phase = 'idle'; A.visitors = new Set(); A.queue = []; A.sw = new Set();
         }
       }
       continue;
@@ -288,7 +288,8 @@ function gameOutFor(sc) {             // what one player needs to know about the
   if (mode !== 'story') return { ...gameOut(), sc: 'island' };
   if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: 0, bn: A.bossName || '' }; }
   const ch = FIELD_CH[sc] || 0, A = ch ? areaOf(sc) : null;
-  return { m: 'story', sc, ch, ph: A ? A.phase : AREA_KIND[sc] || 'safe', w: A ? A.waveIdx : 0, nw: ch ? CH_WAVES[ch].length : 0, left: A ? A.queue.length + mainLeft(sc) : 0, bn: A ? A.bossName : '' };
+  return { m: 'story', sc, ch, ph: A ? A.phase : AREA_KIND[sc] || 'safe', w: A ? A.waveIdx : 0, nw: ch ? CH_WAVES[ch].length : 0, left: A ? A.queue.length + mainLeft(sc) : 0, bn: A ? A.bossName : '',
+    sw: SEALS[sc] ? [...(areaOf(sc).sw || [])] : undefined };   // a treasure detour: which stands are lit
 }
 function ensureScene(g) {           // co-op / battle: everybody is on the island
   if (isHost || !g.sc || mode === 'story') return;
@@ -314,6 +315,7 @@ function towerUI(g) {
 // 上の表示（章・WAVE・次の目的地）、バナー、章の始まり・終わりの会話
 function storyUI(g) {
   if (g.sc !== curScene) return;                     // old news from before we walked on
+  sealSw = new Set(g.sw || []);
   const C = CH[g.ch], place = PLACE_NAME[g.sc] || '', goal = storyGoal();
   const chip = (!g.ch ? 'ストーリー　' + place : 'ストーリー　' + chLabel(g.ch) + ' ' + place +
     (g.ph === 'fight' ? '　WAVE ' + g.w + '/' + g.nw + '　残り ' + g.left : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'done' ? '　クリア！' : '')) +
@@ -503,6 +505,10 @@ function checkExits(px, py, now) {
       me.x = px; me.y = py; if (now > (me.sealMsg || 0)) { me.sealMsg = now + 3000; toast('ふしぎな力で封じられていて、入れない……'); }
       return;
     }
+    if (ex.seal && !sealOpen()) {                      // a treasure detour: the door opens when both stands are lit
+      me.x = px; me.y = py; if (now > lockMsgAt) { lockMsgAt = now + 3000; toast(SEALS[curScene].hint); }
+      return;
+    }
     if (ex.need && !hasCh(prog(), ex.need)) {          // the fence: beat this chapter's boss first
       me.x = px; me.y = py;
       if (now > lockMsgAt) { toast('柵でふさがれている。' + BOSS_NAMES[CH_BOSS[ex.need]] + 'を倒すと通れるようになる'); lockMsgAt = now + 2500; }
@@ -513,6 +519,35 @@ function checkExits(px, py, now) {
   }
   if (FIELD_CH[curScene] && storyPh === 'done' && PORTAL && !SCENES[curScene].village && !SCENES[curScene].noPortal && Math.hypot(me.x - PORTAL.x, me.y - PORTAL.y) < 14)
     goTo(START_SC, FIELD_CH[curScene] === LAST_CH ? 'portal4' : 'portal');
+}
+
+// ---- 秘宝で開く寄り道（扉の前の2つの台）と、奥のごほうび --------------------------
+let sealSw = new Set();               // which stands of this place's door are lit (from the host)
+function sealOpen() { return SWITCHES.length > 0 && SWITCHES.every(s => sealSw.has(s.id)); }
+// 親：ため攻撃が台の近くで出たら、その台が光る（風は遠くからでも届く）。2つそろうと扉が開く
+function trySeal(a, ch) {
+  if (mode !== 'story' || !SEALS[SC] || !SWITCHES.length) return;
+  const A = areaOf(SC); A.sw = A.sw || new Set();
+  for (const s of SWITCHES) {
+    if (s.relic !== ch || A.sw.has(s.id) || Math.hypot(s.x - a.x, s.y - a.y) > (ch === 'wind' ? 170 : 84)) continue;
+    A.sw.add(s.id); sendBossFx('swon', s.x, s.y, { c: s.kind });
+    if (SWITCHES.every(q => A.sw.has(q.id))) sendBossFx('sealopen', s.x, s.y, { c: SEALS[SC].to });
+  }
+}
+// みんな：わき道の奥の台のごほうびに触れたら、自分の記録に入れる（1人1つ）
+function stepReward() {
+  if (mode !== 'story' || !REWARD || me.down || save.gear[REWARD.k] || Math.hypot(me.x - REWARD.x, me.y - REWARD.y) > 14) return;
+  const k = REWARD.k; save.gear[k] = true; writeSave();
+  for (let i = 0; i < 14; i++) sparks.push({ x: REWARD.x + (Math.random() - .5) * 24, y: REWARD.y - 12 - Math.random() * 20, t: performance.now() + i * 30, col: k === 'heart' ? '255, 110, 140' : '120, 235, 170' });
+  banner(GEAR[k].name + 'を手に入れた！<small>' + GEAR[k].text + '</small>', 4500);
+  if (isHost) onGear(me.slot, k); else if (hostConn && hostConn.open) hostConn.send({ t: 'gear', k });
+}
+// 親：ごほうびの効き目（ハートはライフの上限＋1、靴はみんなの画面の足もとの光）
+function onGear(slot, k) {
+  const st = stats.get(slot); if (!st || mode !== 'story') return;
+  if (k === 'heart' && !st.heart) { st.heart = true; st.lm = lifeMaxOf(st) + 1; if (!st.down) st.life = Math.min(st.lm, st.life + 1); }
+  if (k === 'shoes') st.shoes = true;
+  syncFromStats();
 }
 
 // ---- 秘宝（新ストーリー） ------------------------------------------

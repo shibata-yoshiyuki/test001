@@ -89,7 +89,7 @@ function performAttack(a, fromPeer) {
   // a charged attack counts only with a treasure this player has and has put on, and not too often
   const R = a.ch && typeof RELICS !== 'undefined' && RELICS[a.ch];
   const ch = R && st.relic === a.ch && hasRelic(st, a.ch) && now - (st.lastCh || 0) > CHARGE_MS * .8 ? a.ch : '';
-  if (ch) st.lastCh = now;
+  if (ch) { st.lastCh = now; trySeal(a, ch); }
   const att = { ...a, w: wk, ch };
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);

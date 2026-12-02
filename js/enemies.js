@@ -69,6 +69,8 @@ function onBossFx(d) {
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
     if (dd < 170) { me.gust = { vx: dx / (dd || 1) * 150, vy: dy / (dd || 1) * 150, until: performance.now() + 650 }; toast('大怪鳥の羽ばたきで吹き飛ばされた！'); }
   }
+  if (d.k === 'swon') toast(SWITCH_TEXT[d.c] || '台が光った！');
+  if (d.k === 'sealopen') banner('扉が開いた！<small>' + (PLACE_NAME[d.c] || '') + 'へ行ける</small>', 3500);
   if (d.k === 'rage') toast((mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');

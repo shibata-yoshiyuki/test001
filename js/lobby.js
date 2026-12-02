@@ -110,7 +110,7 @@ function createRoom(tries, m) {
     loadScene(m === 'story' ? START_SC : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
-    setupStat(stats.get(1), me.c);
+    setupStat(stats.get(1), me.c, save.gear);
     if (m === 'story') { const st = stats.get(1); st.cleared = st.own = save.cleared; }
     setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
@@ -128,8 +128,8 @@ function createRoom(tries, m) {
 $('join').addEventListener('click', joinRoom);
 $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
-// ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章と聞いた話）
-function svOf() { return { c: save.cleared | 0, info: save.info.slice() }; }
+// ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章・聞いた話・寄り道のごほうび）
+function svOf() { return { c: save.cleared | 0, info: save.info.slice(), g: { heart: !!save.gear.heart, shoes: !!save.gear.shoes } }; }
 function joinRoom() {
   save = loadSave();
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');

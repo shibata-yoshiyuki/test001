@@ -4,10 +4,12 @@
 // players send their own position. In story mode each player only gets news of the place they are in
 // (loaded 6/12: may use anything from the files loaded before it)
 // ================================================================================================
-// 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）を入れる
-function setupStat(st, c) {
+// 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）と寄り道のごほうびを入れる
+function setupStat(st, c, gear) {   // gear: the detours' rewards (story only)
   st.c = c; st.weapon = charWeapon(c);
-  st.lm = charLife(c); st.life = st.lm;
+  const g = mode === 'story' && gear || {};
+  st.heart = !!g.heart; st.shoes = !!g.shoes;
+  st.lm = charLife(c) + (st.heart ? 1 : 0); st.life = st.lm;
 }
 function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }
 // 親：子が入ってきたとき（P番号を決める・記録を受け取る・子からのメッセージを受け取る）
@@ -25,7 +27,7 @@ function onHostConnection(conn) {
     conns.set(conn.peer, { conn, slot, last: performance.now() });
     const stt = freshStat(), sv = conn.metadata.sv || {};   // the guest's record of the story
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
-    setupStat(stt, st.c);                 // the character decides the weapon and the lives
+    setupStat(stt, st.c, sv.g);           // the character decides the weapon and the lives (+ the detours' rewards)
     stt.sc = startSc;
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
@@ -45,6 +47,7 @@ function onHostConnection(conn) {
       withMap((sst && sst.sc) || 'island', () => performAttack({ id: String(d.id), slot: rec.slot, w: String(d.w), x: +d.x, y: +d.y, ax: +d.ax || 0, ay: +d.ay || 0, ch: String(d.ch || '') }, conn.peer));
       return;
     }
+    if (d.t === 'gear') { if (mode === 'story' && GEAR[d.k]) onGear(rec.slot, String(d.k)); return; }   // found a detour's reward
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t !== 's') return;
@@ -77,7 +80,7 @@ function applyAll(ps) {
 // 自分の位置など（子→親に送る）
 function myState() { return { slot: me.slot, c: me.c, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, m: me.m, sc: curScene, ...(isHost ? statOut(me.slot) : {}) }; }
 // 親：1人分のライフ・武器などを送る形に
-function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
+function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
 // story: news only goes to players in the same place as the action (SC)
 function broadcast(msg, exceptPeer) {
   const local = mode === 'story' && msg.t !== 'all';
