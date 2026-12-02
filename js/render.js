@@ -121,7 +121,7 @@ function drawWind(w, now) {
   ctx.restore();
 }
 // その階段・建物を使えるか（城の広場の空と地下への階段は、魔王を倒した人だけ）
-function doorOpen(d) { return d.need !== 'end' || (storyId === 'new' && hasCh(save.cleared, 6)); }
+function doorOpen(d) { return d.need !== 'end' || (storyId === 'new' && hasCh(prog(), 6)); }
 // 階段（空へ：光の柱と雲の段／地下へ：暗い穴と石段）
 function drawStairs(d, now) {
   const x = Math.round(d.x), y = Math.round(d.y), up = d.look === 'sky' || d.look === 'underup';
@@ -600,9 +600,9 @@ function frame(now) {
       if (!ex.ent || (ex.hid && !infoKnown(ex.hid))) continue;   // a hidden way: no sign until someone has heard about it
       const ns = ex.side === 'n' || ex.side === 's', side = !ns ? 0 : walkable(ex.ent.x + 30, ex.ent.y) ? 30 : walkable(ex.ent.x + 20, ex.ent.y) ? 20 : walkable(ex.ent.x - 20, ex.ent.y) ? -20 : 0;   // beside the road, never inside a wall
       const sx = Math.round(ex.ent.x + side), sy = Math.round(ex.ent.y + (ns ? 0 : -26));
-      const kind = FIELD_CH[ex.to] && !hasCh(save.cleared, FIELD_CH[ex.to]) ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
+      const kind = FIELD_CH[ex.to] && !hasCh(prog(), FIELD_CH[ex.to]) ? 'boss' : AREA_KIND[ex.to] === 'mid' ? 'mid' : '';   // a boss's place / a mid-boss room get a marked sign
       drawables.push({ y: sy, draw: () => {
-        const name = PLACE_NAME[ex.to] || '', locked = ex.need && !hasCh(save.cleared, ex.need);
+        const name = PLACE_NAME[ex.to] || '', locked = ex.need && !hasCh(prog(), ex.need);
         ctx.font = 'bold 8px sans-serif'; const label = kind === 'boss' ? '⚠ BOSS' : kind === 'mid' ? '番人' : '', wOf = t => Math.ceil((ctx.measureText(t) || {}).width || t.length * 8);
         const tw = Math.max(34, wOf(name) + 6, label ? wOf(label) + 6 : 0);
         const top = kind ? 10 : 0;                       // marked signs have a second row on top
@@ -628,7 +628,7 @@ function frame(now) {
       } });
     } }
     if (mode === 'story') for (const ex of EXITS) {          // exits: small blinking arrows at every exit, and a fence while locked for you
-      const locked = ex.need && !hasCh(save.cleared, ex.need), mx = (ex.x0 + ex.x1) / 2, my = (ex.y0 + ex.y1) / 2;
+      const locked = ex.need && !hasCh(prog(), ex.need), mx = (ex.x0 + ex.x1) / 2, my = (ex.y0 + ex.y1) / 2;
       if (ex.hid && SCENES[curScene].sealHidden && !infoKnown(ex.hid)) {   // a shrine sealed shut (opens after the tower)
         drawables.push({ y: ex.ent.y - 30, draw: () => {
           const gx = ex.ent.x + (ex.side === 'e' ? 18 : ex.side === 'w' ? -18 : 0), gy = ex.ent.y, k = .5 + .5 * Math.sin(now / 400), col = ex.hid === 'dark' ? '#3a2266' : '#fff3b0';

@@ -98,7 +98,7 @@ Object.assign(LINKS, {
   dc: [['s', 'k0', 0], ['n', 'dcb', 0]], dcb: [['s', 'dc', 0]],
 });
 // 秘宝が4つそろって、海に橋がかかっているか（自分の記録で決まる。橋の上を歩けるのも自分の記録しだい）
-function bridgeOpen() { return storyId === 'new' && relicCount(save.cleared) >= 4; }
+function bridgeOpen() { return storyId === 'new' && relicCount(prog()) >= 4; }
 AREA_PLACES.push('k0', 'fd', 'fdb', 'wd', 'wdb', 'td', 'tdb', 'ad', 'adb', 'dc', 'dcb');
 // dungeons: monsters keep coming / the temples: straight to the boss
 Object.assign(AREA_KIND, { fd: 'maze', fdb: 'bossroom', wd: 'maze', wdb: 'bossroom', td: 'maze', tdb: 'bossroom', ad: 'maze', adb: 'bossroom', dc: 'maze', dcb: 'bossroom' });

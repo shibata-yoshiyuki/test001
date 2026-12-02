@@ -118,7 +118,7 @@ function createRoom(tries, m, sid) {
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.hearts);
-    if (m === 'story') { const st = stats.get(1); st.cleared = save.cleared; st.chests = new Set(save.chests); }
+    if (m === 'story') { const st = stats.get(1); st.cleared = st.own = save.cleared; st.chests = new Set(save.chests); }
     setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
     p.on('connection', onHostConnection);
@@ -216,7 +216,7 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
-  DEBUG = {};
+  DEBUG = {}; roomBits = 0;
   $('theend').hidden = true;
   const p = peer;
   peer = null; hostConn = null; isHost = false;

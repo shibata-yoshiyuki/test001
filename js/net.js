@@ -24,7 +24,7 @@ function onHostConnection(conn) {
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
     const stt = freshStat(), sv = (storyId === 'new' ? conn.metadata.sv2 : conn.metadata.sv) || {};   // the guest's record of the story being played
-    stt.cleared = clampCleared(sv.c);
+    stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
     stt.owned = new Set(['knife', ...(Array.isArray(sv.w) ? sv.w.filter(w => STORY_WEAPONS.includes(w)) : [])]);
     setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
     stt.chests = new Set(Array.isArray(sv.k) ? sv.k.filter(k => typeof k === 'string').slice(0, 200) : []);
