@@ -126,7 +126,7 @@ const CHARGE_MS = 800;
 const COMBOS = {
   'thunder+wind': { name: '嵐',       col: '200, 240, 255', text: '雷が敵から敵へ飛びうつる' },
   'fire+wind':    { name: '火炎旋風', col: '255, 150, 60',  text: 'まわりを炎の竜巻が焼きつくす' },
-  'water+wind':   { name: '癒しの風', col: '150, 240, 210', text: 'この場所にいる仲間全員のライフ＋1' },
+  'water+wind':   { name: '癒しの風', col: '150, 240, 210', text: 'この場所にいる仲間全員のライフ＋1', heal: true },
   'fire+thunder': { name: '爆雷',     col: '255, 210, 80',  text: '大爆発' },
   'thunder+water':{ name: '恵みの雨', col: '120, 190, 255', text: 'まわりの敵に雷、仲間はライフ＋1' },
   'fire+water':   { name: '蒸気',     col: '230, 230, 240', text: 'まわりの敵が3秒動けなくなり、仲間は2.5秒無敵' },
@@ -134,7 +134,7 @@ const COMBOS = {
   'fire+light':   { name: '聖火',     col: '255, 200, 110', text: 'まわりの敵を焼き、仲間は6秒間 攻撃1.5倍' },
   'light+wind':   { name: '光の羽',   col: '255, 248, 200', text: '8方向に光の刃が飛ぶ' },
   'light+thunder':{ name: '裁きの光', col: '255, 255, 225', text: 'いちばん強い敵に光の柱が落ちる' },
-  'light+water':  { name: '聖なる泉', col: '190, 235, 255', text: 'まわりの仲間のライフ＋2、倒れた仲間も起き上がる' },
+  'light+water':  { name: '聖なる泉', col: '190, 235, 255', text: 'まわりの仲間のライフ＋2、倒れた仲間も起き上がる', heal: true },
   // 闇：敵を弱らせる・吸い取る
   'dark+fire':    { name: '黒い炎',   col: '150, 70, 170',  text: 'まわりの敵が5秒間 燃え続ける' },
   'dark+wind':    { name: '闇の竜巻', col: '120, 85, 195',  text: 'まわりの敵をまん中へ吸い寄せる' },

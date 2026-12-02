@@ -73,7 +73,7 @@ function onBossFx(d) {
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
-  if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) banner('合体技「' + C.name + '」！<small>' + C.text + '</small>', 2200); }
+  if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) banner('合体技「' + C.name + '」！<small>' + C.text + (+d.m > 1 && !C.heal ? '（秘宝の力で威力' + (+d.m) + '倍）' : '') + '</small>', 2200); }
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
 
@@ -402,7 +402,7 @@ function stepEnemies(dt, now) {
     if (e.burnUntil && e.shield > 0) e.burnNext = Math.max(e.burnNext, now + 1000);   // (no burning through the barrier)
     if (e.burnUntil && now >= e.burnNext) {   // 黒い炎: 1 a second while it burns
       if (now > e.burnUntil + 500) e.burnUntil = 0;
-      else { e.burnNext += 1000; hitEnemy(e, e.burnBy, 1, '', true, ''); if (!enemies.has(e.id)) continue; }
+      else { e.burnNext += 1000; hitEnemy(e, e.burnBy, e.burnDmg || 1, '', true, ''); if (!enemies.has(e.id)) continue; }
     }
     let mv;
     if (e.stunUntil && now < e.stunUntil) mv = { stop: true, noContact: true };   // stunned (魔王's barrier broke / 蒸気)

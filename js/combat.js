@@ -139,33 +139,35 @@ function doCombo(key, x, y, by, now) {
     for (const p of alivePlayers()) { if (!near(p, r)) continue; const s2 = stats.get(p.slot); if (s2 && s2.life < lifeMaxOf(s2)) { s2.life = Math.min(lifeMaxOf(s2), s2.life + n); healed.push(p.slot); } }
     if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed, r: r === Infinity ? 0 : r }; broadcast(m); if (SC === curScene) onHealFx(m); }
   };
+  // stronger with more treasures, just like the enemies (the same 1 + 0.35 per treasure of the strongest one here)
+  const M = typeof tierOf === 'function' ? tierOf([...stats.entries()].filter(([, st]) => (st.sc || 'island') === SC)) : 1;
   let r = 130;
   if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
     const pts = [[Math.round(x), Math.round(y)]]; let from = { x, y }; const left = [...enemies.values()].filter(e => e.sc === SC);
     for (let i = 0; i < 6 && left.length; i++) {
       left.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
       const e = left.shift(); if (Math.hypot(e.x - from.x, e.y - from.y) > 240) break;
-      pts.push([Math.round(e.x), Math.round(e.y - 10)]); hitEnemy(e, by, 4, '', true, 'combo'); from = e;
+      pts.push([Math.round(e.x), Math.round(e.y - 10)]); hitEnemy(e, by, 4 * M, '', true, 'combo'); from = e;
     }
     sendBossFx('chain', x, y, { pts }); r = 60;
   }
-  else if (key === 'fire+wind') { r = 140; for (const e of foes(r)) hitEnemy(e, by, 6, '', true, 'combo'); }
+  else if (key === 'fire+wind') { r = 140; for (const e of foes(r)) hitEnemy(e, by, 6 * M, '', true, 'combo'); }
   else if (key === 'water+wind') { r = 200; healIn(Infinity); }
-  else if (key === 'fire+thunder') { r = 120; for (const e of foes(r)) hitEnemy(e, by, 8, '', true, 'combo'); }
-  else if (key === 'thunder+water') { r = 130; for (const e of foes(r)) hitEnemy(e, by, 3, '', true, 'combo'); healIn(r); }
+  else if (key === 'fire+thunder') { r = 120; for (const e of foes(r)) hitEnemy(e, by, 8 * M, '', true, 'combo'); }
+  else if (key === 'thunder+water') { r = 130; for (const e of foes(r)) hitEnemy(e, by, 3 * M, '', true, 'combo'); healIn(r); }
   else if (key === 'fire+water') {             // 蒸気: enemies can't move for 3 s, friends can't be hurt for 2.5 s
-    r = 140; for (const e of foes(r)) { hitEnemy(e, by, 3, '', true, 'combo'); if (enemies.has(e.id) && !(e.shield > 0)) e.stunUntil = Math.max(e.stunUntil || 0, now + 3000); }
+    r = 140; for (const e of foes(r)) { hitEnemy(e, by, 3 * M, '', true, 'combo'); if (enemies.has(e.id) && !(e.shield > 0)) e.stunUntil = Math.max(e.stunUntil || 0, now + 3000); }
     for (const p of alivePlayers()) if (Math.hypot(p.x - x, (p.y - y) / .6) <= r) { const s2 = stats.get(p.slot); if (s2) s2.invUntil = Math.max(s2.invUntil, now + 2500); }
   }
-  else r = doComboLD(key, x, y, by, now, foes, near, healIn);   // the light / dark treasures' combos
-  sendBossFx('combo', x, y, { r, c: key });
+  else r = doComboLD(key, x, y, by, now, foes, near, healIn, M);   // the light / dark treasures' combos
+  sendBossFx('combo', x, y, { r, c: key, m: Math.round(M * 100) / 100 });
   syncFromStats();
 }
 // 親：光・闇の秘宝の合体技（返すのは輪の大きさ）
 let comboSeq = 0;
-function doComboLD(key, x, y, by, now, foes, near, healIn) {
+function doComboLD(key, x, y, by, now, foes, near, healIn, M) {
   const here = () => [...enemies.values()].filter(e => e.sc === SC);
-  const hit = (e, d) => { hitEnemy(e, by, d, '', true, 'combo'); return enemies.has(e.id); };   // false: it was beaten
+  const hit = (e, d) => { hitEnemy(e, by, d * M, '', true, 'combo'); return enemies.has(e.id); };   // false: it was beaten
   if (key === 'fire+light') {                 // 聖火: burn around, friends around hit harder for 6 s
     const sl = [];
     for (const e of foes(140)) hit(e, 6);
@@ -174,7 +176,7 @@ function doComboLD(key, x, y, by, now, foes, near, healIn) {
   }
   if (key === 'light+wind') {                 // 光の羽: 8 blades of light fly out
     const id = 'cb' + by + '-' + (++comboSeq) + '-' + (now | 0);
-    lightBlades({ id, slot: by, x, y, sc: SC }); sendBossFx('blades', x, y, { id, slot: by }); return 70;
+    lightBlades({ id, slot: by, x, y, sc: SC }, M); sendBossFx('blades', x, y, { id, slot: by }); return 70;
   }
   if (key === 'light+thunder') {              // 裁きの光: a pillar of light on the toughest enemy here
     const e = here().sort((a, b) => b.hp - a.hp)[0];
@@ -187,7 +189,7 @@ function doComboLD(key, x, y, by, now, foes, near, healIn) {
     return 140;
   }
   if (key === 'dark+fire') {                  // 黒い炎: 4 now, then 1 a second for 5 s
-    for (const e of foes(130)) if (hit(e, 4)) { e.burnUntil = now + 5000; e.burnNext = now + 1000; e.burnBy = by; }
+    for (const e of foes(130)) if (hit(e, 4)) { e.burnUntil = now + 5000; e.burnNext = now + 1000; e.burnBy = by; e.burnDmg = M; }
     return 130;
   }
   if (key === 'dark+wind') {                  // 闇の竜巻: pulled to the middle for 2 s
@@ -220,10 +222,11 @@ function doComboLD(key, x, y, by, now, foes, near, healIn) {
   return 130;
 }
 // 光の羽の8本の刃（親もみんなも同じものを飛ばす）
-function lightBlades(d) {
+function lightBlades(d, M) {
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    addShot({ id: d.id + ':' + i, slot: d.slot, w: 'lightblade', x: d.x + c * 8, y: d.y + s * 6, vx: c, vy: s, ch: 'combo', sc: d.sc });
+    const sh = addShot({ id: d.id + ':' + i, slot: d.slot, w: 'lightblade', x: d.x + c * 8, y: d.y + s * 6, vx: c, vy: s, ch: 'combo', sc: d.sc });
+    if (sh && M) sh.dmg *= M;                     // (the host decides the hits)
   }
 }
 // いやしの杖：祈り終わったとき、丸の中で生きている仲間（自分も）をライフ1回復
