@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ドット王国 デバッグ</title>
+<style>
+  :root { --bg: #f6f3ea; --card: #fff; --ink: #2b2a33; --muted: #6b6878; --line: #ddd6c6; --accent: #3b7ea1; --warn: #b4432f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 14px 60px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 10px; }
+  h3 { font-size: .95rem; margin: 14px 0 6px; color: var(--muted); }
+  .note { color: var(--muted); font-size: .88rem; margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .row label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  button, .btn { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: #faf8f2; color: var(--ink); cursor: pointer; text-decoration: none; }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--warn); border-color: #e6c2ba; }
+  input[type=number] { width: 70px; font: inherit; padding: 2px 6px; }
+  select { font: inherit; padding: 4px 6px; }
+  pre { background: #f3f0e6; border-radius: 6px; padding: 8px 10px; font-size: .8rem; white-space: pre-wrap; word-break: break-all; margin: 10px 0 0; }
+  .msg { color: var(--accent); font-weight: 600; min-height: 1.4em; margin: 6px 0 0; }
+  .preset button { font-size: .88rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ドット王国 デバッグ</h1>
+  <p class="note">このブラウザに保存されている「どこまで進んだか」の記録を書き換えます。ほかの人の記録には影響しません。ゲームを開いているタブがあれば、保存したあとに再読み込みしてください。<br>
+  ゲーム本体：<a href="./">./</a>（このページはゲームからはリンクしていません）</p>
+
+  <!-- ===== 新ストーリー ===== -->
+  <section class="card" id="new">
+    <h2>新ストーリー「四つの秘宝」</h2>
+    <h3>まとめて設定</h3>
+    <div class="btns preset" id="presets"></div>
+    <h3>クリアした章</h3>
+    <div class="row" id="chs"></div>
+    <h3>町の人から聞いたこと（隠れた入口・神殿の封印）</h3>
+    <div class="row" id="infos"></div>
+    <h3>その他</h3>
+    <div class="row">
+      <label><input type="checkbox" id="n-talked"> はじまりのお話を見た</label>
+      <label>天空の塔の最高 <input type="number" id="n-sky" min="0" max="999"> 階</label>
+      <label>深淵の迷宮の最高 <input type="number" id="n-under" min="0" max="999"> 階</label>
+    </div>
+    <div class="btns">
+      <button class="primary" id="n-save">この内容で保存</button>
+      <button class="danger" id="n-clear">記録を消す（最初から）</button>
+    </div>
+    <p class="msg" id="n-msg"></p>
+    <pre id="n-json"></pre>
+  </section>
+
+  <!-- ===== 旧ストーリー ===== -->
+  <section class="card" id="old">
+    <h2>旧ストーリー</h2>
+    <div class="row">
+      <label>クリアした章
+        <select id="o-cleared">
+          <option value="0">まだ</option><option value="1">第1章まで</option><option value="2">第2章まで</option>
+          <option value="3">第3章まで</option><option value="4">第4章まで</option><option value="5">全5章</option>
+        </select></label>
+      <label><input type="checkbox" id="o-talked"> 王様と話した</label>
+      <label>森で見つけたハート <input type="number" id="o-hearts" min="0" max="3"> 個</label>
+      <label><input type="checkbox" id="o-chests"> あけた宝箱を全部もどす</label>
+    </div>
+    <div class="btns">
+      <button class="primary" id="o-save">この内容で保存</button>
+      <button class="danger" id="o-clear">記録を消す（最初から）</button>
+    </div>
+    <p class="msg" id="o-msg"></p>
+    <pre id="o-json"></pre>
+  </section>
+
+  <!-- ===== すぐ始める ===== -->
+  <section class="card" id="start">
+    <h2>好きな場所から始める</h2>
+    <p class="note">ここで決めてからゲームを開き、キャラを選んで<strong>自分で部屋を作る</strong>と、決めた場所から始まります（このタブの中だけ有効。タブを閉じると消えます）。人の部屋に入ったときは使われません。</p>
+    <div class="row">
+      <label>ストーリー
+        <select id="s-sid"><option value="new">新ストーリー</option><option value="old">旧ストーリー</option></select></label>
+      <label>始める場所 <select id="s-start"></select></label>
+      <label><input type="checkbox" id="s-god"> 無敵（自分だけ。部屋を作った人のみ）</label>
+    </div>
+    <div class="btns">
+      <a class="btn primary" id="s-go" href="./">この設定でゲームを開く</a>
+      <button id="s-off">設定を解除</button>
+    </div>
+    <p class="msg" id="s-msg"></p>
+  </section>
+</main>
+
+<script>
+// ゲームと同じ保存場所（js/story-data.js・js/story2-data.js の SAVE_KEY）
+const KEY_NEW = 'dotwalk_story_new_v1', KEY_OLD = 'dotwalk_story_v1', KEY_DEBUG = 'dotwalk_debug';
+const $ = id => document.getElementById(id);
+const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const blank = () => ({ v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [], tower: { sky: 0, under: 0 } });
+const flash = (id, t) => { $(id).textContent = t; setTimeout(() => { if ($(id).textContent === t) $(id).textContent = ''; }, 3000); };
+
+// ---- 新ストーリー ----
+// 章の印（ゲームの hasCh：章 ch のクリアは 1 << (ch - 1)）
+const CHS = [[1, '序章（城の防衛戦）'], [2, '炎の秘宝'], [3, '風の秘宝'], [4, '雷の秘宝'], [5, '水の秘宝'], [6, '魔王（クリア後が解放）'], [7, '光の秘宝'], [8, '闇の秘宝']];
+const INFOS = [['fire', '溶岩洞の入口'], ['wind', '風の山道の入口'], ['thunder', '時計塔の地下'], ['water', '滝の裏の洞窟'], ['light', '光の神殿の封印'], ['dark', '闇の神殿の封印']];
+const PRESETS = [
+  ['最初から', [], [], false],
+  ['序章クリア', [1], [], true],
+  ['炎の秘宝まで', [1, 2], ['fire'], true],
+  ['秘宝4つ（魔王の前）', [1, 2, 3, 4, 5], ['fire', 'wind', 'thunder', 'water'], true],
+  ['魔王クリア（クリア後）', [1, 2, 3, 4, 5, 6], ['fire', 'wind', 'thunder', 'water'], true],
+  ['クリア後・神殿の封印もとく', [1, 2, 3, 4, 5, 6], ['fire', 'wind', 'thunder', 'water', 'light', 'dark'], true],
+  ['全部（光・闇の秘宝まで）', [1, 2, 3, 4, 5, 6, 7, 8], ['fire', 'wind', 'thunder', 'water', 'light', 'dark'], true],
+];
+for (const [ch, name] of CHS) $('chs').insertAdjacentHTML('beforeend', `<label><input type="checkbox" data-ch="${ch}"> ${name}</label>`);
+for (const [k, name] of INFOS) $('infos').insertAdjacentHTML('beforeend', `<label><input type="checkbox" data-info="${k}"> ${name}</label>`);
+PRESETS.forEach(([name, chs, infos, talked], i) => {
+  const b = document.createElement('button'); b.textContent = name;
+  b.addEventListener('click', () => { fillNew({ ...readNew(), cleared: chs.reduce((c, ch) => c | (1 << (ch - 1)), 0), info: infos, talked }); flash('n-msg', '「' + name + '」にしました。「この内容で保存」で保存されます'); });
+  $('presets').append(b);
+});
+function readNew() { const v = read(KEY_NEW); return { ...blank(), ...(v && typeof v === 'object' ? v : {}), tower: { sky: 0, under: 0, ...((v && v.tower) || {}) } }; }
+function fillNew(v) {
+  document.querySelectorAll('[data-ch]').forEach(el => { el.checked = !!(v.cleared & (1 << (el.dataset.ch - 1))); });
+  document.querySelectorAll('[data-info]').forEach(el => { el.checked = (v.info || []).includes(el.dataset.info); });
+  $('n-talked').checked = !!v.talked; $('n-sky').value = v.tower.sky | 0; $('n-under').value = v.tower.under | 0;
+}
+function showNew() { $('n-json').textContent = '保存されている内容：' + (localStorage.getItem(KEY_NEW) || '（なし）'); }
+$('n-save').addEventListener('click', () => {
+  const v = readNew();
+  v.cleared = 0; document.querySelectorAll('[data-ch]').forEach(el => { if (el.checked) v.cleared |= 1 << (el.dataset.ch - 1); });
+  v.info = [...document.querySelectorAll('[data-info]')].filter(el => el.checked).map(el => el.dataset.info);
+  v.talked = $('n-talked').checked; v.tower = { sky: Math.max(0, $('n-sky').value | 0), under: Math.max(0, $('n-under').value | 0) };
+  localStorage.setItem(KEY_NEW, JSON.stringify(v)); showNew(); flash('n-msg', '保存しました');
+});
+$('n-clear').addEventListener('click', () => { if (!confirm('新ストーリーの記録を消しますか？')) return; localStorage.removeItem(KEY_NEW); fillNew(readNew()); showNew(); flash('n-msg', '消しました'); });
+
+// ---- 旧ストーリー ----
+function readOld() { const v = read(KEY_OLD); return { ...blank(), ...(v && typeof v === 'object' ? v : {}) }; }
+function fillOld(v) { $('o-cleared').value = String(Math.max(0, Math.min(5, v.cleared | 0))); $('o-talked').checked = !!v.talked; $('o-hearts').value = v.hearts | 0; $('o-chests').checked = false; }
+function showOld() { $('o-json').textContent = '保存されている内容：' + (localStorage.getItem(KEY_OLD) || '（なし）'); }
+$('o-save').addEventListener('click', () => {
+  const v = readOld(); v.v = 2;
+  v.cleared = $('o-cleared').value | 0; v.talked = $('o-talked').checked; v.hearts = Math.max(0, Math.min(3, $('o-hearts').value | 0));
+  if ($('o-chests').checked) v.chests = [];
+  localStorage.setItem(KEY_OLD, JSON.stringify(v)); fillOld(v); showOld(); flash('o-msg', '保存しました');
+});
+$('o-clear').addEventListener('click', () => { if (!confirm('旧ストーリーの記録を消しますか？')) return; localStorage.removeItem(KEY_OLD); fillOld(readOld()); showOld(); flash('o-msg', '消しました'); });
+
+// ---- 好きな場所から始める ----
+const PLACES = {
+  new: [['', '（ふつうにお城から）'], ['castle2', 'お城'], ['k0', '城の広場'],
+        ['fv', '炎の町'], ['fd', '溶岩洞'], ['fdb', '炎の神殿（ボス）'], ['wv', '風の村'], ['wd', '風の山道'], ['wdb', '風の神殿（ボス）'],
+        ['tv', '雷の町'], ['td', '雷の遺跡'], ['tdb', '遺跡の奥（ボス）'], ['av', '水の町'], ['ad', '滝の裏の洞窟'], ['adb', '水の神殿（ボス）'],
+        ['dc', '魔王の城'], ['dcb', '玉座の間（魔王）'], ['sky', '空の島'], ['skyT', '天空の塔'], ['skyR', '光の神殿（守護者）'],
+        ['under', '地下の古代都市'], ['underT', '深淵の迷宮'], ['underR', '闇の神殿（守護者）']],
+  old: [['', '（ふつうにお城から）'], ['castle', 'お城'], ['v1', 'はじまりの村'], ['f1', '草原'], ['h1', 'スライムの丘'], ['h1m', 'オーガのねぐら'],
+        ['f2', '迷いの森'], ['f2b', 'ゴブリンの巣'], ['f2m', '森の奥の広場'], ['t1', 'ひだまり町'], ['v2', 'もりかげ村'], ['v3', 'はかもり村'],
+        ['f3', '墓地'], ['f3m', '墓地の奥'], ['f4', '魔王城'], ['f4m', '魔王城の地下']],
+};
+function fillPlaces(keep) {
+  const sid = $('s-sid').value, sel = $('s-start'); sel.replaceChildren();
+  for (const [v, t] of PLACES[sid]) sel.add(new Option(t, v));
+  if (keep) sel.value = keep;
+}
+function readDebug() { try { return JSON.parse(sessionStorage.getItem(KEY_DEBUG) || 'null') || {}; } catch (e) { return {}; } }
+function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ sid: $('s-sid').value, start: $('s-start').value, god: $('s-god').checked })); }
+$('s-sid').addEventListener('change', () => { fillPlaces(''); writeDebug(); });
+$('s-start').addEventListener('change', writeDebug);
+$('s-god').addEventListener('change', writeDebug);
+$('s-go').addEventListener('click', writeDebug);
+$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); $('s-sid').value = 'new'; fillPlaces(''); $('s-god').checked = false; flash('s-msg', '解除しました'); });
+
+// 最初の表示
+fillNew(readNew()); showNew(); fillOld(readOld()); showOld();
+{ const D = readDebug(); $('s-sid').value = D.sid === 'old' ? 'old' : 'new'; fillPlaces(D.start || ''); $('s-god').checked = !!D.god; }
+addEventListener('storage', () => { fillNew(readNew()); showNew(); fillOld(readOld()); showOld(); });   // changed by the game in another tab
+</script>
+</body>
+</html>

@@ -83,6 +83,21 @@ function renderSaveInfo() {
     el.append(line);
   }
 }
+// ---- デバッグページ（debug.html）からの指定 ---------------------------
+// sessionStorage の dotwalk_debug：{ sid: 'new' | 'old', start: 始める場所, god: 無敵 }。このタブで部屋を作ったときだけ使う
+function debugOpts() { try { return JSON.parse(sessionStorage.getItem('dotwalk_debug') || 'null') || {}; } catch (e) { return {}; } }
+let DEBUG = {};                         // what debug.html asked for, read when this tab makes a room
+function applyDebug(m, sid) {
+  const D = DEBUG = debugOpts();
+  if (D.god) toast('デバッグ：無敵');
+  if (m !== 'story' || !D.start || D.sid !== sid || !SCENES[D.start] || D.start === curScene) return;
+  setTimeout(() => {
+    dlgQueue = []; for (let i = 0; i < 12 && dlgOpen; i++) nextLine();
+    if (!save.talked) { save.talked = true; writeSave(); }
+    goTo(D.start, START_SC);
+    toast('デバッグ：' + (PLACE_NAME[D.start] || D.start) + 'から開始');
+  }, 500);
+}
 // 部屋を作る（自分が親）。mode: pvp=対戦 / coop=協力 / story=ストーリー（sid: 'new' 四つの秘宝 / 'old' 旧ストーリー）
 function createRoom(tries, m, sid) {
   if (m === 'story') useStory(sid);
@@ -105,6 +120,7 @@ function createRoom(tries, m, sid) {
     resetGame();
     p.on('connection', onHostConnection);
     enterPlay();
+    applyDebug(m, sid);
   });
   p.on('error', err => {
     if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m, sid); return; }
@@ -196,6 +212,7 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
+  DEBUG = {};
   $('theend').hidden = true;
   const p = peer;
   peer = null; hostConn = null; isHost = false;

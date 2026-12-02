@@ -157,6 +157,7 @@ function netTick() {
       });
     }
     stepAuras(now);
+    if (DEBUG.god) { const st = stats.get(me.slot); if (st) { st.invUntil = now + 2000; if (st.down) { st.down = false; st.life = lifeMaxOf(st); } } }   // debug: invincible (debug.html)
     if (mode === 'coop') withMap('island', () => stepWaves(now));
     else if (mode === 'story') stepAreas(now);
     syncFromStats();
