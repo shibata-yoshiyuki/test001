@@ -52,7 +52,6 @@ function fire(aimX, aimY, held) {
   if (mode === 'story' && safePlace()) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages
   const now = performance.now();
   me.w = charWeapon(me.c);
-  const W = WEAPONS[me.w];
   if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w)) return;
   const charging = relicMode() && me.relic;   // a treasure on the weapon: hold to charge, no auto-fire
   if (held && charging) return;

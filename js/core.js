@@ -48,7 +48,7 @@ const me = { c: 0, x: WORLD_W / 2, y: WORLD_H / 2, dir: 'down', m: false, t: 0, 
 const shots = new Map();           // id -> shot  (x,y = point on the ground; drawn 12px higher)
 let fx = [];                       // melee / slam effects
 const pickups = new Map();         // id -> {id, w, x, y}
-let pickSeq = 0, nextPickSpawn = 0, nextItemSpawn = 0;
+let pickSeq = 0, nextItemSpawn = 0;
 let sparks = [];                   // hit effects
 let shotSeq = 0, atkHeld = false;
 const stats = new Map();           // host only: slot -> {life, invUntil, down, downUntil, ko}

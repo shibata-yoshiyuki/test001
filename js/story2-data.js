@@ -6,7 +6,7 @@
 // ================================================================================================
 const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {
-  KINGDOM: 'ドット王国', LAST_CH: 6,      // 1 = 序章 (castle defense); 2-5 = the four treasures; 6 = 魔王城 (7 光 / 8 闇: after the story)
+  LAST_CH: 6,      // 1 = 序章 (castle defense); 2-5 = the four treasures; 6 = 魔王城 (7 光 / 8 闇: after the story)
   CH: {
     1: { title: '城の防衛戦', place: '城の広場',
       intro: [{ n: '兵士', t: '魔王の手下だ！ 東西南北の門から攻めてくるぞ、城を守れ！' }],
@@ -311,5 +311,5 @@ Object.assign(NPC_DEFS, {
 });
 
 // ---- ゲームが使う章の設定と記録 ------------------------------------------
-const { KINGDOM, LAST_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, SAVE_KEY, CH_PLACE, START_SC, HUB } = STORY_NEW;
+const { LAST_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, SAVE_KEY, CH_PLACE, START_SC, HUB } = STORY_NEW;
 let save = loadSave();

@@ -506,7 +506,7 @@ function onPvpEnd(d) {
   clearTimeout(pvp.endTimer); pvp.endTimer = setTimeout(() => endRoom('対戦が終わりました'), isHost ? 16000 : 15000);   // (the host closes the room last)
 }
 function reviveAll(now) {            // players downed in this place (SC) come back
-  for (const [slot, st] of stats) if (st.down && (st.sc || 'island') === SC) st.downUntil = now;
+  for (const st of stats.values()) if (st.down && (st.sc || 'island') === SC) st.downUntil = now;
 }
 function stepWaves(now) {        // host, co-op only
   const nPlayers = stats.size;

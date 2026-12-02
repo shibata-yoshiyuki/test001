@@ -329,7 +329,6 @@ function storyUI(g) {
     if (arrived) {
       banner(place, 1800);
       if (g.sc === START_SC && !save.talked) say(STORY_NEW.OPENING, () => { save.talked = true; writeSave(); toast('下の扉から城の広場へ出よう'); });   // the story begins
-      else if (g.sc === START_SC && !save.talked) toast('王様に近づいて「はなす」を押してみよう');
       else if (SCENES[g.sc] && SCENES[g.sc].village) toast('村の人に話しかけると、冒険のヒントが聞けるかも');
       else if (SCENES[g.sc] && SCENES[g.sc].arriveMsg) toast(SCENES[g.sc].arriveMsg);
       else if (AREA_KIND[g.sc] === 'maze') toast('敵がどんどんわいてくる。奥の出口を目指そう');

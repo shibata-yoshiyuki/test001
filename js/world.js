@@ -367,7 +367,7 @@ function buildHall(S, paint) {      // the castle throne room (story start)
   KING = { x: cx * TILE, y: 5 * TILE + 14 };
   DOOR = { x: cx * TILE, y: (h - 2) * TILE + 6 };
   PORTAL = null;
-  const out = S.out || 'v1';
+  const out = S.out || 'k0';
   EXITS.push({ x0: (cx - 1) * TILE, y0: (h - 2) * TILE + 2, x1: (cx + 1) * TILE, y1: h * TILE, to: out, need: 0, side: 's' });
   ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h / 2 + 1) * TILE };   // a new game starts in the middle of the hall (facing the king)
   ENTS.portal = ENTS.portal4 = { x: cx * TILE, y: 9 * TILE };
