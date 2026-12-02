@@ -72,6 +72,7 @@ function onBossFx(d) {
   if (d.k === 'rage') toast((storyId === 'new' && mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
+  if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
   if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) banner('合体技「' + C.name + '」！<small>' + C.text + '</small>', 2200); }
   if (d.k === 'wake') toast('番人が目を覚ました！ 倒すとケーキとメロンソーダを落とす');
 }
@@ -398,8 +399,17 @@ function stepEnemies(dt, now) {
     let tgt = null, best = 1e9;
     for (const p of ps) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < best) { best = d; tgt = p; } }
     const ux = tgt ? (tgt.x - e.x) / (best || 1) : 0, uy = tgt ? (tgt.y - e.y) / (best || 1) : 0;
+    if (e.burnUntil && e.shield > 0) e.burnNext = Math.max(e.burnNext, now + 1000);   // (no burning through the barrier)
+    if (e.burnUntil && now >= e.burnNext) {   // 黒い炎: 1 a second while it burns
+      if (now > e.burnUntil + 500) e.burnUntil = 0;
+      else { e.burnNext += 1000; hitEnemy(e, e.burnBy, 1, '', true, ''); if (!enemies.has(e.id)) continue; }
+    }
     let mv;
     if (e.stunUntil && now < e.stunUntil) mv = { stop: true, noContact: true };   // stunned (魔王's barrier broke / 蒸気)
+    else if (e.pullUntil > now && !(e.shield > 0) && Math.hypot(e.pullX - e.x, e.pullY - e.y) > 8) {   // 闇の竜巻: pulled to the middle (bosses slowly)
+      const d = Math.hypot(e.pullX - e.x, e.pullY - e.y);
+      mv = { vx: (e.pullX - e.x) / d, vy: (e.pullY - e.y) / d, spd: e.boss ? 45 : 110, pull: true, noContact: true };
+    }
     else if (e.boss) mv = bossStep(e, T, dt * (e.haste || 1), now, tgt, best, ux, uy, ps);   // (haste: the tower's bosses attack more often)
     else if (T.mid) mv = midStep(e, T, dt, now, tgt, best, ux, uy, ps);
     else if (tgt) {
@@ -417,7 +427,7 @@ function stepEnemies(dt, now) {
     }
     if (!mv.stop) {
       let vx = mv.vx, vy = mv.vy;
-      if (!mv.dash) for (const o of list) {        // don't pile up
+      if (!mv.dash && !mv.pull) for (const o of list) {        // don't pile up
         if (o === e || !enemies.has(o.id)) continue;
         const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
         if (d > 0 && d < 12) { vx += dx / d * .8; vy += dy / d * .8; }
@@ -504,12 +514,12 @@ function gameOut() {
   return { m: 'coop', w: game.wave, ph: game.phase, t: Math.max(0, Math.ceil((game.until - performance.now()) / 1000)), left: game.queue.length + enemies.size, bn: game.bossName || '', res: game.phase === 'win' ? game.result : '' };
 }
 // 敵の一覧を送る形に（その場所の分だけ）
-function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.aggro ? 1 : 0, e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0]); }
+function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.aggro ? 1 : 0, e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies
   const next = new Map();
-  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, aggro, shield, stun, weak] of list) {
+  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, aggro, shield, stun, weak, burn] of list) {
     const prev = enemies.get(id);
-    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, aggro: !!aggro, shield: shield | 0, stun: !!stun, weak: !!weak, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
+    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, aggro: !!aggro, shield: shield | 0, stun: !!stun, weak: !!weak, burn: !!burn, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
   }
   enemies = next;
 }

@@ -130,6 +130,18 @@ const COMBOS = {
   'fire+thunder': { name: '爆雷',     col: '255, 210, 80',  text: '大爆発' },
   'thunder+water':{ name: '恵みの雨', col: '120, 190, 255', text: 'まわりの敵に雷、仲間はライフ＋1' },
   'fire+water':   { name: '蒸気',     col: '230, 230, 240', text: 'まわりの敵が3秒動けなくなり、仲間は2.5秒無敵' },
+  // 光：仲間を強くする・助ける
+  'fire+light':   { name: '聖火',     col: '255, 200, 110', text: 'まわりの敵を焼き、仲間は6秒間 攻撃1.5倍' },
+  'light+wind':   { name: '光の羽',   col: '255, 248, 200', text: '8方向に光の刃が飛ぶ' },
+  'light+thunder':{ name: '裁きの光', col: '255, 255, 225', text: 'いちばん強い敵に光の柱が落ちる' },
+  'light+water':  { name: '聖なる泉', col: '190, 235, 255', text: 'まわりの仲間のライフ＋2、倒れた仲間も起き上がる' },
+  // 闇：敵を弱らせる・吸い取る
+  'dark+fire':    { name: '黒い炎',   col: '150, 70, 170',  text: 'まわりの敵が5秒間 燃え続ける' },
+  'dark+wind':    { name: '闇の竜巻', col: '120, 85, 195',  text: 'まわりの敵をまん中へ吸い寄せる' },
+  'dark+thunder': { name: '呪いの雷', col: '170, 110, 255', text: '雷が飛びうつり、当たった敵は弱る' },
+  'dark+water':   { name: '命の吸収', col: '210, 90, 150',  text: '敵から吸い取った命で、仲間を回復' },
+  // 光と闇
+  'dark+light':   { name: '黄昏',     col: '235, 175, 255', text: 'バリアも打ち砕く、最強の一撃' },
 };                // how long to hold the attack button for a charged attack
 Object.assign(THEMES, {
   wind:    { g: ['#6a9a58', '#669554'], sp: ['#7cae68', '#58864a'], deco: 'flowers', b: '#dccb94', bs: ['#cbb87e', '#ebdcae'], deep: '#3d6b3a', shal: '#3f8fb0', foam: '#d7eef5', wave: null, shadow: 'rgba(20, 40, 18, .3)' },

@@ -205,6 +205,11 @@ function drawEnemy(e, x, y, now) {
     for (let i = 0; i < 4; i++) { const q = (now / 600 + i / 4) % 1; ctx.fillRect(Math.round(x - w * .3 + i * w * .2), Math.round(y - q * h), 2, 4); }
     ctx.restore();
   }
+  if (e.burn || (isHost && e.burnUntil > now)) {   // 黒い炎: dark flames flicker on it
+    ctx.save();
+    for (let i = 0; i < 5; i++) { const q = (now / 380 + i / 5) % 1, fx_ = Math.round(x - w * .35 + i * w * .17 + Math.sin(now / 90 + i) * 2); ctx.globalAlpha = .8 * (1 - q); ctx.fillStyle = i % 2 ? '#8a3cc8' : '#2a1238'; ctx.fillRect(fx_, Math.round(y - h * .2 - q * h * .7), 3, 5); }
+    ctx.restore();
+  }
   if (e.stun || (isHost && e.stunUntil && now < e.stunUntil)) {   // stunned: stars over the head
     for (let i = 0; i < 4; i++) { const a = now / 180 + i * 1.6; ctx.fillStyle = '#fff46b'; ctx.fillRect(Math.round(x + Math.cos(a) * w * .35), Math.round(y - h - 4 + Math.sin(a) * 4), 3, 3); }
   }
@@ -413,6 +418,12 @@ function frame(now) {
         ctx.globalAlpha = 1; ctx.fillStyle = '#ffe9a8'; ctx.beginPath(); ctx.arc(sx, sy - 12, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         if (sh.proj !== 'arrow' && sh.proj !== 'axe') continue;
       }
+      if (sh.proj === 'light') {                    // 光の羽: a glowing blade of light
+        ctx.save(); ctx.translate(sx, sy - 12); ctx.rotate(ang);
+        ctx.globalAlpha = .45; ctx.fillStyle = '#fff3a8'; ctx.beginPath(); ctx.ellipse(-3, 0, 11, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1; ctx.fillStyle = '#ffe36a'; ctx.fillRect(-6, -3, 10, 6); ctx.fillStyle = '#ffffff'; ctx.fillRect(-4, -1, 9, 2);
+        ctx.restore(); continue;
+      }
       if (sh.proj === 'rocket') {
         ctx.save(); ctx.translate(sx, sy - 12); ctx.rotate(ang);
         ctx.fillStyle = (now / 60 | 0) % 2 ? '#ffd34a' : '#ff6a2a'; ctx.fillRect(-9, -2, 4, 4); ctx.fillRect(-12, -1, 3, 2);   // flame
@@ -439,7 +450,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850, equip: 800 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850, equip: 800, pillar: 700, vortex: 2000 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -475,8 +486,20 @@ function frame(now) {
         ctx.globalAlpha = 1 - p; ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore(); continue;
       }
-      if (b.k === 'chain' && b.pts) {             // 嵐: a bolt from enemy to enemy
-        const p = (now - b.t) / 550; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#eaffff'; ctx.lineWidth = 2; ctx.beginPath();
+      if (b.k === 'pillar') {                     // 裁きの光: a pillar of light falls from the sky
+        const p = (now - b.t) / 700, wd = 26 * (p < .25 ? p / .25 : 1 - (p - .25) / .75 * .6);
+        ctx.save(); ctx.globalAlpha = (1 - p) * .55; ctx.fillStyle = '#fff6c0'; ctx.fillRect(Math.round(b.x - wd), b.y - 400, Math.round(wd * 2), 400);
+        ctx.globalAlpha = 1 - p; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(b.x - wd * .35), b.y - 400, Math.round(wd * .7), 400);
+        ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(b.x, b.y, 20 + 30 * p, (20 + 30 * p) * .5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore(); continue;
+      }
+      if (b.k === 'vortex') {                     // 闇の竜巻: dark wind turning in to the middle
+        const p = (now - b.t) / 2000; ctx.save(); ctx.globalAlpha = .75 * (1 - p * p);
+        for (let i = 0; i < 18; i++) { const q = ((now / 700 + i / 18) % 1), a = i / 18 * Math.PI * 2 + now / 220, rr = (b.r || 180) * (1 - q); ctx.fillStyle = i % 3 ? '#7a55c3' : '#2a1640'; ctx.fillRect(Math.round(b.x + Math.cos(a) * rr) - 2, Math.round(b.y - 10 + Math.sin(a) * rr * .65) - 2, 4, 4); }
+        ctx.restore(); continue;
+      }
+      if (b.k === 'chain' && b.pts) {             // 嵐 / 呪いの雷: a bolt from enemy to enemy
+        const p = (now - b.t) / 550; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = b.c === 'dark' ? '#c9a0ff' : '#eaffff'; ctx.lineWidth = 2; ctx.beginPath();
         b.pts.forEach(([px, py], i) => { const jx = px + (i ? Math.sin(now / 30 + i) * 3 : 0), jy = py - 12; if (i) ctx.lineTo(jx, jy); else ctx.moveTo(jx, jy); }); ctx.stroke(); ctx.restore(); continue;
       }
       if (b.k === 'shieldbreak') {                // the barrier shatters

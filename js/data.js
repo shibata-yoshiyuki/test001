@@ -27,6 +27,7 @@ const WEAPONS = {
   // ロケット砲（ロケットランチャー）：少し先まで飛んで（敵・木に当たるか、届ききったら）爆発。爆発のまわりの敵全部に当たる
   rocket: { name: 'ロケット砲', icon: 'knife',             kind: 'shot', spd: 175, rng: 112, cd: 1100, dmg: 3, proj: 'rocket', blast: 34 },
   // いやしの杖：ピンクの弾を撃つ。持っているキャラは、近くの仲間（自分も）のライフを10秒ごとに1回復する（CHAR_STATS の aura）
+  lightblade: { name: '光の刃', icon: 'knife', kind: 'shot', spd: 200, rng: 230, cd: 0, dmg: 4, pierce: true, proj: 'light' },   // only from the combo 光の羽
   windblade: { name: '風の刃', icon: 'knife', kind: 'shot', spd: 190, rng: 210, cd: 0, dmg: 2, pierce: true, proj: 'wind' },   // only from a charged attack with the wind treasure
   heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
 };
