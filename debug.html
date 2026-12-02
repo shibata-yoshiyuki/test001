@@ -34,9 +34,9 @@
   <p class="note">このブラウザに保存されている「どこまで進んだか」の記録を書き換えます。ほかの人の記録には影響しません。ゲームを開いているタブがあれば、保存したあとに再読み込みしてください。<br>
   ゲーム本体：<a href="./">./</a>（このページはゲームからはリンクしていません）</p>
 
-  <!-- ===== 新ストーリー ===== -->
+  <!-- ===== ストーリー ===== -->
   <section class="card" id="new">
-    <h2>新ストーリー「四つの秘宝」</h2>
+    <h2>ストーリー「四つの秘宝」</h2>
     <h3>まとめて設定</h3>
     <div class="btns preset" id="presets"></div>
     <h3>クリアした章</h3>
@@ -60,6 +60,7 @@
   <!-- ===== 旧ストーリー ===== -->
   <section class="card" id="old">
     <h2>旧ストーリー</h2>
+    <p class="note">ふだんのロビーには出ません。下の「好きな場所から始める」で旧ストーリーを選んでゲームを開くと、そのタブのロビーに「旧ストーリーで作る」が出ます。</p>
     <div class="row">
       <label>クリアした章
         <select id="o-cleared">
@@ -84,7 +85,7 @@
     <p class="note">ここで決めてからゲームを開き、キャラを選んで<strong>自分で部屋を作る</strong>と、決めた場所から始まります（このタブの中だけ有効。タブを閉じると消えます）。人の部屋に入ったときは使われません。</p>
     <div class="row">
       <label>ストーリー
-        <select id="s-sid"><option value="new">新ストーリー</option><option value="old">旧ストーリー</option></select></label>
+        <select id="s-sid"><option value="new">ストーリー</option><option value="old">旧ストーリー</option></select></label>
       <label>始める場所 <select id="s-start"></select></label>
       <label><input type="checkbox" id="s-god"> 無敵（自分だけ。部屋を作った人のみ）</label>
     </div>
@@ -104,7 +105,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); 
 const blank = () => ({ v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [], tower: { sky: 0, under: 0 } });
 const flash = (id, t) => { $(id).textContent = t; setTimeout(() => { if ($(id).textContent === t) $(id).textContent = ''; }, 3000); };
 
-// ---- 新ストーリー ----
+// ---- ストーリー ----
 // 章の印（ゲームの hasCh：章 ch のクリアは 1 << (ch - 1)）
 const CHS = [[1, '序章（城の防衛戦）'], [2, '炎の秘宝'], [3, '風の秘宝'], [4, '雷の秘宝'], [5, '水の秘宝'], [6, '魔王（クリア後が解放）'], [7, '光の秘宝'], [8, '闇の秘宝']];
 const INFOS = [['fire', '溶岩洞の入口'], ['wind', '風の山道の入口'], ['thunder', '時計塔の地下'], ['water', '滝の裏の洞窟'], ['light', '光の神殿の封印'], ['dark', '闇の神殿の封印']];
@@ -138,7 +139,7 @@ $('n-save').addEventListener('click', () => {
   v.talked = $('n-talked').checked; v.tower = { sky: Math.max(0, $('n-sky').value | 0), under: Math.max(0, $('n-under').value | 0) };
   localStorage.setItem(KEY_NEW, JSON.stringify(v)); showNew(); flash('n-msg', '保存しました');
 });
-$('n-clear').addEventListener('click', () => { if (!confirm('新ストーリーの記録を消しますか？')) return; localStorage.removeItem(KEY_NEW); fillNew(readNew()); showNew(); flash('n-msg', '消しました'); });
+$('n-clear').addEventListener('click', () => { if (!confirm('ストーリーの記録を消しますか？')) return; localStorage.removeItem(KEY_NEW); fillNew(readNew()); showNew(); flash('n-msg', '消しました'); });
 
 // ---- 旧ストーリー ----
 function readOld() { const v = read(KEY_OLD); return { ...blank(), ...(v && typeof v === 'object' ? v : {}) }; }

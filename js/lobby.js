@@ -60,11 +60,14 @@ $('create').addEventListener('click', () => createRoom(0, 'pvp'));
 $('create-coop').addEventListener('click', () => createRoom(0, 'coop'));
 $('create-story').addEventListener('click', () => createRoom(0, 'story', 'old'));
 $('create-story2').addEventListener('click', () => createRoom(0, 'story', 'new'));
+// 旧ストーリーはふだんは出さない（debug.html で「旧ストーリー」を選んだタブだけ）
+function oldStoryOn() { return debugOpts().sid === 'old'; }
+$('create-story').hidden = !oldStoryOn();
 // ロビーに出すストーリーの進み具合と「記録を消す」
 function renderSaveInfo() {
   const el = $('story-save'); if (!el) return;
   el.replaceChildren();
-  for (const [id, D, label] of [['new', STORY_NEW, '新ストーリー（四つの秘宝）'], ['old', STORY_OLD, '旧ストーリー']]) {
+  for (const [id, D, label] of [['new', STORY_NEW, 'ストーリー（四つの秘宝）'], ...(oldStoryOn() ? [['old', STORY_OLD, '旧ストーリー']] : [])]) {
     let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
     const c = v && v.v === 2 ? v.cleared | 0 : v ? 1 : 0;
     const line = document.createElement('span'); line.style.display = 'block';

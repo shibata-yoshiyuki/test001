@@ -438,7 +438,7 @@ function showTheEnd() {
       for (const [t, c] of [['炎', '#ff8a3a'], ['風', '#4fd08a'], ['雷', '#ffd84a'], ['水', '#5aa8ff']]) { const s = document.createElement('span'); s.textContent = t; s.style.color = c; p.append(s); } return p; })()] : []),
     line('遊んでくれて、ありがとう！', 'te-h'),
     line('冒険はこれからも続けられます。'),
-    line(storyId === 'new' ? 'クリア後のお楽しみ：空の塔と、地の底の迷宮（準備中）' : '新ストーリー「四つの秘宝」もどうぞ'));
+    ...(storyId === 'new' ? [line('クリア後のお楽しみ：空の島と、地下の古代都市')] : []));
   [...roll.children].forEach((p, i) => { p.style.animationDelay = (1.4 + i * .25).toFixed(2) + 's'; });   // the roll comes in line by line
   el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
 }
