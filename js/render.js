@@ -363,6 +363,7 @@ function frame(now) {
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
       $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
+      $('cbook').hidden = !(mode === 'story' && storyId === 'new');   // the combo book
       { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
         b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +

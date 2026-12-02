@@ -221,6 +221,10 @@ function onStoryClear(d) {
     setTimeout(() => banner('4つの秘宝がそろった！<small>海に橋がかかった。城の広場の北東から、魔王の城へ渡れる</small>', 6000), 4500);
     if (curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }
   }
+  if (storyId === 'new' && ch >= 2 && ch <= 5 && relicCount(save.cleared) === 2 && !save.combos.length)   // the second treasure: combos are possible now
+    afterTalk(() => setTimeout(() => banner('ヒント：合体技<small>仲間とちがう秘宝を付けて、近くでいっしょにため攻撃！<br>見つけた合体技は、右下の「合体技」ボタンで見られる</small>', 7000), 4500));
+  if (storyId === 'new' && (ch === 7 || ch === 8))
+    afterTalk(() => setTimeout(() => banner('ヒント：' + (ch === 7 ? '光' : '闇') + 'の合体技<small>' + (ch === 7 ? '光' : '闇') + 'の秘宝も、ほかの秘宝と合わせると新しい合体技になる</small>', 6000), 4500));
   toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch === KEY_CH ? ' 魔王城への入り口がわかった！' : ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
 }
 // 部屋の進み具合：部屋にいる全員の「序章・秘宝・魔王・光・闇のクリア」を合わせたもの。同じ部屋にいる間だけ、自分の記録になくても
@@ -250,6 +254,35 @@ function onRelicShare(d) {
   const sub = [got.length ? got.map(k => RELICS[k].name).join('・') + ' を使える' : '', end].filter(Boolean).join('<br>');
   afterTalk(() => { if (sub) banner('この部屋にいる間、仲間の力を借りられる！<small>' + sub + '</small>', 5000); else toast('この部屋にいる間は、仲間と同じところまで行けます'); });
 }
+// ---- 合体技図鑑 ----------------------------------------------------
+// 合体技を見た（同じ場所にいた人みんな）：はじめてなら図鑑に記録
+function comboFound(key) {
+  if (storyId !== 'new' || mode !== 'story' || !COMBOS[key]) return;
+  save.combos = save.combos || [];
+  if (save.combos.includes(key)) return;
+  save.combos.push(key); writeSave();
+  setTimeout(() => toast('合体技図鑑に「' + COMBOS[key].name + '」が加わった！（' + save.combos.filter(k => COMBOS[k]).length + '／' + Object.keys(COMBOS).length + '）'), 2300);
+  if (!$('cbook-panel').hidden) renderComboBook();
+}
+// 図鑑の中身（まだのものは「？？？」。組み合わせは見せて、ためすヒントにする）
+const RELIC_CSS = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };
+function renderComboBook() {
+  const got = new Set(save.combos || []), keys = Object.keys(COMBOS);
+  const chip = k => '<span class="cb-r" style="background:' + RELIC_CSS[k] + (k === 'light' ? ';color:#5a4a00' : '') + '">' + RELICS[k].short + '</span>';
+  $('cbook-count').textContent = '見つけた合体技 ' + keys.filter(k => got.has(k)).length + '／' + keys.length;
+  $('cbook-list').innerHTML = keys.map(k => {
+    const C = COMBOS[k], [a, b] = k.split('+'), on = got.has(k);
+    return '<li class="' + (on ? 'on' : '') + '"><span class="cb-pair">' + chip(a) + '<b>＋</b>' + chip(b) + '</span><span class="cb-name">' + (on ? C.name : '？？？') + '</span><span class="cb-text">' + (on ? C.text : 'まだ見ていない') + '</span></li>';
+  }).join('');
+}
+function openComboBook(open) {
+  const p = $('cbook-panel'); if (open === undefined) open = p.hidden;
+  if (open) renderComboBook();
+  p.hidden = !open;
+}
+$('cbook').addEventListener('click', () => openComboBook());
+$('cbook-close').addEventListener('click', () => openComboBook(false));
+addEventListener('keydown', e => { if (e.code === 'KeyC' && screen === 'play' && mode === 'story' && storyId === 'new' && !(e.target instanceof HTMLInputElement)) openComboBook(); if (e.code === 'Escape') openComboBook(false); });
 // お話（会話）が終わってから fn をする（場所の名前の表示のあと、少なくとも1.8秒待つ。お話が続けて出ることがあるので、閉じてから0.8秒あけて確かめる）
 function afterTalk(fn) {
   let quiet = 0;

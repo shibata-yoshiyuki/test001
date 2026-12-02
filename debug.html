@@ -48,6 +48,7 @@
       <label><input type="checkbox" id="n-talked"> はじまりのお話を見た</label>
       <label>天空の塔の最高 <input type="number" id="n-sky" min="0" max="999"> 階</label>
       <label>深淵の迷宮の最高 <input type="number" id="n-under" min="0" max="999"> 階</label>
+      <label>合体技図鑑 <select id="n-combos"><option value="keep">そのまま</option><option value="all">全部見つけた</option><option value="none">空にする</option></select></label>
     </div>
     <div class="btns">
       <button class="primary" id="n-save">この内容で保存</button>
@@ -136,6 +137,9 @@ $('n-save').addEventListener('click', () => {
   const v = readNew();
   v.cleared = 0; document.querySelectorAll('[data-ch]').forEach(el => { if (el.checked) v.cleared |= 1 << (el.dataset.ch - 1); });
   v.info = [...document.querySelectorAll('[data-info]')].filter(el => el.checked).map(el => el.dataset.info);
+  const COMBO_KEYS = ['thunder+wind', 'fire+wind', 'water+wind', 'fire+thunder', 'thunder+water', 'fire+water', 'fire+light', 'light+wind', 'light+thunder', 'light+water', 'dark+fire', 'dark+wind', 'dark+thunder', 'dark+water', 'dark+light'];
+  if ($('n-combos').value === 'all') v.combos = COMBO_KEYS.slice(); else if ($('n-combos').value === 'none') v.combos = [];
+  $('n-combos').value = 'keep';
   v.talked = $('n-talked').checked; v.tower = { sky: Math.max(0, $('n-sky').value | 0), under: Math.max(0, $('n-under').value | 0) };
   localStorage.setItem(KEY_NEW, JSON.stringify(v)); showNew(); flash('n-msg', '保存しました');
 });

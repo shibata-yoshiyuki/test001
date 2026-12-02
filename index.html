@@ -99,6 +99,22 @@ button.chip { cursor: pointer; }
   background: radial-gradient(ellipse at center, rgba(30, 22, 48, .94), rgba(4, 3, 8, .98)); color: #fff; text-align: center;
 }
 .theend[hidden] { display: none; }
+.cbook-panel {                         /* the combo book: which combos you have seen */
+  position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 16, .78);
+}
+.cbook-panel[hidden] { display: none; }
+.cb-inner { width: min(94vw, 560px); max-height: 88%; overflow: auto; padding: 14px 14px 16px; border-radius: 12px; background: #221c33; color: #eee8ff; border: 2px solid #5a4a86; text-align: center; }
+.cb-title { margin: 0; font: 1.5rem var(--display); color: #ffe58a; }
+.cb-count { margin: 2px 0 6px; font-weight: 700; color: #d8ccff; }
+.cb-how { margin: 0 0 10px; font-size: .82rem; line-height: 1.5; color: #c7bde0; }
+.cb-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 5px; text-align: left; }
+.cb-list li { display: grid; grid-template-columns: auto 6.5em 1fr; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 8px; background: rgba(255, 255, 255, .05); opacity: .62; }
+.cb-list li.on { opacity: 1; background: rgba(255, 229, 138, .1); }
+.cb-pair { white-space: nowrap; } .cb-pair b { margin: 0 2px; font-weight: 400; opacity: .7; }
+.cb-r { display: inline-block; min-width: 1.6em; padding: 1px 4px; border-radius: 5px; color: #fff; font-weight: 700; text-align: center; text-shadow: 0 1px 0 rgba(0,0,0,.4); }
+.cb-name { font-weight: 700; color: #ffe9a8; } .cb-list li:not(.on) .cb-name { color: #9a90b8; }
+.cb-text { font-size: .8rem; color: #d8d2e6; }
+@media (max-width: 480px) { .cb-list li { grid-template-columns: auto 1fr; } .cb-text { grid-column: 1 / -1; } }
 .te-inner { width: min(92vw, 520px); padding: 20px 12px; }
 .te-big { margin: 0; font: clamp(3rem, 14vw, 5.5rem)/1 var(--display); letter-spacing: .12em; color: #ffe58a; text-shadow: 0 4px 0 #6a3a00, 0 0 24px rgba(255, 210, 90, .55); }
 .te-title { margin: 10px 0 18px; font: 1.15rem var(--display); color: #e8dcff; }
@@ -253,6 +269,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
       <button class="btn primary te-close" id="te-close">冒険を続ける</button>
     </div>
   </div>
+  <div class="cbook-panel" id="cbook-panel" hidden role="dialog" aria-label="合体技図鑑">
+    <div class="cb-inner">
+      <p class="cb-title">合体技図鑑</p>
+      <p class="cb-count" id="cbook-count"></p>
+      <p class="cb-how">ちがう秘宝を付けた2人が、近くで<b>いっしょにため攻撃</b>（0.7秒以内）を出すと合体技。秘宝が多いほど威力が上がる</p>
+      <ul class="cb-list" id="cbook-list"></ul>
+      <button class="btn primary" id="cbook-close">とじる</button>
+    </div>
+  </div>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">ナイフ</span><small id="atk-ammo"></small></button>
   <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（1秒ほど長押し。Qキーの長押しでも可）">秘宝：なし</button>
@@ -265,6 +290,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     <label class="chip"><input type="checkbox" id="run" checked> 走る</label>
     <button class="chip" id="zoom">見え方：ふつう</button>
     <button class="chip" id="fs">全画面</button>
+    <button class="chip" id="cbook" hidden aria-label="合体技図鑑（Cキー）">合体技</button>
     <button class="chip" id="leave">退出</button>
   </div>
 </section>
@@ -272,7 +298,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02o';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-02p';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
