@@ -49,7 +49,7 @@ function withMap(sc, fn) { const keep = mapState(); setMapState(getMap(sc)); try
 function loadScene(sc) {              // show this place (and make it the active map)
   if (!SCENES[sc]) sc = 'island';
   buildWorld(sc, true); MAPS[sc] = mapState(); curScene = sc;
-  fx = []; bossFx = []; target = null; sparks = [];
+  fx = []; bossFx = []; sparks = [];
   if (!isHost) { shots.clear(); pickups.clear(); enemies = new Map(); }
 }
 

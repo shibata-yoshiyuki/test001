@@ -138,8 +138,8 @@ $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(
 // そのストーリーの自分の記録（部屋に入るときに親に送る）
 function svOf(D) {
   let v = null; try { v = JSON.parse(localStorage.getItem(D.SAVE_KEY) || 'null'); } catch (e) {}
-  if (!v || typeof v !== 'object') return { c: 0, w: [], k: [], h: 0, info: [] };
-  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], w: [], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0, info: Array.isArray(v.info) ? v.info.filter(k => typeof k === 'string') : [] };
+  if (!v || typeof v !== 'object') return { c: 0, k: [], h: 0, info: [] };
+  return { c: v.v === 2 ? v.cleared | 0 : [0, 1, 2, 4, 5][Math.min(4, v.cleared | 0)], k: Array.isArray(v.chests) ? v.chests : [], h: v.hearts | 0, info: Array.isArray(v.info) ? v.info.filter(k => typeof k === 'string') : [] };
 }
 function joinRoom() {
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
@@ -158,7 +158,7 @@ function joinRoom() {
     }, JOIN_TIMEOUT_MS);
     conn.on('open', () => lobbyMsg('部屋の親とつながりました。準備中…'));
     conn.on('data', d => {
-      if (d.sc && hostConn === conn && ['shot', 'atk', 'pick', 'ehit', 'hit', 'bfx', 'respawn', 'heal', 'castx'].includes(d.t) && d.sc !== curScene) return;   // news from another place
+      if (d.sc && hostConn === conn && ['shot', 'atk', 'pick', 'ehit', 'hit', 'bfx', 'respawn', 'heal'].includes(d.t) && d.sc !== curScene) return;   // news from another place
       if (d.t === 'full') { clearTimeout(giveUp); clearTimeout(slowMsg); p.destroy(); busy(false); lobbyMsg('この部屋は満員です（最大4人）。', true); return; }
       if (d.t === 'version') {
         clearTimeout(giveUp); clearTimeout(slowMsg); p.destroy(); busy(false);
@@ -185,7 +185,6 @@ function joinRoom() {
       else if (d.t === 'respawn') onRespawn(d);
       else if (d.t === 'bfx') onBossFx(d);
       else if (d.t === 'heal') onHealFx(d);
-      else if (d.t === 'castx') onCastX(d);
       else if (d.t === 'sclear') onStoryClear(d);
       else if (d.t === 'rshare') onRelicShare(d);
       else if (d.t === 'note') toast(String(d.text));
@@ -222,10 +221,10 @@ function endRoom(msg) {
   $('theend').hidden = true; delete $('theend').dataset.pvp;
   const p = peer;
   peer = null; hostConn = null; isHost = false;
-  conns.clear(); others = new Map(); me.held.clear(); target = null; stick = null; ptr = null;
+  conns.clear(); others = new Map(); me.held.clear(); stick = null; ptr = null;
   shots.clear(); sparks = []; stats.clear(); atkHeld = false;
   enemies = new Map(); bossFx = []; game.queue = []; game.phase = 'wait'; lastUI = ''; banner(''); $('mode-chip').textContent = '';
-  Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), ammo: 0, fastUntil: 0 });
+  Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), fastUntil: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true; $('cbook').hidden = true; $('cbook-panel').hidden = true;
   storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; lastBossKey = '';

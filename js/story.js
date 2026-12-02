@@ -383,7 +383,7 @@ function updateGameUI(g) {
   if (g.ph === 'rest') banner('WAVE ' + g.w + '<small>' + (g.t || 1) + '秒後に開始</small>');
   else if (g.ph === 'fight') banner('WAVE ' + g.w + '<small>スタート！</small>', 1500);
   else if (g.ph === 'boss') bossBanner(g.bn);
-  else if (g.ph === 'clear') banner('WAVE ' + g.w + ' クリア！<small>倒れた仲間が復活／ライフ＋1／武器が落ちた！</small>', 4000);
+  else if (g.ph === 'clear') banner('WAVE ' + g.w + ' クリア！<small>倒れた仲間が復活／ライフ＋1／ケーキかメロンソーダが落ちた！</small>', 4000);
   else if (g.ph === 'over') banner('全滅…<small>WAVE ' + g.w + ' まで到達。もう一度 WAVE 1 から</small>', 5500);
   else if (g.ph === 'win') banner('ゲームクリア！<small>' + (g.bn || '魔王') + 'をやっつけた！<br>' + (g.res || '') + '<br>15秒後に WAVE 1 からもう一度</small>', 14000);
 }
@@ -492,7 +492,7 @@ function goTo(sc, from) {
   const p = (ENTS && ENTS[from]) || spawnPoint(me.slot);
   me.x = p.x + (me.slot - 2.5) * 6; me.y = p.y;
   if (!canStand(me.x, me.y)) { me.x = p.x; me.y = p.y; }
-  me.held.clear(); target = null; stick = null; me.castUntil = 0; lastUI = ''; storyPh = '';
+  me.held.clear(); stick = null; lastUI = ''; storyPh = '';
   if (isHost) { const st = stats.get(me.slot); if (st) st.sc = sc; }
   exitCool = performance.now() + 500;
   renderList();
@@ -526,7 +526,7 @@ function checkExits(px, py, now) {
       return;
     }
     if (ex.need && !hasCh(prog(), ex.need)) {          // the fence: beat this chapter's boss first
-      me.x = px; me.y = py; target = null;
+      me.x = px; me.y = py;
       if (now > lockMsgAt) { toast('柵でふさがれている。' + BOSS_NAMES[CH_BOSS[ex.need]] + 'を倒すと通れるようになる'); lockMsgAt = now + 2500; }
       return;
     }

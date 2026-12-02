@@ -103,7 +103,7 @@
 const KEY_NEW = 'dotwalk_story_new_v1', KEY_OLD = 'dotwalk_story_v1', KEY_DEBUG = 'dotwalk_debug';
 const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-const blank = () => ({ v: 2, cleared: 0, weapons: [], talked: false, chests: [], hearts: 0, info: [], tower: { sky: 0, under: 0 } });
+const blank = () => ({ v: 2, cleared: 0, talked: false, chests: [], hearts: 0, info: [], tower: { sky: 0, under: 0 } });
 const flash = (id, t) => { $(id).textContent = t; setTimeout(() => { if ($(id).textContent === t) $(id).textContent = ''; }, 3000); };
 
 // ---- ストーリー ----

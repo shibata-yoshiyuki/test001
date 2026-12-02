@@ -19,7 +19,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.code === 'KeyQ') swapHoldEnd(); if (ATTACK_KEYS.has(e.code)) atkHeld = false; const d = KEYMAP[e.code]; if (d) me.held.delete(d); });
 addEventListener('blur', () => { me.held.clear(); atkHeld = false; rmbHeld = false; swapHoldEnd(); });
-addEventListener('pointerup', e => { if (e.button === 2) rmbHeld = false; });   // PC: right button let go (holds the heal staff)
+addEventListener('pointerup', e => { if (e.button === 2) rmbHeld = false; });   // PC: right button let go (ends a charged attack)
 let rmbHeld = false;
 {
   const b = $('atk');
@@ -39,9 +39,8 @@ document.querySelectorAll('.pad button').forEach(b => {
 });
 
 // ---- タップ・スティック ------------------------------------------
-const TAP_MS = 350, DRAG_PX = 12, DEAD_PX = 6, STICK_R = 14;
+const DRAG_PX = 12, DEAD_PX = 6, STICK_R = 14;
 let ptr = null;        // active pointer on the stage
-let target = null;     // {x, y} in world pixels
 let stick = null;      // {ox, oy, vx, vy, kx, ky} in screen (view) pixels
 let VW = 320, VH = 192, camX = 0, camY = 0;
 function toGame(e) {   // view pixels
@@ -88,7 +87,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (!ptr || e.pointerId !== ptr.id) return;
   const ddx = e.clientX - ptr.sx, ddy = e.clientY - ptr.sy, len = Math.hypot(ddx, ddy);
-  if (!ptr.drag && len > DRAG_PX) { ptr.drag = true; target = null; }
+  if (!ptr.drag && len > DRAG_PX) ptr.drag = true;
   if (!ptr.drag) return;
   const g0 = toGame({ clientX: ptr.sx, clientY: ptr.sy }), kk = Math.min(len * g0.k, STICK_R) / (len || 1);
   stick = {
@@ -98,11 +97,11 @@ cv.addEventListener('pointermove', e => {
   };
 });
 // 指をはなしたとき（タップで移動はしない。押したままずらすスティックだけ）
-function endPointer(e, tapAllowed) {
+function endPointer(e) {
   if (!ptr || e.pointerId !== ptr.id) return;
-  ptr = null; stick = null; target = null;
+  ptr = null; stick = null;
 }
-cv.addEventListener('pointerup', e => endPointer(e, true));
-cv.addEventListener('pointercancel', e => endPointer(e, false));
-cv.addEventListener('lostpointercapture', e => endPointer(e, false));
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
 cv.addEventListener('contextmenu', e => e.preventDefault());

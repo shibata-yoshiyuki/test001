@@ -175,7 +175,7 @@ function drawPickup(pk, now) {
     ctx.strokeText(R.short, x, y - 25 + bob); ctx.fillText(R.short, x, y - 25 + bob);
     ctx.restore(); return;
   }
-  const W = WEAPONS[pk.w], im = pk.w === 'chest' || pk.w === 'tchest' ? CHEST_IMG : W ? W_IMGS[W.icon] : ITEM_IMGS[pk.w]; if (!im || !im.complete || !im.naturalWidth) return;
+  const im = pk.w === 'tchest' ? CHEST_IMG : ITEM_IMGS[pk.w]; if (!im || !im.complete || !im.naturalWidth) return;
   const bob = Math.round(Math.sin(now / 250 + pk.id) * 2), sc = im.height > 24 ? .5 : 1;
   const w = Math.round(im.width * sc), h = Math.round(im.height * sc), x = Math.round(pk.x), y = Math.round(pk.y);
   ctx.fillStyle = 'rgba(255, 240, 150, .35)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
@@ -299,21 +299,15 @@ function frame(now) {
   }
   if (screen === 'play') {
     const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1) * SPD_MULT[charStat(me.c).spd];   // each character walks at its own speed
-    // input priority: keys / pad  >  stick  >  tap target
+    // input priority: keys / pad  >  stick
     let vx = 0, vy = 0, step = speed * dt, dir = null;
     const prevX = me.x, prevY = me.y;
     if (me.down) { /* can't move while down */ }
-    else if (now < (me.castUntil || 0)) { target = null; vx = vy = 0; }   // praying with the heal staff: stand still
     else if (me.held.size) {
       for (const d of me.held) { vx += VEC[d][0]; vy += VEC[d][1]; }
-      dir = [...me.held].pop(); target = null;
+      dir = [...me.held].pop();
     } else if (stick && (stick.vx || stick.vy)) {
       vx = stick.vx; vy = stick.vy; dir = faceOf(vx, vy);
-    } else if (target) {
-      vx = target.x - me.x; vy = target.y - me.y;
-      const dist = Math.hypot(vx, vy);
-      if (dist < .5) { target = null; vx = vy = 0; }
-      else { dir = faceOf(vx, vy); if (dist < step) step = dist; }
     }
     me.m = vx !== 0 || vy !== 0;
     if (me.m) {
@@ -323,7 +317,7 @@ function frame(now) {
       let moved = false;
       if (canStand(me.x + mx, me.y)) { me.x += mx; moved = moved || Math.abs(mx) > 1e-3; }   // per-axis so you slide along the shore
       if (canStand(me.x, me.y + my)) { me.y += my; moved = moved || Math.abs(my) > 1e-3; }
-      if (!moved) { me.m = false; if (target) target = null; }
+      if (!moved) me.m = false;
       me.t += dt * (run ? 12 : 8);
     }
     if (!me.m) me.t = 0;
@@ -339,7 +333,6 @@ function frame(now) {
     if (atkHeld) fire(undefined, undefined, true);
     if (me.chargeAt && (me.down || dlgOpen)) me.chargeAt = 0;
     if (me.chargeAt && !atkHeld && !rmbHeld) { const full = now - me.chargeAt >= CHARGE_MS; me.chargeAt = 0; if (full) fireCharged(); }   // let go: a charged attack when full
-    if (me.castUntil && now < me.castUntil && !atkHeld && !rmbHeld) releaseCast();   // heal staff: let go too early = failed
     if (isHost) {                    // the host runs every place someone is in
       const places = new Set([curScene]);
       for (const sh of shots.values()) places.add(sh.sc || curScene);
@@ -363,7 +356,7 @@ function frame(now) {
     const inTown = mode === 'story' && safePlace();
     const relics = relicMode() ? ownedRelics() : [];
     const look = talkTo === 'well' || !!(talkTo && talkTo.door);
-    const wkey = me.w + ':' + me.ammo + ':' + (now < (me.castUntil || 0)) + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
+    const wkey = me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
@@ -406,12 +399,6 @@ function frame(now) {
     ctx.setTransform(1, 0, 0, 1, -camX, -camY);                       // world space
     ctx.drawImage(world, 0, 0);
     drawWaves(now);
-    if (target) {   // destination marker
-      const tx = Math.round(target.x), ty = Math.round(target.y), b = (now / 300 | 0) % 2;
-      ctx.fillStyle = '#fff6c2';
-      ctx.fillRect(tx - 3 - b, ty, 2, 1); ctx.fillRect(tx + 2 + b, ty, 2, 1);
-      ctx.fillRect(tx, ty - 2 - b, 1, 2); ctx.fillRect(tx, ty + 1 + b, 1, 2);
-    }
     const VD = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const list = [
       { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil,
@@ -539,28 +526,15 @@ function frame(now) {
       ctx.restore();
     }
     // melee arcs and hammer shockwaves
-    fx = fx.filter(f => now - f.t < (f.kind === 'slam' ? WEAPONS[f.w].delay + 260 : f.kind === 'heal' ? WEAPONS[f.w].cast + 350 : 170));
-    if (me.castUntil && now >= me.castUntil + 1500) { me.castUntil = 0; me.castId = null; }   // (safety: no word from the host)
+    fx = fx.filter(f => now - f.t < (f.kind === 'slam' ? WEAPONS[f.w].delay + 260 : 170));
     for (const f of fx) {
       if (f.sc && f.sc !== curScene) continue;
       const W = WEAPONS[f.w], k = (now - f.t);
       const o = f.slot === me.slot ? me : otherBySlot(f.slot);
-      const follow = (f.kind === 'slam' || f.kind === 'heal') && o;
+      const follow = f.kind === 'slam' && o;
       const cx = follow ? (o === me ? me.x : o.dx) : f.x, cy = (follow ? (o === me ? me.y : o.dy) : f.y) - 12;
       ctx.save();
-      if (f.kind === 'heal') {                       // the healing circle: fills up for 5 seconds, then flashes
-        const p = Math.min(1, k / W.cast), done = k >= W.cast, fy = cy + 12;
-        if (o && (o === me ? me.down : o.down)) { ctx.restore(); continue; }
-        ctx.globalAlpha = done ? Math.max(0, 1 - (k - W.cast) / 350) : 1;
-        ctx.fillStyle = done ? 'rgba(255, 190, 220, .45)' : 'rgba(255, 170, 210, ' + (0.08 + 0.1 * p) + ')';
-        ctx.beginPath(); ctx.ellipse(cx, fy, W.radius, W.radius * .6, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ff9fcf'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.lineDashOffset = -k / 60;
-        ctx.beginPath(); ctx.ellipse(cx, fy, W.radius, W.radius * .6, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        if (!done) {                                   // how long until it works: a ring over the head
-          ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy - 22, 6, 0, Math.PI * 2); ctx.stroke();
-          ctx.strokeStyle = '#ffd6ea'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy - 22, 6, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
-        }
-      } else if (f.kind === 'melee' && W.whip) {
+      if (f.kind === 'melee' && W.whip) {
         const p = k / 170, len = W.reach * (f.ch ? 1.3 : 1) * Math.sin(Math.min(1, p) * Math.PI), ux = Math.cos(f.base), uy = Math.sin(f.base);
         ctx.globalAlpha = 1 - p * .5; ctx.strokeStyle = f.ch ? 'rgb(' + relicOf(f.ch, 'col', '255, 154, 58') + ')' : '#8a5a2b'; ctx.lineWidth = f.ch ? 3 : 2;
         ctx.beginPath(); ctx.moveTo(cx, cy);

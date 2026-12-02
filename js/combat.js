@@ -53,9 +53,8 @@ function fire(aimX, aimY, held) {
   const now = performance.now();
   me.w = charWeapon(me.c);
   const W = WEAPONS[me.w];
-  if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w) || now < (me.castUntil || 0)) return;
-  if (W.kind === 'heal' && held) return;            // the heal staff starts only on a new press
-  const charging = relicMode() && me.relic && W.kind !== 'heal';   // a treasure on the weapon: hold to charge, no auto-fire
+  if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w)) return;
+  const charging = relicMode() && me.relic;   // a treasure on the weapon: hold to charge, no auto-fire
   if (held && charging) return;
   if (aimX !== undefined) {
     const n = Math.hypot(aimX, aimY);
@@ -63,7 +62,6 @@ function fire(aimX, aimY, held) {
   }
   me.lastShot = now; me.atkT = now;
   if (charging) me.chargeAt = now;                  // keep holding: a charged attack when you let go (see frame())
-  if (W.kind === 'heal') { me.castUntil = now + W.cast; me.castId = me.slot + '-' + (shotSeq + 1) + '-' + (now | 0); target = null; }   // praying: keep the button down, stand still
   const a = { id: me.slot + '-' + (++shotSeq) + '-' + (now | 0), slot: me.slot, w: me.w, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: me.aimX, ay: me.aimY };
   if (isHost) performAttack(a, null);
   else {
@@ -121,7 +119,6 @@ function performAttack(a, fromPeer) {
   }
   if (W.kind === 'melee') resolveMelee(att, W2, now);
   else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W2)), W.delay); }
-  else if (W.kind === 'heal') { const sc = SC; st.castUntil = now + W.cast; st.castId = att.id; setTimeout(() => withMap(sc, () => resolveHeal(att, W)), W.cast); }
   syncFromStats();
 }
 // ---- 合体技 --------------------------------------------------------
@@ -237,41 +234,6 @@ function lightBlades(d, M) {
     if (sh && M) sh.dmg *= M;                     // (the host decides the hits)
   }
 }
-// いやしの杖：祈り終わったとき、丸の中で生きている仲間（自分も）をライフ1回復
-function resolveHeal(att, W) {
-  const st = stats.get(att.slot);
-  if (!st || st.down || st.castId !== att.id) return;   // let go of the button, or got hit: the prayer failed
-  st.castId = null; st.castUntil = 0;
-  const me_ = playerTargets().find(p => p.slot === att.slot); if (!me_) return;
-  const healed = [];
-  for (const p of alivePlayers()) {
-    if (Math.hypot(p.x - me_.x, (p.y - me_.y) / .6) > W.radius) continue;
-    const s2 = stats.get(p.slot);
-    if (s2 && !s2.down && s2.life < lifeMaxOf(s2)) { s2.life++; healed.push(p.slot); }
-  }
-  const m = { t: 'heal', slot: att.slot, x: Math.round(me_.x), y: Math.round(me_.y), healed };
-  broadcast(m); if (SC === curScene) onHealFx(m);
-  syncFromStats();
-}
-// 親：祈りが途切れた（ボタンを離した／攻撃を受けた）
-function cancelCast(slot, why) {
-  const st = stats.get(slot);
-  if (!st || !st.castId) return;
-  st.castId = null; st.castUntil = 0;
-  const m = { t: 'castx', slot, why };
-  broadcast(m); if (SC === curScene) onCastX(m);
-}
-// 祈りが途切れたときの表示（全員のブラウザで動く）
-function onCastX(d) {
-  fx = fx.filter(f => !(f.kind === 'heal' && f.slot === d.slot));
-  if (d.slot === me.slot) { me.castUntil = 0; me.castId = null; }   // (no message: the circle just disappears)
-}
-// 子：自分でボタンを離した → 親に知らせる（親なら自分で取り消す）
-function releaseCast() {
-  if (!me.castUntil) return;
-  if (isHost) withMap(curScene, () => cancelCast(me.slot, 'release'));
-  else { onCastX({ slot: me.slot, why: 'release' }); if (hostConn && hostConn.open) hostConn.send({ t: 'castx' }); }
-}
 // 回復したときの表示（全員のブラウザで動く）
 let healFx = [];                        // what a heal looks like: sparkles and "+1" on each person healed, a ring where it came from
 function onHealFx(d) {
@@ -328,12 +290,12 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
       toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');
     }
     else if (T.mid) {                         // drops a weapon to keep (one per person per visit)
-      dropItem('food', e.x - 8, e.y); dropItem('drink', e.x + 8, e.y);   // (weapons are fixed per character now)
+      dropItem('food', e.x - 8, e.y); dropItem('drink', e.x + 8, e.y);
       if (SC === curScene) toast(slotName(by) + 'が' + T.name + 'を倒した！ ケーキとメロンソーダを落とした');
     }
     else if (e.boss && mode === 'story') { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x, e.y); }
     else if (e.boss) { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x - 12, e.y); dropItem('drink', e.x + 12, e.y); }
-    else if (mode === 'story') {                  // story: small enemies never drop weapons
+    else if (mode === 'story') {                  // story: small enemies sometimes drop a cake or a melon soda
       const r = Math.random();
       if (r < 0.08) dropItem('food', e.x, e.y); else if (r < 0.14) dropItem('drink', e.x, e.y);
     } else {
@@ -436,17 +398,14 @@ function onChestGone(d) {
 }
 // 地面に物を置く（武器・アイテム・宝箱）
 function spawnPickup(w, x, y, extra) {
-  const here = [...pickups.values()].filter(p => p.sc === SC);   // at most 10 things on the ground per place; chests and kept weapons stay
-  if (here.length >= 10) { const old = here.find(p => p.w !== 'tchest' && !p.keep); if (old) pickups.delete(old.id); }
+  const here = [...pickups.values()].filter(p => p.sc === SC);   // at most 10 things on the ground per place; chests stay
+  if (here.length >= 10) { const old = here.find(p => p.w !== 'tchest' && !String(p.w).startsWith('relic_')); if (old) pickups.delete(old.id); }
   const id = ++pickSeq; pickups.set(id, { id, w, x, y, sc: SC, ...(extra || {}) }); return id;
 }
-// ランダムな武器
-function randomWeapon() { return pickOne(PICK_WEAPONS); }
 // 敵が倒れた場所に落とし物
 function dropAt(key, x, y) {
   for (let i = 0; i < 12; i++) { const px = x + (Math.random() - .5) * 24 * (i > 0), py = y + (Math.random() - .5) * 16 * (i > 0); if (canStand(px, py)) { spawnPickup(key, px, py); return; } }
 }
-function dropWeapon(x, y) { dropAt(randomWeapon(), x, y); }
 function dropItem(key, x, y) { dropAt(key, x, y); }
 function stepPickups(now) {      // host
   if (mode === 'pvp' && now >= nextItemSpawn) {
@@ -458,7 +417,6 @@ function stepPickups(now) {      // host
     for (const t of alivePlayers()) {
       if (Math.abs(t.x - pk.x) < 11 && Math.abs(t.y - pk.y) < 9) {
         const st = stats.get(t.slot);
-        let w = pk.w, chest = 0;
         if (pk.w === 'tchest') {             // a treasure chest: whoever opens it first gets it, then it is gone for everyone
           pickups.delete(pk.id);
           chestGone(pk.key);
@@ -484,14 +442,8 @@ function stepPickups(now) {      // host
         }
         if (pk.w === 'food') { if (st.life >= lifeMaxOf(st)) continue; st.life++; }     // full life: leave the cake for someone else
         else if (pk.w === 'drink') st.fastUntil = now + FAST_MS;
-        else if (pk.keep) {                    // story: a mid-boss's weapon, kept forever (one per person per visit)
-          const ckey = SC + ':' + areaOf(SC).inst;
-          if (st.chestSq === ckey) { if (!st.chestHint) { st.chestHint = true; sendNote(t.slot, 'ここの武器はもう1つ拾いました。残りは仲間のぶんです'); } continue; }
-          st.chestSq = ckey; st.chestHint = false;
-          st.owned.add(w); st.weapon = w; st.ammo = 0; chest = 1;
-        }
-        else { st.weapon = pk.w; st.ammo = WEAPON_USES; }
-        const msg = { t: 'pick', id: pk.id, slot: t.slot, w, chest };
+        else continue;
+        const msg = { t: 'pick', id: pk.id, slot: t.slot, w: pk.w };
         pickups.delete(pk.id);
         broadcast(msg); if (SC === curScene) onPick(msg); syncFromStats();
         break;
@@ -539,27 +491,11 @@ function onPick(d) {
     refreshListIfChanged();
     return;
   }
-  const W = WEAPONS[d.w]; if (!W) return;
-  if (d.chest) {
-    const p = d.slot === me.slot ? me : otherBySlot(d.slot);
-    if (p) sparks.push({ x: p === me ? me.x : p.dx, y: (p === me ? me.y : p.dy) - 14, t: performance.now(), col: '255, 215, 90' });
-    if (d.slot === me.slot) {
-      me.w = d.w; me.ammo = 0;
-      if (!save.weapons.includes(d.w)) save.weapons.push(d.w);
-      writeSave();
-      banner(W.name + 'を手に入れた！<small>威力 ' + W.dmg + '（ナイフは1）／ずっと使える／「持ちかえ」かQキーで切りかえ</small>', 3500);
-    } else { const o = otherBySlot(d.slot); if (o) o.w = d.w; toast(slotName(d.slot) + 'が' + W.name + 'を手に入れた！'); }
-    refreshListIfChanged();
-    return;
-  }
-  if (d.slot === me.slot) { me.w = d.w; me.ammo = WEAPON_USES; toast(W.name + 'を手に入れた！（' + WEAPON_USES + '回使えます）'); }
-  else { const o = otherBySlot(d.slot); if (o) o.w = d.w; }
-  refreshListIfChanged();
 }
 // 子：親から届いた地面の物の一覧
 function applyPickups(list) {
   pickups.clear();
-  for (const [id, w, x, y] of list) if (WEAPONS[w] || ITEMS[w] || w === 'chest' || w === 'tchest' || (String(w).startsWith('relic_') && RELICS[String(w).slice(6)])) pickups.set(id, { id, w, x, y, sc: curScene });
+  for (const [id, w, x, y] of list) if (ITEMS[w] || w === 'tchest' || (String(w).startsWith('relic_') && RELICS[String(w).slice(6)])) pickups.set(id, { id, w, x, y, sc: curScene });
 }
 
 // ---- プレイヤーへのダメージ --------------------------------------
@@ -575,7 +511,6 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
   if (!st || st.down || now < st.invUntil) return false;
   if (mode === 'pvp' && pvp.over) return false;        // the battle is over
   st.life = Math.max(0, st.life - (dmg || 1)); st.invUntil = now + INV_MS;
-  if (st.castId) cancelCast(slot, 'hit');              // praying with the heal staff: a hit breaks it
   if (st.life === 0) {
     st.down = true;
     st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op / story: revive when the wave is cleared
@@ -594,10 +529,8 @@ function onHit(d) {
   if (victim) sparks.push({ x: victim === me ? me.x : victim.dx, y: (victim === me ? me.y : victim.dy) - 12, t: performance.now() });
   if (d.victim === me.slot) {
     me.life = d.life; me.inv = true;
-    if (me.castUntil) { me.castUntil = 0; me.castId = null; }   // (the host sends the 'failed' news too)
     const kx = me.x + d.kx * 10, ky = me.y + d.ky * 10;      // knockback
     if (canStand(kx, ky)) { me.x = kx; me.y = ky; }
-    target = null;
     if (d.life <= 0) { me.down = true; {
       // what happens next: only say it when it will really happen (alone = everyone is down = the party is wiped out)
       const mates = [...others.values()].some(o => !o.down && (mode !== 'story' || o.sc === curScene));
@@ -613,7 +546,7 @@ function onHit(d) {
 // 復活の表示
 function onRespawn(d) {
   if (d.slot === me.slot) {
-    me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me); target = null; me.castUntil = 0;
+    me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me); 
     toast('復活しました');
   } else {
     const o = otherBySlot(d.slot);

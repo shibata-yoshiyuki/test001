@@ -6,7 +6,7 @@
 // ================================================================================================
 // 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）を入れる。hearts = ストーリーで見つけたハートの数
 function setupStat(st, c, hearts) {
-  st.c = c; st.weapon = charWeapon(c); st.ammo = 0;
+  st.c = c; st.weapon = charWeapon(c);
   st.lm = charLife(c) + (mode === 'story' ? Math.max(0, Math.min(3, hearts | 0)) : 0); st.life = st.lm;
 }
 function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }
@@ -25,7 +25,6 @@ function onHostConnection(conn) {
     conns.set(conn.peer, { conn, slot, last: performance.now() });
     const stt = freshStat(), sv = (storyId === 'new' ? conn.metadata.sv2 : conn.metadata.sv) || {};   // the guest's record of the story being played
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
-    stt.owned = new Set(['knife', ...(Array.isArray(sv.w) ? sv.w.filter(w => STORY_WEAPONS.includes(w)) : [])]);
     setupStat(stt, st.c, sv.h);           // the character decides the weapon and the lives (+ hearts from the forest)
     stt.chests = new Set(Array.isArray(sv.k) ? sv.k.filter(k => typeof k === 'string').slice(0, 200) : []);
     stt.sc = startSc;
@@ -50,7 +49,6 @@ function onHostConnection(conn) {
     }
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
-    if (d.t === 'castx') { const sst = stats.get(rec.slot); withMap((sst && sst.sc) || 'island', () => cancelCast(rec.slot, 'release')); return; }
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);
@@ -68,7 +66,7 @@ function applyAll(ps) {
   const next = new Map();
   for (const p of ps) {
     if (p.slot === me.slot) {
-      if (p.life !== undefined) { me.life = p.life; me.lm = p.lm || LIFE_MAX; me.down = !!p.down; me.inv = !!p.inv; me.ko = p.ko | 0; if (WEAPONS[p.w] && performance.now() - (me.equipAt || 0) > 800) { me.w = p.w; me.ammo = p.am | 0; }   /* just switched: ignore older news */ me.fastUntil = performance.now() + (p.fs | 0); }
+      if (p.life !== undefined) { me.life = p.life; me.lm = p.lm || LIFE_MAX; me.down = !!p.down; me.inv = !!p.inv; me.ko = p.ko | 0; if (WEAPONS[p.w]) me.w = p.w; me.fastUntil = performance.now() + (p.fs | 0); }
       continue;
     }
     const key = 's' + p.slot, prev = others.get(key);
@@ -81,7 +79,7 @@ function applyAll(ps) {
 // 自分の位置など（子→親に送る）
 function myState() { return { slot: me.slot, c: me.c, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, m: me.m, sc: curScene, ...(isHost ? statOut(me.slot) : {}) }; }
 // 親：1人分のライフ・武器などを送る形に
-function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, am: st.ammo, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
+function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
 // story: news only goes to players in the same place as the action (SC)
 function broadcast(msg, exceptPeer) {
   const local = mode === 'story' && msg.t !== 'all';
@@ -100,7 +98,7 @@ function sendTo(slot, msg) {          // host → one player; false when that pl
 // P番号 → ほかのプレイヤー
 function otherBySlot(slot) { for (const o of others.values()) if (o.slot === slot) return o; return null; }
 function syncFromStats() {    // host: copy authoritative battle state onto the drawn players
-  const mine = statOut(me.slot); Object.assign(me, mine); if (mine.w) { me.w = mine.w; me.ammo = mine.am; me.fastUntil = performance.now() + mine.fs; }
+  const mine = statOut(me.slot); Object.assign(me, mine); if (mine.w) { me.w = mine.w; me.fastUntil = performance.now() + mine.fs; }
   for (const o of others.values()) Object.assign(o, statOut(o.slot));
   refreshListIfChanged();
 }

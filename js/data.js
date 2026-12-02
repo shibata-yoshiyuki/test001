@@ -11,25 +11,24 @@ const CHARS = [
 const SHEETS = CHARS.map(c => 'assets/sprites/' + c[0] + '_walk.png');
 const NAMES = CHARS.map(c => c[1]);
 const imgs = SHEETS.map(src => { const im = new Image(); im.src = src; return im; });
-// weapons (icons: 0x72 DungeonTileset II, CC0). kind: melee = arc in front, slam = ring around you, shot = projectile
-// damage (dmg): the knife is 1. weapons that reach far or wide do 1 or less; close-in weapons do more (at most 3)
+// weapons: every character has its own for good (CHAR_STATS). kind: melee = arc in front, slam = ring around you, shot = projectile
+// (pictures for arrows / axes / the hammer: 0x72 DungeonTileset II, CC0). damage (dmg): the knife (fallback only) is 1. weapons that reach far or wide do 1 or less; close-in weapons do more (at most 3)
 const WEAPONS = {
-  knife:  { name: 'ナイフ',     icon: 'knife',             kind: 'melee', reach: 30, arc: 0.9, cd: 350, dmg: 1 },
-  bow:    { name: '弓',         icon: 'bow',               kind: 'shot', spd: 260, rng: 260, cd: 520, dmg: 1, pierce: true, proj: 'arrow' },
-  axe:    { name: '投げ斧',     icon: 'throwing_axe',      kind: 'shot', spd: 170, rng: 110, cd: 700, dmg: 1, pierce: true, boomerang: true, proj: 'axe' },
-  katana: { name: '刀',         icon: 'katana',            kind: 'melee', reach: 40, arc: 1.7, cd: 450, dmg: 2 },
-  hammer: { name: '大ハンマー', icon: 'big_hammer',        kind: 'slam', radius: 50, delay: 260, cd: 1000, dmg: 3 },
-  red:    { name: '赤い杖',     icon: 'red_magic_staff',   kind: 'shot', spd: 170, rng: 150, cd: 500, dmg: 0.5, spread: [-0.3, 0, 0.3], proj: 'orbR' },
-  green:  { name: '緑の杖',     icon: 'green_magic_staff', kind: 'shot', spd: 125, rng: 260, cd: 450, dmg: 0.5, homing: true, proj: 'orbG' },
-  fist:   { name: 'げんこつ',   icon: 'knife',             kind: 'melee', reach: 24, arc: 1.1, cd: 320, dmg: 1 },
+  knife:  { name: 'ナイフ',     kind: 'melee', reach: 30, arc: 0.9, cd: 350, dmg: 1 },
+  bow:    { name: '弓',         kind: 'shot', spd: 260, rng: 260, cd: 520, dmg: 1, pierce: true, proj: 'arrow' },
+  axe:    { name: '投げ斧',     kind: 'shot', spd: 170, rng: 110, cd: 700, dmg: 1, pierce: true, boomerang: true, proj: 'axe' },
+  katana: { name: '刀',         kind: 'melee', reach: 40, arc: 1.7, cd: 450, dmg: 2 },
+  hammer: { name: '大ハンマー', kind: 'slam', radius: 50, delay: 260, cd: 1000, dmg: 3 },
+  red:    { name: '赤い杖',     kind: 'shot', spd: 170, rng: 150, cd: 500, dmg: 0.5, spread: [-0.3, 0, 0.3], proj: 'orbR' },
+  green:  { name: '緑の杖',     kind: 'shot', spd: 125, rng: 260, cd: 450, dmg: 0.5, homing: true, proj: 'orbG' },
   // 鞭：前の細い範囲に、少し離れた所まで届く
-  whip:   { name: '鞭',         icon: 'knife',             kind: 'melee', reach: 58, arc: .42, cd: 430, dmg: 1.5, whip: true },
+  whip:   { name: '鞭',         kind: 'melee', reach: 58, arc: .42, cd: 430, dmg: 1.5, whip: true },
   // ロケット砲（ロケットランチャー）：少し先まで飛んで（敵・木に当たるか、届ききったら）爆発。爆発のまわりの敵全部に当たる
-  rocket: { name: 'ロケット砲', icon: 'knife',             kind: 'shot', spd: 175, rng: 112, cd: 1100, dmg: 3, proj: 'rocket', blast: 34 },
+  rocket: { name: 'ロケット砲', kind: 'shot', spd: 175, rng: 112, cd: 1100, dmg: 3, proj: 'rocket', blast: 34 },
   // いやしの杖：ピンクの弾を撃つ。持っているキャラは、近くの仲間（自分も）のライフを10秒ごとに1回復する（CHAR_STATS の aura）
-  lightblade: { name: '光の刃', icon: 'knife', kind: 'shot', spd: 200, rng: 230, cd: 0, dmg: 4, pierce: true, proj: 'light' },   // only from the combo 光の羽
-  windblade: { name: '風の刃', icon: 'knife', kind: 'shot', spd: 190, rng: 210, cd: 0, dmg: 2, pierce: true, proj: 'wind' },   // only from a charged attack with the wind treasure
-  heal:   { name: 'いやしの杖', icon: 'heal_staff',        kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
+  lightblade: { name: '光の刃', kind: 'shot', spd: 200, rng: 230, cd: 0, dmg: 4, pierce: true, proj: 'light' },   // only from the combo 光の羽
+  windblade: { name: '風の刃', kind: 'shot', spd: 190, rng: 210, cd: 0, dmg: 2, pierce: true, proj: 'wind' },   // only from a charged attack with the wind treasure
+  heal:   { name: 'いやしの杖', kind: 'shot', spd: 150, rng: 140, cd: 480, dmg: 1, proj: 'orbP' },
 };
 // キャラごとの特性：武器（固定）・ライフ・歩く速度・攻撃速度（1 遅い 2 ふつう 3 早い 4 とても早い）
 // CHARS と同じ順番。aura = 近くの仲間を回復する
@@ -52,11 +51,8 @@ const charStat = c => CHAR_STATS[c] || CHAR_STATS[0];
 const charWeapon = c => charStat(c).w;
 const charLife = c => charStat(c).life;
 const cdOf = (c, w) => (WEAPONS[w] || WEAPONS.knife).cd * ATK_MULT[charStat(c).atk];
-const PICK_WEAPONS = ['bow', 'axe', 'katana', 'hammer', 'red', 'green'];   // weapons that can lie on the ground / be dropped
-const STORY_WEAPONS = [...PICK_WEAPONS, 'heal'];                          // weapons a story save may hold (the heal staff is a gift)
-const WEAPON_USES = 20;
-const W_IMGS = {};
-for (const k of ['knife', 'bow', 'arrow', 'throwing_axe', 'katana', 'big_hammer', 'red_magic_staff', 'green_magic_staff', 'heal_staff']) { const im = new Image(); im.src = 'assets/weapons/' + k + '.png'; W_IMGS[k] = im; }
+const W_IMGS = {};                       // pictures drawn in flight / on the ground: arrows, axes, the hammer's shockwave
+for (const k of ['arrow', 'throwing_axe', 'big_hammer']) { const im = new Image(); im.src = 'assets/weapons/' + k + '.png'; W_IMGS[k] = im; }
 // one food and one drink (from the おまけ set)
 const ITEMS = {
   food:  { name: 'ケーキ',       img: 'pickup_food',  text: 'ライフが1回復！' },

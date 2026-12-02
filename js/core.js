@@ -44,7 +44,7 @@ if (typeof fetch === 'function') fetch(location.pathname + '?v=' + Date.now(), {
 
 // ---- みんなで使う状態 --------------------------------------------
 const me = { c: 0, x: WORLD_W / 2, y: WORLD_H / 2, dir: 'down', m: false, t: 0, held: new Set(), slot: 0,
-  life: LIFE_MAX, down: false, inv: false, ko: 0, aimX: 0, aimY: 1, lastShot: -1e9, atkT: -1e9, w: 'knife', ammo: 0, fastUntil: 0 };
+  life: LIFE_MAX, down: false, inv: false, ko: 0, aimX: 0, aimY: 1, lastShot: -1e9, atkT: -1e9, w: 'knife', fastUntil: 0 };
 const shots = new Map();           // id -> shot  (x,y = point on the ground; drawn 12px higher)
 let fx = [];                       // melee / slam effects
 const pickups = new Map();         // id -> {id, w, x, y}
@@ -59,7 +59,7 @@ let enemySeq = 0;
 const game = { wave: 0, phase: 'wait', until: 0, queue: [], nextSpawn: 0, banner: '' };
 let lastUI = '', lastWeaponKey = '', lastBossKey = '';
 // 部屋の親が持つ、プレイヤー1人分の状態（ライフ・武器・クリア記録など）の初期値
-const freshStat = () => ({ life: LIFE_MAX, invUntil: performance.now() + 1500, down: false, downUntil: 0, ko: 0, weapon: 'knife', ammo: 0, lastAtk: -1e9, fastUntil: 0, cleared: 0, owned: new Set(['knife']), chests: new Set() });
+const freshStat = () => ({ life: LIFE_MAX, invUntil: performance.now() + 1500, down: false, downUntil: 0, ko: 0, weapon: 'knife', lastAtk: -1e9, fastUntil: 0, cleared: 0, owned: new Set(['knife']), chests: new Set() });
 let screen = 'select';
 let peer = null, isHost = false, roomCode = '';
 let hostConn = null;               // client side: connection to host
