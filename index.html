@@ -91,6 +91,7 @@ button.chip { cursor: pointer; }
 .plist .dot { margin-right: 6px; }
 .hud-top .chip:first-child { white-space: nowrap; }   /* 部屋 1234 … 招待 stay on one line; only the place name wraps */
 #mode-chip { white-space: normal; min-width: 0; }
+.play.has-mini .hud-top { padding-right: calc(var(--miniW, 0px) + max(8px, env(safe-area-inset-right, 0px)) + 8px); }   /* the top bar keeps clear of the minimap */
 #copy { white-space: nowrap; }
 .dot { width: 9px; height: 9px; display: inline-block; flex: none; }
 .toast {
@@ -106,8 +107,8 @@ button.chip { cursor: pointer; }
   background: radial-gradient(ellipse at center, rgba(30, 22, 48, .94), rgba(4, 3, 8, .98)); color: #fff; text-align: center;
 }
 .theend[hidden] { display: none; }
-.mini {                                /* the ancient map: a minimap at the bottom left */
-  position: absolute; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(var(--hudB, 44px) + 8px); z-index: 2; pointer-events: none;
+.mini {                                /* the ancient map: a minimap at the top right (the bottom left is where your thumb moves) */
+  position: absolute; right: max(8px, env(safe-area-inset-right, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); z-index: 2; pointer-events: none;
   width: auto; height: auto; max-width: min(168px, 36vw); max-height: 30vh;
   border: 2px solid rgba(240, 215, 140, .85); border-radius: 6px; background: #120e1c; box-shadow: 0 2px 8px rgba(0,0,0,.4); opacity: .92;
 }
@@ -178,12 +179,9 @@ button.chip { cursor: pointer; }
   box-shadow: 0 3px 0 rgba(0,0,0,.35); text-shadow: 0 1px 0 rgba(0,0,0,.45);
 }
 .swap[hidden] { display: none; }
-.swap { --hold: 0; overflow: hidden; }
-.swap::before {                       /* holding: the button fills up from the bottom */
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--hold) * 100%);
-  background: rgba(255, 255, 255, .45); pointer-events: none;
-}
-.swap > span { position: relative; }
+.swap { overflow: hidden; }
+.swap > span { position: relative; pointer-events: none; }
+.swap .sw-k b { display: inline-block; margin-left: 2px; padding: 0 4px; border-radius: 4px; border: 1px solid rgba(255,255,255,.85); text-shadow: none; font-weight: 700; }   /* 次▶風: the one a tap puts on */
 .swap.flash { animation: swapflash .7s ease-out; }
 @keyframes swapflash {
   0% { box-shadow: 0 0 0 0 rgba(255,255,255,.95), 0 3px 0 rgba(0,0,0,.35); filter: brightness(2.2); }
@@ -242,7 +240,6 @@ button.chip { cursor: pointer; }
   .dialog { left: max(8px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(var(--hudB, 44px) + 6px);
     width: calc(100% - 214px - max(8px, env(safe-area-inset-left, 0px)) - max(14px, env(safe-area-inset-right, 0px))); padding: 6px 12px 4px; font-size: .95rem; }
   .dlg-text { min-height: 2.4em; }
-  .play:has(#dialog:not([hidden])) .mini { visibility: hidden; }
   .bossbar { width: min(50vw, 400px); }
   .banner { top: 34%; }
   .te-title { margin: 6px 0 10px; }
@@ -324,7 +321,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   <canvas class="mini" id="mini" hidden aria-label="古代の地図"></canvas>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div><div class="brage" id="boss-rage"></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-ammo"></small></button>
-  <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（1秒ほど長押し。Qキーの長押しでも可）">秘宝：なし</button>
+  <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（押すと次の秘宝へ。Qキーでも可）">秘宝：なし</button>
   <div class="dialog" id="dialog" hidden role="dialog" aria-live="polite">
     <div class="dlg-name" id="dlg-name"></div>
     <div class="dlg-text" id="dlg-text"></div>
@@ -344,7 +341,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-03j';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04a';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

@@ -270,12 +270,15 @@ function drawRoyalDoor(d, now) {
 $('mapbtn').addEventListener('click', () => { miniOn = !miniOn; try { localStorage.setItem('dotwalk_minimap', miniOn ? 'on' : 'off'); } catch (e) {} });
 // 古代の地図：左下に、いる場所のミニマップ（出口・ボスの出口・聞いた隠れた入口・仲間・自分）
 let miniOn = (() => { try { return localStorage.getItem('dotwalk_minimap') !== 'off'; } catch (e) { return true; } })();
+let miniShownW = 0;
 function drawMinimap(now) {
   const el = $('mini'), show = mode === 'story' && save.gear.map && miniOn && screen === 'play';
   if (el.hidden === show) el.hidden = !show;
+  const play = $('play'); if (play.classList.contains('has-mini') !== show) play.classList.toggle('has-mini', show);
   if (!show) return;
   const W = 168, s = W / WORLD_W, H = Math.round(WORLD_H * s);
   if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
+  const shown = el.offsetWidth; if (shown && shown !== miniShownW) { miniShownW = shown; play.style.setProperty('--miniW', shown + 'px'); }   // the top bar keeps clear of it
   const m = el.getContext('2d');
   m.imageSmoothingEnabled = true; m.globalAlpha = 1;
   m.drawImage(world, 0, 0, WORLD_W, WORLD_H, 0, 0, W, H);
@@ -472,7 +475,6 @@ function frame(now) {
     checkExits(prevX, prevY, now);
     stepReward();
     camX = Math.round(me.x - VW / 2); camY = Math.round(me.y - 16 - VH / 2);
-    stepSwapHold(now);
     if (atkHeld) fire(undefined, undefined, true);
     if (me.chargeAt && (me.down || dlgOpen)) me.chargeAt = 0;
     if (me.chargeAt && me.chargeRang !== me.chargeAt && now - me.chargeAt >= CHARGE_MS) { me.chargeRang = me.chargeAt; sfx('charge'); }   // the charge is full
@@ -515,8 +517,9 @@ function frame(now) {
       $('mapbtn').hidden = !(mode === 'story' && save.gear.map);    // the ancient map (found in 雷の町)
       { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
-        b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
-          relics.map(k => '<i class="' + (k === me.relic ? 'on' : '') + '" style="background:' + RC[k] + '"></i>').join('') + '</span>'; }
+        const nx = nextRelic(), html = '<span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-k">次▶<b style="background:' + (nx ? RC[nx] : '#59606a') + ';color:' + (nx === 'thunder' || nx === 'light' ? '#2a2200' : '#fff') + '">' + (nx ? RELICS[nx].short : 'なし') + '</b></span><span class="sw-dots">' +
+          relics.map(k => '<i class="' + (k === me.relic ? 'on' : '') + '" style="background:' + RC[k] + '"></i>').join('') + '</span>';
+        if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; } }   // (rewrite only on a change: a tap must land on a stable button)
     }
     { // the boss's life bar (a real boss in this place only, not a mid-boss)
       let bo = null; for (const e of enemies.values()) if (e.boss && (!isHost || e.sc === curScene)) { bo = e; break; }
