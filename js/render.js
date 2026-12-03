@@ -219,6 +219,52 @@ function drawSealDoor(ex, now) {
   }
   ctx.restore();
 }
+// 町の祠（2つの台がそろうと扉が開く。中のごほうびを自分がまだ取っていなければ光がもれる）
+function drawShrine(d, now) {
+  const x = Math.round(d.x), y = Math.round(d.y), open = sealOpen(), left = !save.gear[d.gear];
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x - 17, y - 1, 34, 3);
+  ctx.fillStyle = '#7d756a'; ctx.fillRect(x - 15, y - 24, 30, 24);                 // stone walls
+  ctx.fillStyle = '#958c7e'; for (let r = 0; r < 4; r++) ctx.fillRect(x - 15, y - 24 + r * 6, 30, 1);
+  ctx.fillStyle = '#5b3a2c'; ctx.beginPath(); ctx.moveTo(x - 19, y - 23); ctx.lineTo(x, y - 36); ctx.lineTo(x + 19, y - 23); ctx.closePath(); ctx.fill();   // roof
+  ctx.fillStyle = '#7a4c36'; ctx.fillRect(x - 19, y - 24, 38, 2);
+  if (open) {
+    ctx.fillStyle = '#1b1620'; ctx.fillRect(x - 6, y - 17, 12, 17);
+    if (left) { ctx.globalAlpha = .45 + .2 * Math.sin(now / 220); ctx.fillStyle = '#fff1b0'; ctx.fillRect(x - 4, y - 14, 8, 12); ctx.globalAlpha = 1; }
+  } else {
+    ctx.fillStyle = '#4a3a2e'; ctx.fillRect(x - 6, y - 17, 12, 17); ctx.fillStyle = '#2e241c'; ctx.fillRect(x, y - 17, 1, 17);
+    SWITCHES.forEach((s, i) => { ctx.fillStyle = sealSw.has(s.id) ? 'rgb(' + RELICS[s.relic].col + ')' : 'rgba(' + RELICS[s.relic].col + ', .35)'; ctx.fillRect(x + (i ? 2 : -5), y - 11, 3, 3); });
+  }
+  if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 46 - b, 3, 6); ctx.fillRect(x - 1, y - 38 - b, 3, 2); }
+  ctx.restore();
+}
+// 古代の地図：右下の「地図」で出す・しまう（ブラウザに覚える）
+$('mapbtn').addEventListener('click', () => { miniOn = !miniOn; try { localStorage.setItem('dotwalk_minimap', miniOn ? 'on' : 'off'); } catch (e) {} });
+// 古代の地図：左下に、いる場所のミニマップ（出口・ボスの出口・聞いた隠れた入口・仲間・自分）
+let miniOn = (() => { try { return localStorage.getItem('dotwalk_minimap') !== 'off'; } catch (e) { return true; } })();
+function drawMinimap(now) {
+  const el = $('mini'), show = mode === 'story' && save.gear.map && miniOn && screen === 'play';
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) return;
+  const W = 168, s = W / WORLD_W, H = Math.round(WORLD_H * s);
+  if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
+  const m = el.getContext('2d');
+  m.imageSmoothingEnabled = true; m.globalAlpha = 1;
+  m.drawImage(world, 0, 0, WORLD_W, WORLD_H, 0, 0, W, H);
+  m.fillStyle = 'rgba(10, 8, 20, .25)'; m.fillRect(0, 0, W, H);
+  for (const ex of EXITS) {                       // exits: white / boss: red / a hidden way you know: its color
+    if (ex.hid && !infoKnown(ex.hid)) continue;
+    m.fillStyle = FIELD_CH[ex.to] && !hasCh(prog(), FIELD_CH[ex.to]) ? '#ff4d5a' : ex.hid ? '#ffe58a' : ex.seal ? '#c9a0ff' : '#ffffff';
+    m.fillRect(Math.round((ex.x0 + ex.x1) / 2 * s) - 2, Math.round((ex.y0 + ex.y1) / 2 * s) - 2, 4, 4);
+  }
+  for (const d of DOORS) if (doorOpen(d)) { m.fillStyle = d.shrine ? '#c9a0ff' : '#ffe58a'; m.fillRect(Math.round(d.x * s) - 2, Math.round(d.y * s) - 3, 4, 4); }
+  if (KING) { m.fillStyle = '#ffd84a'; m.fillRect(Math.round(KING.x * s) - 1, Math.round(KING.y * s) - 2, 3, 3); }
+  m.fillStyle = '#9fd4ff'; for (const n of NPCS) m.fillRect(Math.round(n.x * s) - 1, Math.round(n.y * s) - 1, 2, 2);
+  for (const o of others.values()) if (o.sc === curScene) { m.fillStyle = '#ffffff'; m.fillRect(Math.round(o.dx * s) - 2, Math.round(o.dy * s) - 2, 4, 4); }
+  const g = typeof guideTarget === 'function' ? guideTarget() : null;   // the next place's exit
+  if (g && (now / 400 | 0) % 2) { m.strokeStyle = '#ffd84a'; m.lineWidth = 1; m.strokeRect(Math.round(g.x * s) - 4, Math.round(g.y * s) - 4, 8, 8); }
+  m.fillStyle = (now / 250 | 0) % 2 ? '#ffd84a' : '#ff8a3a'; m.fillRect(Math.round(me.x * s) - 2, Math.round(me.y * s) - 3, 5, 5);   // me
+}
 // わき道の奥の台と、ごほうび（自分がまだ取っていなければ浮かんで光る）
 function drawReward(R, now) {
   const x = Math.round(R.x), y = Math.round(R.y), got = save.gear[R.k], b = Math.round(Math.sin(now / 300) * 2);
@@ -411,10 +457,11 @@ function frame(now) {
       for (const n of NPCS) { const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
       for (const d of DOORS) if (doorOpen(d) && Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
     }
-    const inTown = mode === 'story' && safePlace();
+    const atStand = mode === 'story' && !!me.relic && nearStand();     // a shrine's stands in a town: a charged attack is allowed here
+    const inTown = mode === 'story' && safePlace() && !atStand;
     const relics = relicMode() ? ownedRelics() : [];
     const look = !!(talkTo && talkTo.door);
-    const wkey = me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic;
+    const wkey = me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
@@ -424,8 +471,9 @@ function frame(now) {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
         $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
       }
-      $('swap').hidden = !(relics.length && !inTown);   // the treasure button (new story)
-      $('cbook').hidden = mode !== 'story';   // the combo book
+      $('swap').hidden = !(relics.length && (!inTown || SWITCHES.length));   // the treasure button (also in a town with a shrine's stands)
+      $('cbook').hidden = !(mode === 'story' && save.gear.book);   // the combo book (found in 水の町)
+      $('mapbtn').hidden = !(mode === 'story' && save.gear.map);    // the ancient map (found in 雷の町)
       { const b = $('swap'), RC = { fire: '#e0612a', wind: '#2fae6e', thunder: '#f0c419', water: '#2d7fd6', light: '#f5e7a0', dark: '#6b3fd1' };   // big, in the treasure's colour, with a dot for each one you have
         b.dataset.relic = me.relic || '';
         b.innerHTML = '<span class="sw-k">長押しで交換</span><span class="sw-v">' + (me.relic ? RELICS[me.relic].short : 'なし') + '</span><span class="sw-dots">' +
@@ -641,7 +689,7 @@ function frame(now) {
     for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
     for (const s of SWITCHES) drawables.push({ y: s.y, draw: () => drawSwitch(s, now) });
     if (REWARD) drawables.push({ y: REWARD.y, draw: () => drawReward(REWARD, now) });
-    for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.look ? drawStairs(d, now) : drawTower(d, now) });
+    for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.shrine ? drawShrine(d, now) : d.look ? drawStairs(d, now) : drawTower(d, now) });
     for (const n of NPCS) drawables.push({ y: n.y, draw: () => {
       const im = NPC_IMGS[n.k]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(n.x - 6, n.y - 1, 12, 2);
       if (im && im.complete && im.naturalWidth) { const fh = im.height; ctx.drawImage(im, (Math.floor(now / 250 + n.tx) % 4) * 16, 0, 16, fh, n.x - 8, n.y - fh + 1, 16, fh); }
@@ -765,5 +813,6 @@ function frame(now) {
       ctx.restore();
     }
   }
+  drawMinimap(now);
   requestAnimationFrame(frame);
 }

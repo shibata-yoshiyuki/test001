@@ -311,17 +311,23 @@ Object.assign(NPC_DEFS, {
 });
 
 // ================================================================================================
-// 秘宝で開く寄り道（2か所）：扉の前の2つの台に、決まった秘宝のため攻撃を当てると扉が開く。奥にごほうび（1人1つ、記録に残る）
+// 秘宝で開く扉（4か所）：扉の前の2つの台に、決まった秘宝のため攻撃を当てると扉が開く。奥にごほうび（1人1つ、記録に残る）
+//   to: the door is an exit to a small side room (the reward lies there) / shrine: a little shrine in a town (しらべる to take it)
+//   spots: the two stands' tiles in the town (village coordinates)
 // ================================================================================================
 const SEALS = {
   fd: { to: 'fdx', sw: [['fire', 'torch'], ['water', 'basin']], hint: '古い石の扉が閉まっている。そばの燭台と水の器……炎と水の力で開くらしい' },
   wd: { to: 'wdx', sw: [['wind', 'mill'], ['thunder', 'coil']], hint: '古い鉄の扉が閉まっている。そばの風車と雷の装置……風と雷の力で開くらしい' },
+  tv: { shrine: [26, 16], spots: [[24, 18], [29, 18]], gear: 'map', name: '古い祠', sw: [['fire', 'torch'], ['wind', 'mill']], hint: '古い祠の扉が閉まっている。そばの燭台と風車……炎と風の力で開くらしい' },
+  av: { shrine: [26, 16], spots: [[24, 18], [29, 18]], gear: 'book', name: '水辺の祠', sw: [['fire', 'torch'], ['thunder', 'coil']], hint: '水辺の祠の扉が閉まっている。そばの燭台と雷の装置……炎と雷の力で開くらしい' },
 };
 const SWITCH_TEXT = { torch: '燭台に火がともった！', basin: '水の器が満ちた！', mill: '風車が回りだした！', coil: '雷の装置が動きだした！' };
 // ごほうび（ストーリーの中だけで効く）
 const GEAR = {
   heart: { name: 'いのちのハート', text: 'ライフの上限が1つ増えた（ストーリーで、ずっと）' },
   shoes: { name: '風の靴', text: '歩く速さ・走る速さが上がった（ストーリーで、ずっと）' },
+  map:   { name: '古代の地図', text: '画面の左下に、いる場所の地図が出るようになった（右下の「地図」で出す・しまう）' },
+  book:  { name: '合体技図鑑', text: '見た合体技が書きとめられる（右下の「合体技」・Cキー）' },
 };
 const SHOES_MULT = 1.18;               // the same step as ふつう → 早い
 LINKS.fd.push(['e', 'fdx', 0]); LINKS.wd.push(['e', 'wdx', 0]);
@@ -333,6 +339,8 @@ Object.assign(SCENES, {
 });
 NPC_DEFS.fv.find(n => n.n === '町の衛兵').lines.push('溶岩洞の東のはずれに、古い石の扉があるらしい。炎と水の力がないと開かないそうだ。');
 NPC_DEFS.wv.find(n => n.n === '風車番').lines.push('風の山道の東に、風車のついた古い扉があるんだ。風と雷の力で開くって、じいさんが言ってたよ。');
+NPC_DEFS.tv.find(n => n.n === '少年').lines.push('町の南東のすみに古い祠があるでしょ？ 中には、どこにいても道がわかる「古代の地図」があるんだって。炎と風の力で開くらしいよ。');
+NPC_DEFS.av.find(n => n.n === '町の娘').lines.push('町の南東のすみの祠には、合体技を書きとめる「合体技図鑑」がしまってあるそうよ。炎と雷の力で扉が開くんだって。');
 
 // ---- ゲームが使う章の設定と記録 ------------------------------------------
 const { LAST_CH, CH, kingLines, ENDING, CH_WAVES, CH_BOSS, SAVE_KEY, CH_PLACE, START_SC, HUB } = STORY_NEW;

@@ -99,6 +99,12 @@ button.chip { cursor: pointer; }
   background: radial-gradient(ellipse at center, rgba(30, 22, 48, .94), rgba(4, 3, 8, .98)); color: #fff; text-align: center;
 }
 .theend[hidden] { display: none; }
+.mini {                                /* the ancient map: a minimap at the bottom left */
+  position: absolute; left: 8px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 2; pointer-events: none;
+  border: 2px solid rgba(240, 215, 140, .85); border-radius: 6px; background: #120e1c; box-shadow: 0 2px 8px rgba(0,0,0,.4); opacity: .92;
+}
+.mini[hidden] { display: none; }
+@media (max-width: 640px) { .mini { width: 132px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } }   /* phones: above the rows of buttons */
 .cbook-panel {                         /* the combo book: which combos you have seen */
   position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 16, .78);
 }
@@ -277,6 +283,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
       <button class="btn primary" id="cbook-close">とじる</button>
     </div>
   </div>
+  <canvas class="mini" id="mini" hidden aria-label="古代の地図"></canvas>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-ammo"></small></button>
   <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（1秒ほど長押し。Qキーの長押しでも可）">秘宝：なし</button>
@@ -289,6 +296,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     <label class="chip"><input type="checkbox" id="run" checked> 走る</label>
     <button class="chip" id="zoom">見え方：ふつう</button>
     <button class="chip" id="fs">全画面</button>
+    <button class="chip" id="mapbtn" hidden aria-label="古代の地図を出す・しまう">地図</button>
     <button class="chip" id="cbook" hidden aria-label="合体技図鑑（Cキー）">合体技</button>
     <button class="chip" id="leave">退出</button>
   </div>
@@ -297,7 +305,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-02w';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-03a';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

@@ -331,6 +331,17 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     const D = { ...d0, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 };
     DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
   }
+  const SE = typeof SEALS !== 'undefined' && SEALS[sc];
+  if (SE && SE.shrine) {              // a little shrine with a closed door, and two stands in front of it
+    const dx = SE.shrine[0] + ox, dy = SE.shrine[1] + oy;
+    for (let y = dy; y <= dy + 1; y++) for (let x = dx; x <= dx + 1; x++) { obst[y][x] = 3; reach[y][x] = false; }
+    DOORS.push({ shrine: true, gear: SE.gear, name: SE.name, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 });
+    SE.sw.forEach(([relic, kind], i) => {
+      const tx = SE.spots[i][0] + ox, ty = SE.spots[i][1] + oy;
+      obst[ty][tx] = 3; reach[ty][tx] = false;
+      SWITCHES.push({ id: i, relic, kind, x: tx * TILE + 8, y: ty * TILE + 14 });
+    });
+  }
   ENTS.start = { x: cx * TILE, y: cy * TILE + 8 };
   PORTAL = null;
   if (!paint) return;

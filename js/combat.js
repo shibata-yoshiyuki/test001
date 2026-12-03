@@ -49,7 +49,7 @@ function attackFx(a) {
 function fire(aimX, aimY, held) {
   if (dlgOpen) { if (!held) nextLine(); return; }                 // reading: the button turns pages
   if (mode === 'story' && talkTo && talkTo.door) { if (!held) doInteract(); return; }   // stairs (even where you can fight): the button examines them
-  if (mode === 'story' && safePlace()) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages
+  if (mode === 'story' && safePlace() && !(me.relic && nearStand())) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages (only a charged attack at a shrine's stands)
   const now = performance.now();
   me.w = charWeapon(me.c);
   if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w)) return;

@@ -211,7 +211,7 @@ function onStoryClear(d) {
     if (curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }
   }
   if (ch >= 2 && ch <= 5 && relicCount(save.cleared) === 2 && !save.combos.length)   // the second treasure: combos are possible now
-    afterTalk(() => setTimeout(() => banner('ヒント：合体技<small>仲間とちがう秘宝を付けて、近くでいっしょにため攻撃！<br>見つけた合体技は、右下の「合体技」ボタンで見られる</small>', 7000), 4500));
+    afterTalk(() => setTimeout(() => banner('ヒント：合体技<small>仲間とちがう秘宝を付けて、近くでいっしょにため攻撃！<br>' + (save.gear.book ? '見つけた合体技は、右下の「合体技」ボタンで見られる' : '水の町の祠に、合体技を書きとめる図鑑があるらしい') + '</small>', 7000), 4500));
   if (ch === 7 || ch === 8)
     afterTalk(() => setTimeout(() => banner('ヒント：' + (ch === 7 ? '光' : '闇') + 'の合体技<small>' + (ch === 7 ? '光' : '闇') + 'の秘宝も、ほかの秘宝と合わせると新しい合体技になる</small>', 6000), 4500));
   toast('記録しました：' + chLabel(ch) + 'クリア！' + (ch < LAST_CH ? ' 新しい道の柵がひらいた' : ''));
@@ -250,6 +250,7 @@ function comboFound(key) {
   save.combos = save.combos || [];
   if (save.combos.includes(key)) return;
   save.combos.push(key); writeSave();
+  if (!save.gear.book) return;          // (remembered even before you have the book: it is all written there once you find it)
   setTimeout(() => toast('合体技図鑑に「' + COMBOS[key].name + '」が加わった！（' + save.combos.filter(k => COMBOS[k]).length + '／' + Object.keys(COMBOS).length + '）'), 2300);
   if (!$('cbook-panel').hidden) renderComboBook();
 }
@@ -269,9 +270,9 @@ function openComboBook(open) {
   if (open) renderComboBook();
   p.hidden = !open;
 }
-$('cbook').addEventListener('click', () => openComboBook());
+$('cbook').addEventListener('click', () => { if (save.gear.book) openComboBook(); });
 $('cbook-close').addEventListener('click', () => openComboBook(false));
-addEventListener('keydown', e => { if (e.code === 'KeyC' && screen === 'play' && mode === 'story' && !(e.target instanceof HTMLInputElement)) openComboBook(); if (e.code === 'Escape') openComboBook(false); });
+addEventListener('keydown', e => { if (e.code === 'KeyC' && screen === 'play' && mode === 'story' && save.gear.book && !(e.target instanceof HTMLInputElement)) openComboBook(); if (e.code === 'Escape') openComboBook(false); });
 // お話（会話）が終わってから fn をする（場所の名前の表示のあと、少なくとも1.8秒待つ。お話が続けて出ることがあるので、閉じてから0.8秒あけて確かめる）
 function afterTalk(fn) {
   let quiet = 0;
@@ -402,6 +403,13 @@ $('dialog').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPro
 // 「はなす」「しらべる」を押したとき（王様・村人・古井戸）
 function doInteract() {
   if (interact !== 'talk' || !talkTo) return;
+  if (talkTo && talkTo.door && talkTo.door.shrine) {   // a town's shrine: open when both stands are lit
+    const d = talkTo.door;
+    if (!sealOpen()) say([{ n: '', t: SEALS[curScene].hint }]);
+    else if (save.gear[d.gear]) say([{ n: '', t: d.name + 'の中の台は、もう空っぽだ。' }]);
+    else say([{ n: '', t: d.name + 'の扉が開いている。中の台に、何かがしまってある……' }], () => claimGear(d.gear, d.x, d.y - 10));
+    return;
+  }
   if (talkTo && talkTo.door) {         // a way down (雷の町の時計塔): you can always go, hearing about it only makes it easy to find
     const d = talkTo.door, known = infoKnown(d.info);
     const LOOK = { sky: ['雲の階段が、空の上へ続いている……', '階段をのぼっていく！'], under: ['古い石の階段が、地の底へ続いている……', '階段をおりていく！'],
@@ -524,6 +532,8 @@ function checkExits(px, py, now) {
 // ---- 秘宝で開く寄り道（扉の前の2つの台）と、奥のごほうび --------------------------
 let sealSw = new Set();               // which stands of this place's door are lit (from the host)
 function sealOpen() { return SWITCHES.length > 0 && SWITCHES.every(s => sealSw.has(s.id)); }
+// 台の近くにいるか（町の中でも、台の近くではため攻撃ができる）
+function nearStand() { return SWITCHES.some(s => !sealSw.has(s.id) && Math.hypot(me.x - s.x, me.y - s.y) < (s.relic === 'wind' ? 150 : 84)); }
 // 親：ため攻撃が台の近くで出たら、その台が光る（風は遠くからでも届く）。2つそろうと扉が開く
 function trySeal(a, ch) {
   if (mode !== 'story' || !SEALS[SC] || !SWITCHES.length) return;
@@ -531,15 +541,21 @@ function trySeal(a, ch) {
   for (const s of SWITCHES) {
     if (s.relic !== ch || A.sw.has(s.id) || Math.hypot(s.x - a.x, s.y - a.y) > (ch === 'wind' ? 170 : 84)) continue;
     A.sw.add(s.id); sendBossFx('swon', s.x, s.y, { c: s.kind });
-    if (SWITCHES.every(q => A.sw.has(q.id))) sendBossFx('sealopen', s.x, s.y, { c: SEALS[SC].to });
+    if (SWITCHES.every(q => A.sw.has(q.id))) sendBossFx('sealopen', s.x, s.y, { c: SEALS[SC].to || '', n: SEALS[SC].name || '' });
   }
 }
 // みんな：わき道の奥の台のごほうびに触れたら、自分の記録に入れる（1人1つ）
 function stepReward() {
   if (mode !== 'story' || !REWARD || me.down || save.gear[REWARD.k] || Math.hypot(me.x - REWARD.x, me.y - REWARD.y) > 14) return;
-  const k = REWARD.k; save.gear[k] = true; writeSave();
-  for (let i = 0; i < 14; i++) sparks.push({ x: REWARD.x + (Math.random() - .5) * 24, y: REWARD.y - 12 - Math.random() * 20, t: performance.now() + i * 30, col: k === 'heart' ? '255, 110, 140' : '120, 235, 170' });
-  banner(GEAR[k].name + 'を手に入れた！<small>' + GEAR[k].text + '</small>', 4500);
+  claimGear(REWARD.k, REWARD.x, REWARD.y);
+}
+// ごほうびを自分の記録に入れる（わき道の奥の台・町の祠）
+function claimGear(k, x, y) {
+  save.gear[k] = true; writeSave();
+  const col = { heart: '255, 110, 140', shoes: '120, 235, 170', map: '240, 215, 140', book: '200, 170, 255' }[k];
+  for (let i = 0; i < 14; i++) sparks.push({ x: x + (Math.random() - .5) * 24, y: y - 12 - Math.random() * 20, t: performance.now() + i * 30, col });
+  const seen = k === 'book' ? save.combos.filter(c => COMBOS[c]).length : 0;
+  banner(GEAR[k].name + 'を手に入れた！<small>' + GEAR[k].text + (seen ? '<br>これまでに見た合体技 ' + seen + ' 個が書いてある' : '') + '</small>', 5000);
   if (isHost) onGear(me.slot, k); else if (hostConn && hostConn.open) hostConn.send({ t: 'gear', k });
 }
 // 親：ごほうびの効き目（ハートはライフの上限＋1、靴はみんなの画面の足もとの光）
