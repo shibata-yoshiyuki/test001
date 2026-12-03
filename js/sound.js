@@ -8,7 +8,7 @@
 const SOUND_MODES = ['all', 'sfx', 'off'], SOUND_LABEL = { all: '音：あり', sfx: '音：効果音だけ', off: '音：なし' };
 let soundMode = (() => { try { const v = localStorage.getItem('dotwalk_sound'); return SOUND_MODES.includes(v) ? v : 'all'; } catch (e) { return 'all'; } })();
 let actx = null, sfxBus = null, bgmBus = null, noiseBuf = null;
-const SFX_VOL = .32, BGM_VOL = .13;
+const SFX_VOL = .32, BGM_VOL = .1;
 
 // 最初のタップ・キーで音を使えるようにする（スマホのきまり）
 function audioUnlock() {
@@ -16,8 +16,14 @@ function audioUnlock() {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try { actx = new AC(); } catch (e) { actx = null; return; }
   const master = actx.createDynamicsCompressor(); master.connect(actx.destination);
-  sfxBus = actx.createGain(); sfxBus.connect(master);
-  bgmBus = actx.createGain(); bgmBus.connect(master);
+  sfxBus = actx.createGain();
+  const sfxSoft = actx.createBiquadFilter(); sfxSoft.type = 'lowpass'; sfxSoft.frequency.value = 3200; sfxSoft.Q.value = .4;   // sound effects: no shrill top end either
+  sfxBus.connect(sfxSoft); sfxSoft.connect(master);
+  bgmBus = actx.createGain();
+  const soft = actx.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 2400; soft.Q.value = .4;   // no shrill top end
+  const echo = actx.createDelay(1), fb = actx.createGain(), wet = actx.createGain();
+  echo.delayTime.value = .21; fb.gain.value = .22; wet.gain.value = .2;
+  bgmBus.connect(soft); soft.connect(master); soft.connect(echo); echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(master);
   noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
   const ch = noiseBuf.getChannelData(0); for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
   applySoundMode();
@@ -48,6 +54,17 @@ function tone(type, f0, f1, len, vol, delay, bus) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.exponentialRampToValueAtTime(.001, t + len);
   o.connect(g); g.connect(bus || sfxBus); o.start(t); o.stop(t + len + .02);
 }
+// a held note for the music: soft attack, holds, then fades (sounds more like brass / strings than a beep)
+function held(type, f, len, vol, delay, bus, cut) {
+  const t = actx.currentTime + (delay || 0), o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  const end = t + Math.max(.08, len), rel = Math.min(.12, len * .4);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .025); g.gain.setTargetAtTime(vol * .75, t + .03, .08);
+  g.gain.setValueAtTime(vol * .75, end - rel); g.gain.linearRampToValueAtTime(0, end);
+  let out = o;
+  if (cut) { const fl = actx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; o.connect(fl); out = fl; }
+  out.connect(g); g.connect(bus); o.start(t); o.stop(end + .02);
+}
 // a burst of noise through a filter (whoosh, hit, boom)
 function noise(len, vol, ftype, freq, delay, bus, f1) {
   const t = actx.currentTime + (delay || 0), s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
@@ -56,36 +73,36 @@ function noise(len, vol, ftype, freq, delay, bus, f1) {
   s.connect(f); f.connect(g); g.connect(bus || sfxBus); s.start(t, Math.random() * .5); s.stop(t + len + .02);
 }
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
-const arp = (notes, step, type, len, vol) => notes.forEach((n, i) => tone(type || 'square', NOTE(n), 0, len || .14, vol || .22, i * step));
+const arp = (notes, step, type, len, vol) => notes.forEach((n, i) => tone(type || 'square', NOTE(n - 12), 0, len || .14, vol || .22, i * step));   // (one octave lower than written)
 
 // 効果音の一覧
 const SFX = {
-  swing:   () => noise(.09, .35, 'bandpass', 2400, 0, null, 900),                              // a sword / whip / hammer swing
-  shot:    () => tone('square', 980, 520, .07, .12),                                             // arrow, orb, axe
+  swing:   () => noise(.1, .4, 'bandpass', 1300, 0, null, 500),                              // a sword / whip / hammer swing
+  shot:    () => tone('triangle', 520, 260, .08, .2),                                             // arrow, orb, axe
   rocket:  () => { noise(.18, .25, 'lowpass', 1800, 0, null, 400); tone('sawtooth', 160, 60, .2, .12); },
-  hit:     () => { tone('square', 260, 110, .07, .16); noise(.05, .25, 'highpass', 1800); },     // you hit an enemy
-  kill:    () => { tone('square', 520, 180, .12, .14); noise(.12, .2, 'bandpass', 900, .02); },
-  hurt:    () => { tone('sawtooth', 340, 70, .22, .26); noise(.12, .3, 'lowpass', 900); },      // you take a hit
+  hit:     () => { tone('square', 180, 80, .08, .14); noise(.06, .25, 'bandpass', 1000); },     // you hit an enemy
+  kill:    () => { tone('square', 300, 100, .14, .13); noise(.14, .22, 'bandpass', 600, .02); },
+  hurt:    () => { tone('sawtooth', 240, 60, .24, .22); noise(.12, .3, 'lowpass', 700); },      // you take a hit
   down:    () => arp([67, 63, 60, 55], .11, 'triangle', .2, .28),
   revive:  () => arp([60, 64, 67, 72], .07, 'triangle', .16, .22),
   pickup:  () => arp([79, 84], .06, 'square', .1, .16),
   heal:    () => arp([72, 76, 79, 84], .05, 'triangle', .14, .2),
-  charge:  () => tone('sine', 1320, 1760, .12, .18),                                             // a charged attack is ready
-  burst:   () => { tone('sawtooth', 200, 900, .18, .14); noise(.25, .3, 'bandpass', 600, 0, null, 3000); },   // a charged attack
+  charge:  () => tone('sine', 660, 880, .14, .22),                                             // a charged attack is ready
+  burst:   () => { tone('sawtooth', 140, 520, .2, .13); noise(.25, .3, 'bandpass', 400, 0, null, 1600); },   // a charged attack
   boom:    () => { noise(.45, .55, 'lowpass', 900, 0, null, 80); tone('sine', 90, 40, .4, .4); },    // explosion / quake
-  combo:   () => { arp([60, 64, 67, 72, 76, 79], .045, 'square', .3, .16); noise(.6, .35, 'bandpass', 500, .05, null, 4000); },
+  combo:   () => { arp([60, 64, 67, 72, 76, 79], .045, 'square', .3, .16); noise(.6, .35, 'bandpass', 350, .05, null, 2000); },
   boss:    () => { tone('sawtooth', 73, 55, 1.1, .3); tone('sawtooth', 77.8, 58, 1.1, .22); noise(1, .25, 'lowpass', 300); },
   clear:   () => arp([72, 76, 79, 84, 79, 84], .09, 'square', .22, .2),                         // a chapter / wave / floor cleared
   relic:   () => { arp([67, 72, 76, 79, 84], .08, 'square', .25, .18); arp([55, 60, 64], .08, 'triangle', .5, .22); },
-  stand:   () => { tone('sine', 1047, 0, .5, .22); tone('sine', 1568, 0, .5, .14, .06); },       // a shrine's stand lights up
+  stand:   () => { tone('sine', 523, 0, .55, .24); tone('sine', 784, 0, .55, .15, .06); },       // a shrine's stand lights up
   open:    () => { noise(.7, .25, 'lowpass', 200, 0, null, 600); arp([60, 67, 72, 79], .12, 'triangle', .4, .22); },
-  talk:    () => tone('square', 880, 0, .03, .06),
+  talk:    () => tone('triangle', 440, 0, .035, .09),
   win:     () => { arp([72, 72, 72, 76, 79, 76, 79, 84], .11, 'square', .2, .2); arp([48, 55, 60, 64], .22, 'triangle', .6, .25); },
   wipe:    () => arp([64, 60, 57, 52, 48], .16, 'triangle', .35, .26),
   swap:    () => arp([76, 81], .05, 'square', .07, .12),
   rage:    () => { tone('sawtooth', 110, 220, .35, .22); tone('sawtooth', 116, 233, .35, .16); noise(.3, .2, 'lowpass', 500); },   // a tower boss gets angrier
   calm:    () => arp([84, 79, 76, 72], .07, 'sine', .3, .2),                                    // ...and calms down
-  shield:  () => { tone('sine', 1760, 1320, .25, .16); tone('triangle', 880, 0, .3, .12, .03); },  // a shield of light
+  shield:  () => { tone('sine', 880, 660, .28, .18); tone('triangle', 440, 0, .32, .13, .03); },  // a shield of light
 };
 let sfxLast = {};
 function sfx(name) {
@@ -100,32 +117,39 @@ function sfx(name) {
 // each song: tempo, the lead and bass written in eighth notes ('-' = hold, '.' = rest), and a drum pattern
 // (k = kick, h = hi-hat, s = snare, per eighth note). Every song loops.
 const SONGS = {
-  // 町・城の広場・空の島・地下の古代都市：明るく（ハ長調）
-  town: { bpm: 112, lead: 'square', leadVol: .11, bass: 'triangle', bassVol: .2,
+  // tr = the lead is played this many semitones lower; c = one chord per bar (played softly underneath)
+  // 町・城の広場・空の島・地下の古代都市：明るく、軽快に（ハ長調）
+  town: { bpm: 132, tr: -12, lead: 'square', leadVol: .13, leadCut: 1500, bass: 'triangle', bassVol: .26,
     m: 'E5 - G5 - C6 - B5 A5 | G5 - E5 - C5 - D5 E5 | F5 - A5 - D6 - C6 B5 | C6 - - - G5 - . . | A5 - C6 - F5 - A5 G5 | E5 - G5 - C5 - E5 F5 | D5 - F5 E5 D5 - B4 - | C5 - - - . . . .',
-    b: 'C3 - G3 - C3 - G3 - | A2 - E3 - A2 - E3 - | D3 - A3 - D3 - A3 - | G2 - D3 - G2 - B2 - | F2 - C3 - F2 - C3 - | C3 - G3 - A2 - E3 - | G2 - D3 - G2 - D3 - | C3 - G2 - C3 - . -',
-    d: '' },
-  // お城・王家の間：ゆったり、おごそかに（ト長調）
-  castle: { bpm: 84, lead: 'triangle', leadVol: .2, bass: 'triangle', bassVol: .16,
+    b: 'C3 - G2 - C3 - G2 - | A2 - E2 - A2 - E2 - | D3 - A2 - D3 - A2 - | G2 - D2 - G2 - B2 - | F2 - C3 - F2 - C3 - | C3 - G2 - A2 - E2 - | G2 - D2 - G2 - D2 - | C3 - G2 - C3 - . -',
+    c: 'C Am Dm G F C G C', d: 'k . h . s . h h ' },
+  // お城・王家の間：おごそかに（ト長調）
+  castle: { bpm: 100, tr: -12, lead: 'sawtooth', leadVol: .1, leadCut: 1300, bass: 'triangle', bassVol: .24,
     m: 'D5 - - G5 - - B5 - | A5 - G5 - F#5 - E5 - | D5 - - E5 - - C5 - | B4 - - - - - . . | G5 - - B5 - - D6 - | C6 - B5 - A5 - G5 - | A5 - - F#5 - - D5 - | G5 - - - - - . .',
     b: 'G2 - - - D3 - - - | C3 - - - D3 - - - | B2 - - - A2 - - - | G2 - - - D3 - - - | E3 - - - B2 - - - | C3 - - - G2 - - - | D3 - - - D2 - - - | G2 - - - G2 - - -',
-    d: '' },
+    c: 'G C Em G Em C D G', d: '' },
   // ダンジョン・敵の来る場所・魔王の城・塔：はりつめた感じ（イ短調）
-  dungeon: { bpm: 120, lead: 'square', leadVol: .08, bass: 'triangle', bassVol: .22,
-    m: 'A4 - - C5 - - B4 - | E4 - - - . . . . | A4 - - C5 - - D5 - | E5 - - - . . D5 C5 | F5 - - E5 - - D5 - | C5 - - B4 - - A4 - | G#4 - - B4 - - E5 - | A4 - - - . . . .',
+  dungeon: { bpm: 140, tr: -12, lead: 'square', leadVol: .13, leadCut: 1400, bass: 'triangle', bassVol: .28,
+    m: 'A5 - - C6 - - B5 - | E5 - - - . . . . | A5 - - C6 - - D6 - | E6 - - - . . D6 C6 | F6 - - E6 - - D6 - | C6 - - B5 - - A5 - | G#5 - - B5 - - E6 - | A5 - - - . . . .',
     b: 'A2 A2 E3 A2 A2 E3 A2 E3 | A2 A2 E3 A2 A2 E3 A2 E3 | A2 A2 E3 A2 A2 E3 A2 E3 | A2 A2 E3 A2 A2 E3 A2 E3 | F2 F2 C3 F2 F2 C3 F2 C3 | C3 C3 G3 C3 A2 A2 E3 A2 | E2 E2 B2 E2 E2 B2 G#2 B2 | A2 A2 E3 A2 A2 E3 A2 E3',
-    d: 'k . h . k . h . ' },
+    c: 'Am Am Am Am F C E Am', d: 'k . h . k . h . ' },
   // ボス戦：速く、はげしく（ニ短調）
-  boss: { bpm: 152, lead: 'square', leadVol: .1, bass: 'sawtooth', bassVol: .09,
+  boss: { bpm: 172, tr: -12, lead: 'sawtooth', leadVol: .11, leadCut: 1600, bass: 'sawtooth', bassVol: .1,
     m: 'D5 D5 F5 D5 A5 - G5 F5 | E5 E5 G5 E5 C6 - A5 G5 | F5 - E5 - D5 - C#5 - | D5 - A4 - D5 - . . | Bb5 - A5 G5 F5 - G5 A5 | G5 - F5 E5 D5 - E5 F5 | E5 - F5 - G5 - A5 - | C#5 - E5 - A5 - . .',
     b: 'D2 D3 D2 D3 D2 D3 D2 D3 | C2 C3 C2 C3 C2 C3 C2 C3 | Bb1 Bb2 Bb1 Bb2 A1 A2 A1 A2 | D2 D3 D2 D3 D2 D3 D2 D3 | Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 | G1 G2 G1 G2 G1 G2 G1 G2 | C2 C3 C2 C3 C2 C3 C2 C3 | A1 A2 A1 A2 A1 A2 A1 A2',
-    d: 'k h s h k h s h ' },
+    c: 'Dm C Bb Dm Bb Gm C A', d: 'k h s h k h s h ' },
   // 協力・対戦：元気よく戦う（ホ短調）
-  battle: { bpm: 138, lead: 'square', leadVol: .1, bass: 'triangle', bassVol: .22,
+  battle: { bpm: 160, tr: -12, lead: 'square', leadVol: .13, leadCut: 1600, bass: 'triangle', bassVol: .28,
     m: 'E5 - B4 - E5 G5 F#5 E5 | D5 - A4 - D5 F#5 E5 D5 | C5 - E5 - G5 - B5 - | A5 - G5 F#5 G5 - . . | E5 - B4 - E5 G5 A5 B5 | C6 - B5 A5 G5 - A5 - | F#5 - G5 - A5 - D#5 - | E5 - - - . . B4 -',
     b: 'E2 E3 E2 E3 E2 E3 E2 E3 | D2 D3 D2 D3 D2 D3 D2 D3 | C2 C3 C2 C3 C2 C3 C2 C3 | D2 D3 D2 D3 D2 D3 D2 D3 | E2 E3 E2 E3 E2 E3 E2 E3 | C2 C3 C2 C3 C2 C3 C2 C3 | B1 B2 B1 B2 B1 B2 B1 B2 | E2 E3 E2 E3 E2 E3 E2 E3',
-    d: 'k h s h k k s h ' },
+    c: 'Em D C D Em C B Em', d: 'k h s h k k s h ' },
 };
+// 'Am' -> the three notes of the chord, around C3–B3
+function chordNotes(c) {
+  const m = /^([A-G])([#b]?)(m?)$/.exec(c); if (!m) return [];
+  const root = 48 + ({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  return [root, root + (m[3] ? 3 : 4), root + 7];
+}
 // 'C#5' -> MIDI number
 function noteNum(s) {
   const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); if (!m) return null;
@@ -143,7 +167,7 @@ function parseLine(str) {
   return out;
 }
 const SONG_DATA = {};
-for (const k in SONGS) { const S = SONGS[k]; SONG_DATA[k] = { S, m: parseLine(S.m), b: parseLine(S.b), d: S.d ? S.d.trim().split(/\s+/) : [] }; }
+for (const k in SONGS) { const S = SONGS[k]; SONG_DATA[k] = { S, m: parseLine(S.m), b: parseLine(S.b), c: (S.c || '').trim().split(/\s+/).filter(Boolean).map(chordNotes), d: S.d ? S.d.trim().split(/\s+/) : [] }; }
 let bgmWant = '', bgmNow = '', bgmStep = 0, bgmNext = 0, bgmTimer = 0;
 // BGM を切りかえる（同じ名前ならそのまま）。'' で止める
 function bgm(name) {
@@ -164,11 +188,12 @@ function bgmTick() {
   while (bgmNext < actx.currentTime + .35) {
     const i = bgmStep % len, t0 = bgmNext - actx.currentTime;
     const m = D.m[i], b = D.b[i % D.b.length];
-    if (m && m.n !== null) tone(S.lead, NOTE(m.n), 0, step * m.hold * .92, S.leadVol, t0, bgmBus);
-    if (b && b.n !== null) tone(S.bass, NOTE(b.n), 0, step * b.hold * .9, S.bassVol, t0, bgmBus);
+    if (m && m.n !== null) held(S.lead, NOTE(m.n + (S.tr || 0)), step * m.hold * .95, S.leadVol, t0, bgmBus, S.leadCut);
+    if (b && b.n !== null) held(S.bass, NOTE(b.n), step * b.hold * .85, S.bassVol, t0, bgmBus, S.bass === 'sawtooth' ? 700 : 0);
+    if (D.c.length && i % 8 === 0) for (const n of D.c[(i / 8 | 0) % D.c.length]) held('sawtooth', NOTE(n), step * 7.6, .028, t0, bgmBus, 900);   // soft chords underneath
     const dr = D.d.length ? D.d[i % D.d.length] : '.';
     if (dr === 'k') tone('sine', 120, 45, .14, .5, t0, bgmBus);
-    else if (dr === 'h') noise(.03, .12, 'highpass', 7000, t0, bgmBus);
+    else if (dr === 'h') noise(.03, .07, 'bandpass', 4500, t0, bgmBus);
     else if (dr === 's') noise(.1, .3, 'bandpass', 1800, t0, bgmBus);
     bgmStep++; bgmNext += step;
   }
