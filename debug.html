@@ -52,6 +52,7 @@
       <label><input type="checkbox" id="n-shoes"> 風の靴（風の山道のわき道）</label>
       <label><input type="checkbox" id="n-map"> 古代の地図（雷の町の祠）</label>
       <label><input type="checkbox" id="n-book"> 合体技図鑑（水の町の祠）</label>
+      <label><input type="checkbox" id="n-might"> 勇者の紋章（お城の王家の祠）</label>
       <label>合体技図鑑の中身 <select id="n-combos"><option value="keep">そのまま</option><option value="all">全部見つけた</option><option value="none">空にする</option></select></label>
     </div>
     <div class="btns">
@@ -83,7 +84,7 @@
 const KEY_NEW = 'dotwalk_story_new_v1', KEY_DEBUG = 'dotwalk_debug';
 const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-const blank = () => ({ v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [], gear: { heart: false, shoes: false, map: false, book: false } });
+const blank = () => ({ v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [], gear: { heart: false, shoes: false, map: false, book: false, might: false } });
 const flash = (id, t) => { $(id).textContent = t; setTimeout(() => { if ($(id).textContent === t) $(id).textContent = ''; }, 3000); };
 
 // ---- ストーリー ----
@@ -110,7 +111,7 @@ function readNew() { const v = read(KEY_NEW); return { ...blank(), ...(v && type
 function fillNew(v) {
   document.querySelectorAll('[data-ch]').forEach(el => { el.checked = !!(v.cleared & (1 << (el.dataset.ch - 1))); });
   document.querySelectorAll('[data-info]').forEach(el => { el.checked = (v.info || []).includes(el.dataset.info); });
-  $('n-talked').checked = !!v.talked; $('n-heart').checked = !!(v.gear || {}).heart; $('n-shoes').checked = !!(v.gear || {}).shoes; $('n-map').checked = !!(v.gear || {}).map; $('n-book').checked = !!(v.gear || {}).book; $('n-sky').value = v.tower.sky | 0; $('n-under').value = v.tower.under | 0;
+  $('n-talked').checked = !!v.talked; $('n-heart').checked = !!(v.gear || {}).heart; $('n-shoes').checked = !!(v.gear || {}).shoes; $('n-map').checked = !!(v.gear || {}).map; $('n-book').checked = !!(v.gear || {}).book; $('n-might').checked = !!(v.gear || {}).might; $('n-sky').value = v.tower.sky | 0; $('n-under').value = v.tower.under | 0;
 }
 function showNew() { $('n-json').textContent = '保存されている内容：' + (localStorage.getItem(KEY_NEW) || '（なし）'); }
 $('n-save').addEventListener('click', () => {
@@ -120,7 +121,7 @@ $('n-save').addEventListener('click', () => {
   const COMBO_KEYS = ['thunder+wind', 'fire+wind', 'water+wind', 'fire+thunder', 'thunder+water', 'fire+water', 'fire+light', 'light+wind', 'light+thunder', 'light+water', 'dark+fire', 'dark+wind', 'dark+thunder', 'dark+water', 'dark+light'];
   if ($('n-combos').value === 'all') v.combos = COMBO_KEYS.slice(); else if ($('n-combos').value === 'none') v.combos = [];
   $('n-combos').value = 'keep';
-  v.gear = { heart: $('n-heart').checked, shoes: $('n-shoes').checked, map: $('n-map').checked, book: $('n-book').checked };
+  v.gear = { heart: $('n-heart').checked, shoes: $('n-shoes').checked, map: $('n-map').checked, book: $('n-book').checked, might: $('n-might').checked };
   v.talked = $('n-talked').checked; v.tower = { sky: Math.max(0, $('n-sky').value | 0), under: Math.max(0, $('n-under').value | 0) };
   localStorage.setItem(KEY_NEW, JSON.stringify(v)); showNew(); flash('n-msg', '保存しました');
 });

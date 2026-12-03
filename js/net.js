@@ -8,7 +8,7 @@
 function setupStat(st, c, gear) {   // gear: the detours' rewards (story only)
   st.c = c; st.weapon = charWeapon(c);
   const g = mode === 'story' && gear || {};
-  st.heart = !!g.heart; st.shoes = !!g.shoes;
+  st.heart = !!g.heart; st.shoes = !!g.shoes; st.might = !!g.might;
   st.lm = charLife(c) + (st.heart ? 1 : 0); st.life = st.lm;
 }
 function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }

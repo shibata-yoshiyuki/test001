@@ -276,6 +276,7 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   if (e.stunUntil && performance.now() < e.stunUntil && e.boss) dmg *= 1.5;   // stunned: hits hurt more
   { const t = performance.now(), ast = stats.get(by);
     if (ast && ast.buffUntil > t) dmg *= 1.5;            // light treasure: this player is powered up
+    if (ast && ast.might && mode === 'story') dmg *= MIGHT_MULT;   // 勇者の紋章 (王家の祠)
     if (e.weakUntil > t) dmg *= 1.5;                      // dark treasure: this enemy is weakened
     if (ch && relicOf(ch, 'weaken', 0)) e.weakUntil = t + RELICS[ch].weaken; }
   e.hp = Math.round((e.hp - dmg) * 100) / 100;      // half-damage weapons: keep the numbers tidy

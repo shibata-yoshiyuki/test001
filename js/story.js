@@ -552,17 +552,18 @@ function stepReward() {
 // ごほうびを自分の記録に入れる（わき道の奥の台・町の祠）
 function claimGear(k, x, y) {
   save.gear[k] = true; writeSave();
-  const col = { heart: '255, 110, 140', shoes: '120, 235, 170', map: '240, 215, 140', book: '200, 170, 255' }[k];
+  const col = { heart: '255, 110, 140', shoes: '120, 235, 170', map: '240, 215, 140', book: '200, 170, 255', might: '255, 236, 160' }[k];
   for (let i = 0; i < 14; i++) sparks.push({ x: x + (Math.random() - .5) * 24, y: y - 12 - Math.random() * 20, t: performance.now() + i * 30, col });
   const seen = k === 'book' ? save.combos.filter(c => COMBOS[c]).length : 0;
   banner(GEAR[k].name + 'を手に入れた！<small>' + GEAR[k].text + (seen ? '<br>これまでに見た合体技 ' + seen + ' 個が書いてある' : '') + '</small>', 5000);
   if (isHost) onGear(me.slot, k); else if (hostConn && hostConn.open) hostConn.send({ t: 'gear', k });
 }
-// 親：ごほうびの効き目（ハートはライフの上限＋1、靴はみんなの画面の足もとの光）
+// 親：ごほうびの効き目（ハートはライフの上限＋1、靴はみんなの画面の足もとの光、紋章は攻撃力）
 function onGear(slot, k) {
   const st = stats.get(slot); if (!st || mode !== 'story') return;
   if (k === 'heart' && !st.heart) { st.heart = true; st.lm = lifeMaxOf(st) + 1; if (!st.down) st.life = Math.min(st.lm, st.life + 1); }
   if (k === 'shoes') st.shoes = true;
+  if (k === 'might') st.might = true;
   syncFromStats();
 }
 

@@ -297,6 +297,19 @@ function paintDemonIsle(f, T, ISLE) {
     f.fillStyle = '#5f5a52'; f.fillRect(px, py + 2, i === 3 ? 7 : TILE, 2); f.fillRect(px, py + 13, i === 3 ? 6 : TILE, 2);
   }
 }
+// 町やお城の中の祠：閉まった扉の小さな祠と、その前の2つの台（SEALS の shrine・spots。ox, oy はマップの中のずれ）
+function placeShrine(sc, ox, oy) {
+  const SE = typeof SEALS !== 'undefined' && SEALS[sc];
+  if (!SE || !SE.shrine) return;
+  const dx = SE.shrine[0] + ox, dy = SE.shrine[1] + oy;
+  for (let y = dy; y <= dy + 1; y++) for (let x = dx; x <= dx + 1; x++) { obst[y][x] = 3; reach[y][x] = false; }
+  DOORS.push({ shrine: true, gear: SE.gear, name: SE.name, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 });
+  SE.sw.forEach(([relic, kind], i) => {
+    const tx = SE.spots[i][0] + ox, ty = SE.spots[i][1] + oy;
+    obst[ty][tx] = 3; reach[ty][tx] = false;
+    SWITCHES.push({ id: i, relic, kind, x: tx * TILE + 8, y: ty * TILE + 14 });
+  });
+}
 function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all around
   const w = S.w, h = S.h, cx = w / 2 | 0, cy = h / 2 | 0, ox = (w - 32) / 2 | 0, oy = (h - 22) / 2 | 0;   // the 32x22 village sits in a forest
   let ts = S.seed * 7 + 1; const tr = () => (ts = (ts * 16807) % 2147483647) / 2147483647;
@@ -331,17 +344,7 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     const D = { ...d0, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 };
     DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
   }
-  const SE = typeof SEALS !== 'undefined' && SEALS[sc];
-  if (SE && SE.shrine) {              // a little shrine with a closed door, and two stands in front of it
-    const dx = SE.shrine[0] + ox, dy = SE.shrine[1] + oy;
-    for (let y = dy; y <= dy + 1; y++) for (let x = dx; x <= dx + 1; x++) { obst[y][x] = 3; reach[y][x] = false; }
-    DOORS.push({ shrine: true, gear: SE.gear, name: SE.name, x: (dx + 1) * TILE, y: (dy + 2) * TILE - 1 });
-    SE.sw.forEach(([relic, kind], i) => {
-      const tx = SE.spots[i][0] + ox, ty = SE.spots[i][1] + oy;
-      obst[ty][tx] = 3; reach[ty][tx] = false;
-      SWITCHES.push({ id: i, relic, kind, x: tx * TILE + 8, y: ty * TILE + 14 });
-    });
-  }
+  placeShrine(sc, ox, oy);
   ENTS.start = { x: cx * TILE, y: cy * TILE + 8 };
   PORTAL = null;
   if (!paint) return;
@@ -397,6 +400,7 @@ function buildHall(S, paint) {      // the castle throne room (story start)
   ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h / 2 + 1) * TILE };   // a new game starts in the middle of the hall (facing the king)
   ENTS.portal = ENTS.portal4 = { x: cx * TILE, y: 9 * TILE };
   for (const d of NPC_DEFS[SC] || []) { obst[d.ty][d.tx] = 3; NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 }); }
+  placeShrine(SC, 0, 0);              // 王家の祠 (light + dark → 勇者の紋章)
   if (!paint) return;
   const f = world.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

@@ -129,7 +129,7 @@ $('join').addEventListener('click', joinRoom);
 $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
 // ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章・聞いた話・寄り道のごほうび）
-function svOf() { return { c: save.cleared | 0, info: save.info.slice(), g: { heart: !!save.gear.heart, shoes: !!save.gear.shoes } }; }
+function svOf() { return { c: save.cleared | 0, info: save.info.slice(), g: { heart: !!save.gear.heart, shoes: !!save.gear.shoes, might: !!save.gear.might } }; }
 function joinRoom() {
   save = loadSave();
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');

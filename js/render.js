@@ -199,6 +199,16 @@ function drawSwitch(s, now) {
     const a0 = on ? now / 120 : .4;
     ctx.strokeStyle = on ? '#e8fff0' : '#b9b2a2'; ctx.lineWidth = 2;
     for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(x + .5, y - 18); ctx.lineTo(x + .5 + Math.cos(a) * 9, y - 18 + Math.sin(a) * 9); ctx.stroke(); }
+  } else if (s.kind === 'lightp' || s.kind === 'darkp') {   // 光の台座・闇の台座：石の台の上に宝玉
+    const lt = s.kind === 'lightp';
+    ctx.fillStyle = '#6d6676'; ctx.fillRect(x - 5, y - 12, 11, 12); ctx.fillStyle = '#857e8e'; ctx.fillRect(x - 7, y - 14, 15, 3); ctx.fillRect(x - 7, y - 2, 15, 2);
+    ctx.fillStyle = lt ? (on ? '#fffbe0' : '#9c9478') : (on ? '#b98cff' : '#4a3a63');
+    ctx.fillRect(x - 3, y - 21, 7, 7); ctx.fillRect(x - 2, y - 22, 5, 9);
+    if (on) {
+      ctx.globalAlpha = .55 + .25 * Math.sin(now / 200); ctx.fillStyle = lt ? '#fff6c0' : '#7a3cff';
+      for (let i = 0; i < 4; i++) { const a = now / (lt ? 500 : 700) * (lt ? 1 : -1) + i * Math.PI / 2; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 18 + Math.sin(a) * 5), 2, 2); }
+      ctx.globalAlpha = 1;
+    }
   } else {                                        // 雷の装置
     ctx.fillStyle = '#4b5560'; ctx.fillRect(x - 6, y - 14, 13, 14); ctx.fillStyle = '#6f7d8a'; ctx.fillRect(x - 5, y - 13, 11, 3); ctx.fillStyle = '#c9a33a'; ctx.fillRect(x - 1, y - 20, 3, 6);
     ctx.fillStyle = on ? ((now / 120 | 0) % 2 ? '#fff6a0' : '#ffd84a') : '#2b3138'; ctx.fillRect(x - 3, y - 8, 7, 3);
