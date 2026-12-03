@@ -74,7 +74,7 @@ function onBossFx(d) {
   if (d.k === 'rageup') { const n = d.c | 0; toast(n >= RAGE_MAX ? 'ボスが大暴れしはじめた！（怒り ' + n + '）' : n >= 3 ? 'ボスの怒りが ' + n + ' 段目に！ 攻撃を受けると2ダメージ' : 'ボスの怒りが ' + n + ' 段目に！ 攻撃が速くなった'); sfx('rage'); }
   if (d.k === 'ragedown') { toast(d.n === 'twilight' ? '黄昏の光で、ボスの怒りが消えた！' : '闇の力で、ボスの怒りがしずまった（怒り ' + (d.c | 0) + '）'); sfx('calm'); }
   if (d.k === 'shieldpop') { if ((d.sl | 0) === me.slot) toast('光の盾が攻撃をふせいだ！'); sfx('shield'); }
-  if (d.k === 'blowaway') { const r = +d.r || 120; for (const [id, sh] of [...shots]) if (sh.slot === 0 && Math.hypot(sh.x - d.x, sh.y - d.y) < r) shots.delete(id); }   // wind: enemy bullets blown away
+  if (d.k === 'blowaway') { const r = +d.r || 120; for (const [id, sh] of [...shots]) if (foeShot(sh, d.sl | 0) && Math.hypot(sh.x - d.x, sh.y - d.y) < r) shots.delete(id); }   // wind: foes' bullets blown away
   if (d.k === 'combo') sfx('combo');
   if (d.k === 'blast' || d.k === 'quake' || d.k === 'shieldbreak') sfx('boom');
   if (d.k === 'sealopen') banner(d.c ? '扉が開いた！<small>' + (PLACE_NAME[d.c] || '') + 'へ行ける</small>' : (d.n || '祠') + 'の扉が開いた！<small>中を「しらべる」で調べてみよう</small>', 3500);

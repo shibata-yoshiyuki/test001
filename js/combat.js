@@ -24,6 +24,8 @@ function relicMode() { return mode === 'pvp' || mode === 'story'; }
 function hasRelic(st, k) { return !!(st && RELICS[k]) && (mode === 'pvp' ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
 // 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
 function pvpDmg(ch) { return ch === 'fire' ? 2 : 1; }
+// a bullet that is not on your side: the monsters' (and in a battle, other players')
+function foeShot(sh, slot) { return mode === 'pvp' ? sh.slot !== slot : sh.slot === 0; }
 // ため攻撃の威力の倍率（秘宝なしは1）
 function chargeMult(ch) { return relicOf(ch, 'mult', 1); }
 // 秘宝の設定の値（秘宝なし・知らない名前なら def）
@@ -101,9 +103,9 @@ function performAttack(a, fromPeer) {
     if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; s2.buffMul = RELICS[ch].buffMul; s2.shieldUntil = now + RELICS[ch].shieldMs; sl.push(p.slot); } }
     sendBossFx('buff', a.x, a.y, { r: RELICS[ch].buff, sl, c: 'light' });
   }
-  if (ch === 'wind' && mode !== 'pvp') {          // wind: the enemies' bullets around you are blown away
-    const r = 120; for (const [id, sh] of [...shots]) if (sh.slot === 0 && sh.sc === SC && Math.hypot(sh.x - a.x, sh.y - a.y) < r) shots.delete(id);
-    sendBossFx('blowaway', a.x, a.y, { r });
+  if (ch === 'wind') {                             // wind: the bullets of your foes around you are blown away (battle: other players' too)
+    const r = 120; for (const [id, sh] of [...shots]) if (foeShot(sh, a.slot) && sh.sc === SC && Math.hypot(sh.x - a.x, sh.y - a.y) < r) shots.delete(id);
+    sendBossFx('blowaway', a.x, a.y, { r, sl: a.slot });
   }
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
