@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/combat.js — 攻撃・ため攻撃・合体技・弾・ダメージ・落ちている物（ケーキ・メロンソーダ・対戦の秘宝）
 // attacks for every weapon, shots flying, hitting enemies / players, picking things up
-// (loaded 7/12: may use anything from the files loaded before it)
+// (loaded 8/13: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 攻撃 --------------------------------------------------------

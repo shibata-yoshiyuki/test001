@@ -2,7 +2,7 @@
 // js/core.js — 基本の設定・共通の道具・みんなで使う状態
 // settings (sizes, network timings), $ / pickOne helpers, page guards (no zoom), version check,
 // shared game state (me, other players, shots, pickups, enemies...), toast / banner messages, the game canvas
-// (loaded 1/12: may use anything from the files loaded before it)
+// (loaded 1/13: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 設定 --------------------------------------------------------
@@ -59,7 +59,7 @@ let enemySeq = 0;
 const game = { wave: 0, phase: 'wait', until: 0, queue: [], nextSpawn: 0, banner: '' };
 let lastUI = '', lastWeaponKey = '', lastBossKey = '';
 // 部屋の親が持つ、プレイヤー1人分の状態（ライフ・武器・クリア記録など）の初期値
-const freshStat = () => ({ life: LIFE_MAX, invUntil: performance.now() + 1500, down: false, downUntil: 0, ko: 0, weapon: 'knife', lastAtk: -1e9, fastUntil: 0, cleared: 0, owned: new Set(['knife']), chests: new Set() });
+const freshStat = () => ({ life: LIFE_MAX, invUntil: performance.now() + 1500, down: false, downUntil: 0, ko: 0, weapon: 'knife', lastAtk: -1e9, fastUntil: 0, cleared: 0 });
 let screen = 'select';
 let peer = null, isHost = false, roomCode = '';
 let hostConn = null;               // client side: connection to host

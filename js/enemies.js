@@ -2,7 +2,7 @@
 // js/enemies.js — 敵・大きな魔物・ボスの動き、協力モードのウェーブ、対戦モード
 // enemy spawning and moving, the bigger monsters of a battle, each boss's attack pattern,
 // the co-op wave mode and the battle mode (small fry, treasures, the first to 5 knock-outs wins)
-// (loaded 8/12: may use anything from the files loaded before it)
+// (loaded 9/13: may use anything from the files loaded before it)
 // ================================================================================================
 function spawnWaveRewards() {   // co-op: a cake or a melon soda per player when a wave is cleared
   const ps = alivePlayers().length ? alivePlayers() : playerTargets();
@@ -338,7 +338,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
   }
   if (T.key === 'maou' || T.key === 'guard_dark') {                        // 魔王 (new story): the four lands' powers and darkness; a dark barrier at 1/2 and 1/5 that only charged attacks break
     for (const [k, lim] of [[0, .5], [1, .2]]) if ((e.shields | 0) <= k && e.hp <= e.maxHp * lim) {
-      e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.shieldMax = e.shield; e.cd = Math.min(e.cd, .8);
+      e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.cd = Math.min(e.cd, .8);
       sendBossFx('shield', e.x, e.y);
       if (k === 0 && !e.rage) { e.rage = true; sendBossFx('rage', e.x, e.y); }
     }
@@ -460,7 +460,7 @@ function stepPvp(now) {
   }
   if (list.some(e => ENEMY_TYPES[e.type].mid)) pvp.nextBig = now + 30000;
   else if (now >= pvp.nextBig) {
-    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (n - 1), false); e.aggro = true; pvp.nextBig = now + 30000;
+    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (n - 1), false); pvp.nextBig = now + 30000;
     sendBossFx('pvpbig', e.x, e.y, { c: ENEMY_TYPES[e.type].name });
   }
 }
@@ -560,12 +560,12 @@ function gameOut() {
   return { m: 'coop', w: game.wave, ph: game.phase, t: Math.max(0, Math.ceil((game.until - performance.now()) / 1000)), left: game.queue.length + enemies.size, bn: game.bossName || '', res: game.phase === 'win' ? game.result : '' };
 }
 // 敵の一覧を送る形に（その場所の分だけ）
-function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.aggro ? 1 : 0, e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0]); }
+function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies
   const next = new Map();
-  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, aggro, shield, stun, weak, burn] of list) {
+  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, shield, stun, weak, burn] of list) {
     const prev = enemies.get(id);
-    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, aggro: !!aggro, shield: shield | 0, stun: !!stun, weak: !!weak, burn: !!burn, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
+    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, shield: shield | 0, stun: !!stun, weak: !!weak, burn: !!burn, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
   }
   enemies = next;
 }

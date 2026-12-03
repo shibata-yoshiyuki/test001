@@ -3,7 +3,7 @@
 // one map per place (built from a fixed seed so everyone gets the same one), the host can switch
 // between places with withMap(); coastlines, villages, the castle; trees/rocks sprites;
 // collision (canStand / canStandE) and finding free spots
-// (loaded 4/12: may use anything from the files loaded before it)
+// (loaded 5/13: may use anything from the files loaded before it)
 // ================================================================================================
 // host side
 function spawnPoint(slot) {          // in the map that is active right now (SC)

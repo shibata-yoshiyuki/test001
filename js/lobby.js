@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/lobby.js — 最初の画面（キャラ選び・部屋を作る／入る）と部屋を出るまで
 // character select, create / join a room, entering and leaving play, fullscreen, the player list
-// (loaded 5/12: may use anything from the files loaded before it)
+// (loaded 6/13: may use anything from the files loaded before it)
 // ================================================================================================
 (() => {
   const box = document.querySelector('#select .cards');

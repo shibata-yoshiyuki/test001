@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/data.js — 武器・アイテム・敵・ボス・キャラの画像などのデータ
 // characters, weapons (damage etc.), items, enemy types, bosses, and the images they use
-// (loaded 2/12: may use anything from the files loaded before it)
+// (loaded 2/13: may use anything from the files loaded before it)
 // ================================================================================================
 // To add a character: put <id>_walk.png (20x32 frames, 4x4) in assets/sprites and add a line here.
 const CHARS = [
@@ -67,7 +67,7 @@ const ENEMY_TYPES = [
   { key: 'skelet',      name: 'ガイコツ',   hp: 3,  spd: 26, fw: 16, fh: 16, sc: 1, hw: 5,  hh: 14 },
   { key: 'necromancer', name: 'まじない師', hp: 2,  spd: 22, fw: 16, fh: 23, sc: 1, hw: 6,  hh: 15, shooter: true },
   { key: 'big_demon',   name: 'ボス',       hp: 30, spd: 20, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },
-  // story mid-bosses (guard a treasure chest; drawn at final size, hw/hh already scaled)
+  // 対戦の「大きな魔物」（倒すと秘宝を落とす）。drawn at final size, hw/hh already scaled
   { key: 'ogre',        name: 'オーガ',       hp: 12, spd: 22, fw: 32, fh: 36, sc: 1, hw: 10, hh: 26, mid: true },
   { key: 'masked_orc',  name: 'マスクオーク', hp: 12, spd: 34, fw: 16, fh: 23, sc: 2, hw: 12, hh: 32, mid: true },
   { key: 'big_zombie',  name: 'ゾンビ巨人',   hp: 16, spd: 18, fw: 32, fh: 36, sc: 1, hw: 9,  hh: 26, mid: true },
@@ -88,7 +88,7 @@ const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
 // every wave ends with one boss: that wave's enemy, made big
 const LAST_WAVE = 4;
 const BOSS_NAMES = ['キングスライム', 'ゴブリンキング', 'ガイコツ大将', '大まじない師', '魔王'];
-const BOSS_HP = [14, 16, 20, 16, 48];   // 北の魔王 (index 4) is the toughest
+const BOSS_HP = [14, 16, 20, 16, 48];   // 協力の魔王 (index 4) is the toughest
 BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
 BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
 BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42; BOSS_NAMES[16] = '魔王'; BOSS_HP[16] = 50; BOSS_NAMES[17] = '光の守護者'; BOSS_HP[17] = 60; BOSS_NAMES[18] = '闇の守護者'; BOSS_HP[18] = 60;

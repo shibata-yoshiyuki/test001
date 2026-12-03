@@ -2,7 +2,7 @@
 // js/story.js — ストーリーの進み方：場所ごとの戦い・会話・移動・案内の矢印
 // what happens in each place (waves / dungeon / boss room / tower), clears and wipe-outs, treasures, combos book,
 // the top chip and banners, dialogs, talking to people, walking between places, the guide arrow
-// (loaded 9/12: may use anything from the files loaded before it)
+// (loaded 10/13: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 場所ごとの進行（親だけが動かす） ----------------------------
@@ -11,8 +11,8 @@ const AREAS = {};
 // 場所ごとの進み具合（phase: idle→intro→fight/rest→boss→done など）
 function areaOf(sc) { return AREAS[sc] || (AREAS[sc] = { phase: 'idle', inst: 0, visitors: new Set(), waveIdx: 0, queue: [], until: 0, nextSpawn: 0, bossName: '', emptySince: 0 }); }
 // その場所の敵と敵の弾を消す
-function clearPlace(sc, keepMids) {
-  for (const e of [...enemies.values()]) if (e.sc === sc && (!keepMids || !ENEMY_TYPES[e.type].mid)) enemies.delete(e.id);
+function clearPlace(sc) {
+  for (const e of [...enemies.values()]) if (e.sc === sc) enemies.delete(e.id);
   for (const [id, sh] of [...shots]) if (sh.sc === sc && sh.slot === 0) shots.delete(id);
 }
 // 1つの場所を1回分進める。種類（AREA_KIND）ごとに：ダンジョン=敵がわき続ける / ボス部屋 / 塔・迷宮 / それ以外=WAVE→ボス
@@ -154,7 +154,7 @@ function stepArea(sc, A, ch, inside, now) {
   const fresh = ([, st]) => !hasCh(st.own === undefined ? st.cleared : st.own, ch);   // someone here has not beaten it in their own record
   const alive = inside.filter(([, st]) => !st.down);
   if (A.phase === 'over') { if (now >= A.until) wipeOut(sc, A, inside, now); return; }
-  if (!['idle', 'done'].includes(A.phase) && !alive.length) { A.phase = 'over'; A.until = now + 4000; A.queue = []; clearPlace(sc, true); return; }
+  if (!['idle', 'done'].includes(A.phase) && !alive.length) { A.phase = 'over'; A.until = now + 4000; A.queue = []; clearPlace(sc); return; }
   if (kind !== 'waves')                           // no waves to wait for: a downed player gets up after a while
     for (const [, st] of inside) if (st.down && st.downUntil > now + 60000) st.downUntil = now + 8000;
   if (kind === 'maze') {                          // a dungeon: monsters keep coming on the way to the boss
@@ -400,7 +400,7 @@ function nextLine(first) {
 $('dialog').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); nextLine(); });
 
 // ---- 話しかける --------------------------------------------------
-// 「はなす」「しらべる」を押したとき（王様・村人・古井戸）
+// 「はなす」「しらべる」を押したとき（王様・町の人・階段・町の祠）
 function doInteract() {
   if (interact !== 'talk' || !talkTo) return;
   if (talkTo && talkTo.door && talkTo.door.shrine) {   // a town's shrine: open when both stands are lit

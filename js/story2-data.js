@@ -83,7 +83,7 @@ const STORY_NEW = {
   // the line in the top chip once the castle is safe (no single next place: the towns can be visited in any order)
   freeGoal: '4つの町で秘宝のうわさを聞こう',
 };
-// 新ストーリーの場所（場所の名前は旧ストーリーと重ならない）
+// ストーリーの場所（つながり）
 Object.assign(LINKS, {
   castle2: [['s', 'k0', 0]],
   k0: [['n', 'wv', 1, .3], ['e', 'tv', 1, .72], ['s', 'fv', 1], ['w', 'av', 1]],   // the gates open after the castle defense

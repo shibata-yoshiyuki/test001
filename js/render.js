@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/render.js — 画面に描く・毎フレームの処理
 // drawing helpers (enemies, characters, pickups, hearts) and frame(): move, update, draw — 60 times a second
-// (loaded 11/12: may use anything from the files loaded before it)
+// (loaded 12/13: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
@@ -341,10 +341,6 @@ function drawEnemy(e, x, y, now) {
   }
   if (e.boss && T.key === 'goblin' && act === 3) { // dizzy
     for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1; ctx.fillStyle = '#fff46b'; ctx.fillRect(Math.round(x + Math.cos(a) * 12), Math.round(dy + 4 + Math.sin(a) * 4), 2, 2); }
-  }
-  if (T.mid && !e.aggro) {                        // sleeping mid-boss
-    const zz = (now / 500 | 0) % 3; ctx.fillStyle = '#e8e2c8';
-    for (let i = 0; i <= zz; i++) { const zx = Math.round(x) + 6 + i * 5, zy = dy - 6 - i * 5; ctx.fillRect(zx, zy, 4, 1); ctx.fillRect(zx + 2, zy + 1, 1, 1); ctx.fillRect(zx + 1, zy + 2, 1, 1); ctx.fillRect(zx, zy + 3, 4, 1); }
   }
   if (e.boss || e.maxHp > 1) {        // health bar
     const bw = e.boss ? 40 : T.mid ? 24 : 12, bx = Math.round(x - bw / 2), by = dy - 4;
