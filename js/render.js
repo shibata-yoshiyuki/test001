@@ -546,9 +546,9 @@ function frame(now) {
     drawWaves(now);
     const VD = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const list = [
-      { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil, sh: mode === 'story' && save.gear.shoes,
+      { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil, sh: mode === 'story' && save.gear.shoes, sd: !!me.sd,
         p: { life: me.life, lm: me.lm, down: me.down, inv: me.inv, atkT: me.atkT, ax: me.aimX, ay: me.aimY } },
-      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh,
+      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh, sd: !!o.sd,
         p: { life: o.life, lm: o.lm, down: o.down, inv: o.inv, atkT: o.atkT, ax: (VD[o.dir] || [0, 1])[0], ay: (VD[o.dir] || [0, 1])[1] } })),
     ].sort((a, b) => a.y - b.y);
     // shots: shadow on the ground, shot at chest height
@@ -818,6 +818,10 @@ function frame(now) {
     drawHeals(now);
     for (const p of list) if (p.sh && p.f) {         // 風の靴: little green lights at the feet while walking
       ctx.save(); for (let i = 0; i < 3; i++) { const q = (now / 260 + i / 3 + p.slot * .17) % 1; ctx.globalAlpha = .8 * (1 - q); ctx.fillStyle = i % 2 ? '#9dffc8' : '#4fd08a'; ctx.fillRect(Math.round(p.x - 6 + i * 5), Math.round(p.y - 1 - q * 6), 2, 2); } ctx.restore();
+    }
+    for (const p of list) if (p.sd && !(p.p && p.p.down)) {   // light: a shield for one hit (a bubble of light)
+      ctx.save(); ctx.globalAlpha = .28 + .12 * Math.sin(now / 160 + p.slot); ctx.fillStyle = '#fff8d0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 14, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = .75; ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
     }
     for (const p of list) { const u = buffGlow.get(p.slot) || 0; if (u > now) {   // light treasure: a golden glow on powered-up players
       ctx.save(); ctx.globalAlpha = .3 + .15 * Math.sin(now / 120); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2;

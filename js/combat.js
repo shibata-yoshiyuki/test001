@@ -96,14 +96,18 @@ function performAttack(a, fromPeer) {
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
   if (ch && mode === 'story') tryCombo(a.slot, ch, now);
-  if (ch && RELICS[ch].buff) {                     // light: friends around you (and you) hit harder for a while
+  if (ch && RELICS[ch].buff) {                     // light: friends around you (and you) get a shield for one hit, and hit harder for a while
     const src = playerTargets().find(q => q.slot === a.slot), sl = [];
-    if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; sl.push(p.slot); } }
-    sendBossFx('buff', a.x, a.y, { r: RELICS[ch].buff, sl });
+    if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; s2.buffMul = RELICS[ch].buffMul; s2.shieldUntil = now + RELICS[ch].shieldMs; sl.push(p.slot); } }
+    sendBossFx('buff', a.x, a.y, { r: RELICS[ch].buff, sl, c: 'light' });
+  }
+  if (ch === 'wind' && mode !== 'pvp') {          // wind: the enemies' bullets around you are blown away
+    const r = 120; for (const [id, sh] of [...shots]) if (sh.slot === 0 && sh.sc === SC && Math.hypot(sh.x - a.x, sh.y - a.y) < r) shots.delete(id);
+    sendBossFx('blowaway', a.x, a.y, { r });
   }
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
-    if (p) for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); }
+    if (p) for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) { calmRage(e, 'thunder', now); hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); } }
     if (p && mode === 'pvp') for (const t of playerTargets()) if (t.slot !== a.slot && Math.hypot(t.x - p.x, (t.y - p.y) / .7) <= RELICS[ch].zap + 6) damagePlayer(t.slot, t.x - p.x, t.y - p.y, a.slot, '', now, true);   // battle: other players too
   }
   if (ch && RELICS[ch].heal && now - (st.lastWaterHeal || -1e9) > RELICS[ch].healCd) {   // water: heal friends around you (now and then)
@@ -176,7 +180,7 @@ function doComboLD(key, x, y, by, now, foes, near, healIn, M) {
   if (key === 'fire+light') {                 // 聖火: burn around, friends around hit harder for 6 s
     const sl = [];
     for (const e of foes(140)) hit(e, 6);
-    for (const p of alivePlayers()) if (near(p, 140)) { const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS.light.buffMs; sl.push(p.slot); } }
+    for (const p of alivePlayers()) if (near(p, 140)) { const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS.light.buffMs; s2.buffMul = 1.5; sl.push(p.slot); } }
     sendBossFx('buff', x, y, { r: 140, sl }); return 140;
   }
   if (key === 'light+wind') {                 // 光の羽: 8 blades of light fly out
@@ -191,6 +195,7 @@ function doComboLD(key, x, y, by, now, foes, near, healIn, M) {
   if (key === 'light+water') {                // 聖なる泉: +2 lives around, and the downed get up
     healIn(140, 2);
     for (const p of playerTargets()) { const s2 = stats.get(p.slot); if (s2 && s2.down && near(p, 140)) s2.downUntil = now; }
+    for (const p of alivePlayers()) if (near(p, 140)) { const s2 = stats.get(p.slot); if (s2) s2.shieldUntil = now + RELICS.light.shieldMs; }   // and a shield for one hit
     return 140;
   }
   if (key === 'dark+fire') {                  // 黒い炎: 4 now, then 1 a second for 5 s
@@ -220,6 +225,8 @@ function doComboLD(key, x, y, by, now, foes, near, healIn, M) {
   if (key === 'dark+light') {                 // 黄昏: breaks every barrier around at once, then 10
     for (const e of foes(160)) {
       if (e.shield > 0) { e.shield = 0; e.stunUntil = now + 4500; sendBossFx('shieldbreak', e.x, e.y); }
+      else if (e.boss) e.stunUntil = Math.max(e.stunUntil || 0, now + 3000);
+      calmRage(e, 'twilight', now);                 // a tower boss: its anger back to nothing
       hit(e, 10);
     }
     return 160;
@@ -276,10 +283,10 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   }
   if (e.stunUntil && performance.now() < e.stunUntil && e.boss) dmg *= 1.5;   // stunned: hits hurt more
   { const t = performance.now(), ast = stats.get(by);
-    if (ast && ast.buffUntil > t) dmg *= 1.5;            // light treasure: this player is powered up
+    if (ast && ast.buffUntil > t) dmg *= ast.buffMul || 1.5;   // light treasure 1.3x / 聖火 1.5x: this player is powered up
     if (ast && ast.might && mode === 'story') dmg *= MIGHT_MULT;   // 勇者の紋章 (王家の祠)
     if (e.weakUntil > t) dmg *= 1.5;                      // dark treasure: this enemy is weakened
-    if (ch && relicOf(ch, 'weaken', 0)) e.weakUntil = t + RELICS[ch].weaken; }
+    if (ch && relicOf(ch, 'weaken', 0)) { e.weakUntil = t + RELICS[ch].weaken; calmRage(e, 'dark', t); } }   // dark: a tower boss's anger goes down a stage
   e.hp = Math.round((e.hp - dmg) * 100) / 100;      // half-damage weapons: keep the numbers tidy
   if (shotId && !keep) shots.delete(shotId);
   const st = stats.get(by);
@@ -459,6 +466,12 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
   const st = stats.get(slot);
   if (!st || st.down || now < st.invUntil) return false;
   if (mode === 'pvp' && pvp.over) return false;        // the battle is over
+  if (st.shieldUntil > now) {                          // light: the shield takes this hit
+    st.shieldUntil = 0; st.invUntil = now + 600;
+    const p = playerTargets().find(q => q.slot === slot); if (p) sendBossFx('shieldpop', p.x, p.y, { sl: slot });
+    syncFromStats(); return false;
+  }
+  if (mode === 'story' && !by) { const A = TOWERS[st.sc] && AREAS[st.sc]; if (A && A.phase === 'boss' && A.rage >= 3) dmg = Math.max(dmg || 1, 2); }   // an angry tower boss: everything hurts 2
   st.life = Math.max(0, st.life - (dmg || 1)); st.invUntil = now + INV_MS;
   if (st.life === 0) {
     st.down = true;

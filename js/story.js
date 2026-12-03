@@ -123,31 +123,65 @@ function stepPanels(A, now) {
 // 1階ごとにボス。倒すと次の階へ（上の階ほど強い）。全滅すると町に戻り、秘宝の神殿の封印がとける
 function stepTower(sc, A, inside, now) {
   const T = TOWERS[sc];
-  if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; }
+  if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the 10th floor is beaten: back to the island
+  if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
   if (A.phase === 'intro' && now >= A.until) {
     const f = A.floor, bt = T.bosses[(f - 1) % T.bosses.length];
-    const mult = (1 + .5 * (inside.length - 1)) * (1.6 + .3 * (f - 1));     // tougher than the story, and more every floor
+    const mult = (1 + .5 * (inside.length - 1)) * (1 + .12 * (f - 1));    // not so tough... (1st floor 1x, 10th floor about 2x)
     const e = spawnEnemy(bt, mult, true, 6, bossSpot());
-    if (e) e.haste = Math.min(1.9, 1.2 + .06 * f);                          // and quicker to attack
+    if (e) { e.tower = true; e.baseHaste = 1 + .03 * f; e.haste = e.baseHaste; }   // ...but it gets angrier as time goes by
+    A.rage = 0; A.rageNext = now + rageGap(f); A.darkCd = 0;
     A.bossName = BOSS_NAMES[bt] || ENEMY_TYPES[bt].name; A.phase = 'boss'; A.nextMinion = now + 5000;
   } else if (A.phase === 'boss') {
-    if (![...enemies.values()].some(e => e.sc === sc && e.boss)) {          // the boss of this floor is down
-      clearPlace(sc); reviveAll(now);
+    const boss = [...enemies.values()].find(e => e.sc === sc && e.boss);
+    if (!boss) {                                                            // the boss of this floor is down (no healing: heal yourselves)
+      clearPlace(sc); reviveAll(now); A.rage = 0;
       for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
-      A.phase = 'clear'; A.until = now + 3500;
-    } else if (now >= A.nextMinion) {                                       // its helpers keep coming
-      A.nextMinion = now + Math.max(2500, 6000 - A.floor * 250);
+      if (A.floor >= TOWER_TOP) { A.phase = 'top'; A.until = now + 7000; }   // the top: conquered
+      else { A.phase = 'clear'; A.until = now + 3500; }
+      return;
+    }
+    if (now >= A.rageNext && A.rage < RAGE_MAX) setRage(sc, A, boss, A.rage + 1, now);   // the anger grows
+    if (now >= A.nextMinion) {                                              // its helpers keep coming (more when angry)
+      A.nextMinion = now + Math.max(1800, 6000 - A.floor * 250 - A.rage * 600);
       const n = [...enemies.values()].filter(e => e.sc === sc && !e.boss).length;
-      if (n < 2 + inside.length + Math.floor(A.floor / 3)) for (let i = 0; i < 1 + Math.floor(A.floor / 5); i++) spawnEnemy(pickOne(T.mobs), 1 + .15 * A.floor);
+      if (n < 2 + inside.length + Math.floor(A.floor / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(A.floor / 5) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .15 * A.floor);
     }
   } else if (A.phase === 'clear' && now >= A.until) { A.floor++; A.phase = 'intro'; A.until = now + 1500; }
+}
+// 親：塔のボスの怒りの段階を変える（上がると速くなる。3段目から攻撃が2ダメージ、5段目は大暴れ）
+function setRage(sc, A, boss, lv, now, why) {
+  const up = lv > A.rage;
+  A.rage = Math.max(0, Math.min(RAGE_MAX, lv)); A.rageNext = now + rageGap(A.floor || 1);
+  if (boss) boss.haste = Math.min(2.4, (boss.baseHaste || 1) + .15 * A.rage + (A.rage >= RAGE_MAX ? .3 : 0));
+  if (boss) sendBossFx(up ? 'rageup' : 'ragedown', boss.x, boss.y, { c: A.rage, n: why || '' });
+}
+// 親：秘宝でボスの怒りをしずめる（闇：1段下げる・10秒に1回／雷：次の段階までの時間をのばす／黄昏：0にもどす）
+function calmRage(e, how, now) {
+  if (!e || !e.tower || !e.boss || !TOWERS[e.sc]) return;
+  const A = areaOf(e.sc); if (A.phase !== 'boss') return;
+  if (how === 'dark') { if (A.rage > 0 && now >= (A.darkCd || 0)) { A.darkCd = now + 10000; setRage(e.sc, A, e, A.rage - 1, now, 'dark'); } }
+  else if (how === 'thunder') A.rageNext = Math.min(A.rageNext + 3000, now + rageGap(A.floor || 1));
+  else if (how === 'twilight' && A.rage > 0) setRage(e.sc, A, e, 0, now, 'twilight');
+}
+// 親：10階のボスを倒した（制覇）。みんな島（町）にもどる。神殿の封印もとける
+function towerTop(sc, A, inside, now) {
+  const T = TOWERS[sc], back = T.back;
+  setTimeout(() => shareInfo(T.info), 2500);
+  for (const [sl, st] of inside) {
+    st.down = false; st.downUntil = 0; st.invUntil = now + 1500; st.sc = back; st.scLock = now + 2000;
+    const o = otherBySlot(sl); if (o) o.sc = back;
+    const m = { t: 'warp', sc: back, from: sc, msg: T.name + 'を制覇した！ ' + PLACE_NAME[back] + 'にもどってきた' };
+    if (!sendTo(sl, m)) setTimeout(() => onWarp(m), 0);
+  }
+  clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = []; A.rage = 0;
 }
 // 塔・迷宮で1つの階をクリアした（自分のブラウザ：最高記録）
 function onTowerFloor(d) {
   const k = d.k === 'under' ? 'under' : 'sky', f = d.f | 0;
   save.tower = save.tower || {};
   const best = (save.tower[k] | 0) < f; if (best) { save.tower[k] = f; writeSave(); }
-  toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (best ? ' 最高記録！' : ''));
+  toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= TOWER_TOP ? ' 制覇！' : best ? ' 最高記録！' : ''));
 }
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
@@ -288,7 +322,7 @@ function onWarp(d) {
 }
 function gameOutFor(sc) {             // what one player needs to know about the place they are in
   if (mode !== 'story') return { ...gameOut(), sc: 'island' };
-  if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: 0, bn: A.bossName || '' }; }
+  if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: 0, bn: A.bossName || '', rg: A.phase === 'boss' ? A.rage | 0 : -1 }; }
   const ch = FIELD_CH[sc] || 0, A = ch ? areaOf(sc) : null;
   return { m: 'story', sc, ch, ph: A ? A.phase : AREA_KIND[sc] || 'safe', w: A ? A.waveIdx : 0, nw: ch ? CH_WAVES[ch].length : 0, left: A ? A.queue.length + mainLeft(sc) : 0, bn: A ? A.bossName : '',
     sw: SEALS[sc] ? [...(areaOf(sc).sw || [])] : undefined };   // a treasure detour: which stands are lit
@@ -302,9 +336,11 @@ function ensureScene(g) {           // co-op / battle: everybody is on the islan
 // 塔・迷宮の表示（何階か・ボス・自分の最高記録）
 function towerUI(g) {
   const T = TOWERS[g.sc], best = (save.tower || {})[T.key] | 0;
-  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'clear' ? '　クリア！' : '') + '　（最高 ' + best + '階）';
+  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'clear' ? '　クリア！' : g.ph === 'top' ? '　制覇！' : '') + '　（' + (best >= TOWER_TOP ? '制覇ずみ' : '最高 ' + best + '階') + '）';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
-  storyPh = g.ph === 'clear' ? 'done' : g.ph;
+  storyPh = g.ph === 'clear' || g.ph === 'top' ? 'done' : g.ph;
+  { const rg = g.rg | 0, txt = g.rg >= 0 ? '怒り ' + '●'.repeat(rg) + '○'.repeat(RAGE_MAX - rg) : '';   // the anger meter under the boss's life bar
+    const el = $('boss-rage'); if (el.textContent !== txt) el.textContent = txt; $('bossbar').classList.toggle('angry', rg >= 3); }
   const key = g.sc + ':' + g.ph + ':' + g.tw;
   if (key === lastUI) return;
   const arrived = !lastUI.startsWith(g.sc + ':'); lastUI = key;
@@ -313,6 +349,7 @@ function towerUI(g) {
   else if (g.ph === 'boss') bossBanner(g.bn);
   else if (g.ph === 'clear') { banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000); sfx('clear'); }
   else if (g.ph === 'over') { banner('力尽きた……', 3500); sfx('wipe'); }
+  else if (g.ph === 'top') { banner(T.name + ' 制覇！<small>' + TOWER_TOP + '階の番人をたおした！ もうすぐ' + PLACE_NAME[T.back] + 'へもどる</small>', 6500); sfx('win'); }
 }
 // 上の表示（章・WAVE・次の目的地）、バナー、章の始まり・終わりの会話
 function storyUI(g) {
@@ -487,7 +524,7 @@ function goTo(sc, from) {
   const p = (ENTS && ENTS[from]) || spawnPoint(me.slot);
   me.x = p.x + (me.slot - 2.5) * 6; me.y = p.y;
   if (!canStand(me.x, me.y)) { me.x = p.x; me.y = p.y; }
-  me.held.clear(); stick = null; lastUI = ''; storyPh = '';
+  me.held.clear(); stick = null; lastUI = ''; storyPh = ''; $('boss-rage').textContent = '';
   if (isHost) { const st = stats.get(me.slot); if (st) st.sc = sc; }
   exitCool = performance.now() + 500;
   renderList();

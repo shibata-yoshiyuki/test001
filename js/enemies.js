@@ -63,7 +63,7 @@ function onBossFx(d) {
   bossFx.push({ k: d.k, x: d.x, y: d.y, r: +d.r || 0, c: d.c ? String(d.c) : '', pts: Array.isArray(d.pts) ? d.pts.slice(0, 8) : null, t: performance.now() });
   if (d.k === 'buff' && Array.isArray(d.sl)) {                       // light treasure: who is powered up (shown as a golden glow)
     for (const s of d.sl) buffGlow.set(s | 0, performance.now() + RELICS.light.buffMs);
-    if (d.sl.includes(me.slot)) toast('光の力で、6秒間 攻撃力が1.5倍！');
+    if (d.sl.includes(me.slot)) { toast(d.c === 'light' ? '光の盾！ 攻撃を1回ふせぐ（8秒）・攻撃力1.3倍（6秒）' : '光の力で、6秒間 攻撃力が1.5倍！'); if (d.c === 'light') sfx('shield'); }
   }
   if (d.k === 'gust' && mode === 'story' && !me.down) {             // 大怪鳥's wing beat: blown away from the bird
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
@@ -71,6 +71,10 @@ function onBossFx(d) {
   }
   if (d.k === 'swon') { toast(SWITCH_TEXT[d.c] || '台が光った！'); sfx('stand'); }
   if (d.k === 'sealopen') sfx('open');
+  if (d.k === 'rageup') { const n = d.c | 0; toast(n >= RAGE_MAX ? 'ボスが大暴れしはじめた！（怒り ' + n + '）' : n >= 3 ? 'ボスの怒りが ' + n + ' 段目に！ 攻撃を受けると2ダメージ' : 'ボスの怒りが ' + n + ' 段目に！ 攻撃が速くなった'); sfx('rage'); }
+  if (d.k === 'ragedown') { toast(d.n === 'twilight' ? '黄昏の光で、ボスの怒りが消えた！' : '闇の力で、ボスの怒りがしずまった（怒り ' + (d.c | 0) + '）'); sfx('calm'); }
+  if (d.k === 'shieldpop') { if ((d.sl | 0) === me.slot) toast('光の盾が攻撃をふせいだ！'); sfx('shield'); }
+  if (d.k === 'blowaway') { const r = +d.r || 120; for (const [id, sh] of [...shots]) if (sh.slot === 0 && Math.hypot(sh.x - d.x, sh.y - d.y) < r) shots.delete(id); }   // wind: enemy bullets blown away
   if (d.k === 'combo') sfx('combo');
   if (d.k === 'blast' || d.k === 'quake' || d.k === 'shieldbreak') sfx('boom');
   if (d.k === 'sealopen') banner(d.c ? '扉が開いた！<small>' + (PLACE_NAME[d.c] || '') + 'へ行ける</small>' : (d.n || '祠') + 'の扉が開いた！<small>中を「しらべる」で調べてみよう</small>', 3500);

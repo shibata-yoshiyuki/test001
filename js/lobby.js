@@ -215,7 +215,7 @@ function endRoom(msg) {
   Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), fastUntil: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true; $('cbook').hidden = true; $('cbook-panel').hidden = true; $('mapbtn').hidden = true; $('mini').hidden = true;
-  storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; lastBossKey = '';
+  storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
   if (p) try { p.destroy(); } catch (e) {}
   history.replaceState(null, '', location.pathname);
   document.body.style.overflow = '';

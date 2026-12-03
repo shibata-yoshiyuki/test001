@@ -83,6 +83,9 @@ const SFX = {
   win:     () => { arp([72, 72, 72, 76, 79, 76, 79, 84], .11, 'square', .2, .2); arp([48, 55, 60, 64], .22, 'triangle', .6, .25); },
   wipe:    () => arp([64, 60, 57, 52, 48], .16, 'triangle', .35, .26),
   swap:    () => arp([76, 81], .05, 'square', .07, .12),
+  rage:    () => { tone('sawtooth', 110, 220, .35, .22); tone('sawtooth', 116, 233, .35, .16); noise(.3, .2, 'lowpass', 500); },   // a tower boss gets angrier
+  calm:    () => arp([84, 79, 76, 72], .07, 'sine', .3, .2),                                    // ...and calms down
+  shield:  () => { tone('sine', 1760, 1320, .25, .16); tone('triangle', 880, 0, .3, .12, .03); },  // a shield of light
 };
 let sfxLast = {};
 function sfx(name) {

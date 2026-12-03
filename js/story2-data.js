@@ -252,7 +252,7 @@ Object.assign(STORY_NEW.CH_WAVES, { 7: [], 8: [] });
 Object.assign(STORY_NEW.CH_BOSS, { 7: 17, 8: 18 });
 Object.assign(STORY_NEW.CH_PLACE, { 7: 'skyR', 8: 'underR' });
 Object.assign(RELICS, {
-  light: { name: '光の秘宝', short: '光', ch: 7, mult: 1.5, rng: 1.2, spd: 1.15, col: '255, 244, 170', text: '仲間の攻撃1.5倍（6秒）', buff: 90, buffMs: 6000 },
+  light: { name: '光の秘宝', short: '光', ch: 7, mult: 1.5, rng: 1.2, spd: 1.15, col: '255, 244, 170', text: '仲間に盾（1回分・8秒）＋攻撃1.3倍（6秒）', buff: 90, buffMs: 6000, buffMul: 1.3, shieldMs: 8000 },
   dark:  { name: '闇の秘宝', short: '闇', ch: 8, mult: 1.5, rng: 1.2, spd: 1.15, col: '170, 110, 255', text: '当たった敵が弱る（6秒）', weaken: 6000 },
 });
 Object.assign(INFO_TEXT, {
@@ -260,6 +260,10 @@ Object.assign(INFO_TEXT, {
   dark: '闇の神殿の封印がとけた！ 地下都市の西のはずれ',
 });
 // 塔・迷宮：bosses = 1階ごとに出るボスの順番（くり返す）、mobs = お供、info = やられると聞ける秘宝の情報、back = 戻る町
+// 塔・迷宮：10階で制覇。ボスは体力少なめで、時間がたつほど怒る（怒りの段階 0〜5）
+const TOWER_TOP = 10;
+const RAGE_MAX = 5;
+const rageGap = f => Math.max(12000, 20000 - 900 * (f - 1));   // ms until the next stage of anger (deeper floors: sooner)
 const TOWERS = {
   skyT:   { key: 'sky', name: '天空の塔', back: 'sky', info: 'light', bosses: [12, 0, 9, 10, 1, 13, 2, 14, 3, 16], mobs: [1, 2, 11, 15] },
   underT: { key: 'under', name: '深淵の迷宮', back: 'under', info: 'dark', bosses: [2, 13, 1, 14, 9, 10, 0, 12, 3, 16], mobs: [2, 3, 14, 15] },
@@ -296,17 +300,17 @@ SCENES.k0.doors = [{ t: [24, 19], to: 'sky', name: '雲の階段', look: 'sky', 
 Object.assign(NPC_DEFS, {
   sky: [
     { k: 'doc', n: '雲の長老', tx: 8, ty: 8, lines: ['魔王がいなくなって、この空の島も目を覚ました。北の天空の塔では、1階ごとに強い番人が待っておる。'],
-      afterInfo: 'light', after: ['塔で力尽きたか……。その勇気に免じて教えよう。島の東の神殿に、光の秘宝がねむっておる。封印はもうとけたはずじゃ。'] },
-    { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。あなたたちは何階まで行けるかな？'] },
-    { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。'] },
+      afterInfo: 'light', after: ['塔に挑んだか……。その勇気に免じて教えよう。島の東の神殿に、光の秘宝がねむっておる。封印はもうとけたはずじゃ。'] },
+    { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。てっぺんの10階まで行けるかな？'] },
+    { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。', '塔は10階まで。番人は時がたつほど怒り狂う。光の盾と闇の力で、怒りをしずめながら戦うのだ。'] },
     { k: 'elf_m', n: '旅の詩人', tx: 27, ty: 14, lines: ['東の神殿の扉は、ふしぎな光で閉ざされている……長老なら何か知っているかも。'],
       afterInfo: 'light', after: ['東の神殿の扉が開いたそうだ！ 光の秘宝は、仲間の力を引き出すという。'] },
   ],
   under: [
-    { k: 'wizzard_f', n: '地下の賢者', tx: 8, ty: 8, lines: ['ここは忘れられた古代都市。南の深淵の迷宮は、おりるほど強い番人が待っておる。'],
-      afterInfo: 'dark', after: ['迷宮で倒れたか……。ならば教えよう。都市の西の神殿に、闇の秘宝がねむっている。封印はもうとけたはずだ。'] },
+    { k: 'wizzard_f', n: '地下の賢者', tx: 8, ty: 8, lines: ['ここは忘れられた古代都市。南の深淵の迷宮は地下10階まで、おりるほど強い番人が待っておる。'],
+      afterInfo: 'dark', after: ['迷宮に挑んだか……。ならば教えよう。都市の西の神殿に、闇の秘宝がねむっている。封印はもうとけたはずだ。'] },
     { k: 'dwarf_m', n: '鉱夫', tx: 23, ty: 8, lines: ['魔王がいなくなって、地上への階段がまた開いたんだ。ひさしぶりに外の人を見たよ。'] },
-    { k: 'knight_f', n: '迷宮の番兵', tx: 18, ty: 14, lines: ['迷宮でやられても、この都市で目をさます。何度でも挑むがいい。'] },
+    { k: 'knight_f', n: '迷宮の番兵', tx: 18, ty: 14, lines: ['迷宮でやられても、この都市で目をさます。何度でも挑むがいい。', '迷宮は地下10階まで。番人は時がたつほど怒り狂う。雷で時をかせぎ、闇で怒りをしずめるといい。'] },
     { k: 'elf_f', n: '古代都市の住人', tx: 27, ty: 14, lines: ['西の神殿の扉は、黒い霧で閉ざされているの。賢者さまなら何か知っているかも。'],
       afterInfo: 'dark', after: ['西の神殿の黒い霧が晴れたんだって！ 闇の秘宝は、敵を弱らせる力があるそうよ。'] },
   ],
