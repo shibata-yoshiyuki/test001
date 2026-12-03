@@ -68,6 +68,7 @@ input[type=text] {
 .play { position: fixed; inset: 0; z-index: 10; background: #1d4f6e; overflow: hidden; touch-action: none; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .play * { touch-action: none; }
+.play .theend, .play .theend *, .play .cb-inner, .play .cb-inner * { touch-action: pan-y; }   /* THE END and the combo book scroll with a finger */
 canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; }
 .hud-top, .hud-bottom {
   position: absolute; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start;
@@ -86,30 +87,35 @@ button.chip { cursor: pointer; }
 .chip input { margin: 0; }
 .code { font-family: var(--display); font-size: 1.15rem; letter-spacing: .15em; font-weight: 400; }
 .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; font-weight: 400; font-size: .8rem; }
-.plist li { display: flex; gap: 6px; align-items: center; }
+.plist li { display: flex; flex-wrap: wrap; align-items: center; }
+.plist .dot { margin-right: 6px; }
+.hud-top .chip:first-child { white-space: nowrap; }   /* 部屋 1234 … 招待 stay on one line; only the place name wraps */
+#mode-chip { white-space: normal; min-width: 0; }
+#copy { white-space: nowrap; }
 .dot { width: 9px; height: 9px; display: inline-block; flex: none; }
 .toast {
-  position: absolute; left: 50%; top: calc(56px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(var(--hudT, 56px) + 6px); transform: translateX(-50%);
   max-width: calc(100% - 32px); margin: 0; text-align: center; pointer-events: none;
   background: rgba(16, 22, 28, .78); color: #f1f4f6; padding: 6px 12px; font-size: .85rem; transition: opacity .6s;
 }
 .toast:empty { display: none; }
+.play:has(#bossbar:not([hidden])) .toast { top: calc(var(--hudT, 56px) + 54px); }   /* below the boss's life bar */
 .theend {                             /* the end of the story: a full screen THE END and a short roll */
-  position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+  position: absolute; inset: 0; z-index: 6; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
   background: radial-gradient(ellipse at center, rgba(30, 22, 48, .94), rgba(4, 3, 8, .98)); color: #fff; text-align: center;
 }
 .theend[hidden] { display: none; }
 .mini {                                /* the ancient map: a minimap at the bottom left */
-  position: absolute; left: 8px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 2; pointer-events: none;
+  position: absolute; left: max(8px, env(safe-area-inset-left, 0px)); bottom: calc(var(--hudB, 44px) + 8px); z-index: 2; pointer-events: none;
+  width: auto; height: auto; max-width: min(168px, 36vw); max-height: 30vh;
   border: 2px solid rgba(240, 215, 140, .85); border-radius: 6px; background: #120e1c; box-shadow: 0 2px 8px rgba(0,0,0,.4); opacity: .92;
 }
 .mini[hidden] { display: none; }
-@media (max-width: 640px) { .mini { width: 132px; bottom: calc(112px + env(safe-area-inset-bottom, 0px)); } }   /* phones: above the rows of buttons */
 .cbook-panel {                         /* the combo book: which combos you have seen */
   position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 16, .78);
 }
 .cbook-panel[hidden] { display: none; }
-.cb-inner { width: min(94vw, 560px); max-height: 88%; overflow: auto; padding: 14px 14px 16px; border-radius: 12px; background: #221c33; color: #eee8ff; border: 2px solid #5a4a86; text-align: center; }
+.cb-inner { width: min(94vw, 560px); max-height: 88%; overflow: auto; overscroll-behavior: contain; padding: 14px 14px 16px; border-radius: 12px; background: #221c33; color: #eee8ff; border: 2px solid #5a4a86; text-align: center; }
 .cb-title { margin: 0; font: 1.5rem var(--display); color: #ffe58a; }
 .cb-count { margin: 2px 0 6px; font-weight: 700; color: #d8ccff; }
 .cb-how { margin: 0 0 10px; font-size: .82rem; line-height: 1.5; color: #c7bde0; }
@@ -121,8 +127,8 @@ button.chip { cursor: pointer; }
 .cb-name { font-weight: 700; color: #ffe9a8; } .cb-list li:not(.on) .cb-name { color: #9a90b8; }
 .cb-text { font-size: .8rem; color: #d8d2e6; }
 @media (max-width: 480px) { .cb-list li { grid-template-columns: auto 1fr; } .cb-text { grid-column: 1 / -1; } }
-.te-inner { width: min(92vw, 520px); padding: 20px 12px; }
-.te-big { margin: 0; font: clamp(3rem, 14vw, 5.5rem)/1 var(--display); letter-spacing: .12em; color: #ffe58a; text-shadow: 0 4px 0 #6a3a00, 0 0 24px rgba(255, 210, 90, .55); }
+.te-inner { width: min(92vw, 520px); padding: 20px 12px; margin: auto; }   /* margin auto: centred, and scrolls from the top when too tall */
+.te-big { margin: 0; font: clamp(2.4rem, min(14vw, 17vh), 5.5rem)/1 var(--display); letter-spacing: .12em; color: #ffe58a; text-shadow: 0 4px 0 #6a3a00, 0 0 24px rgba(255, 210, 90, .55); }
 .te-title { margin: 10px 0 18px; font: 1.15rem var(--display); color: #e8dcff; }
 .te-roll { font: .95rem/1.7 var(--body); color: #d8d2e6; }
 .te-roll p { margin: 0; }
@@ -136,17 +142,17 @@ button.chip { cursor: pointer; }
 @keyframes teIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .banner {
   position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); margin: 0; pointer-events: none;
-  font: 2.4rem/1.2 var(--display); color: #fff; text-align: center; white-space: nowrap;
+  font: clamp(1.35rem, 6.4vw, 2.4rem)/1.2 var(--display); color: #fff; text-align: center; width: max-content; max-width: 94vw;
   text-shadow: 0 3px 0 #000, 0 0 12px rgba(0,0,0,.6); transition: opacity .5s;
 }
 .banner:empty { display: none; }
 .banner.fade { opacity: 0; }
-.banner small { display: block; font-size: .5em; white-space: normal; max-width: 92vw; margin: 0 auto; }
+.banner small { display: block; font-size: max(.5em, .8rem); margin: 4px auto 0; }
 /* a boss (not a mid-boss) appearing: red banner with a BOSS tag, and its life bar at the top */
-.banner.boss { color: #ffb3bd; font-size: 2.9rem; }
+.banner.boss { color: #ffb3bd; font-size: clamp(1.7rem, 8vw, 2.9rem); }
 .banner .boss-tag { display: block; font-size: .42em; letter-spacing: .4em; color: #ff4d6d; }
 .bossbar {
-  position: absolute; left: 50%; top: calc(92px + env(safe-area-inset-top, 0px)); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(var(--hudT, 92px) + 4px); transform: translateX(-50%);
   width: min(70vw, 440px); pointer-events: none; text-align: center; padding: 4px 8px 6px; background: rgba(12, 8, 14, .7);
   font: .85rem var(--display); color: #ffd0d6; text-shadow: 0 2px 0 #000;
 }
@@ -156,12 +162,12 @@ button.chip { cursor: pointer; }
 #mode-chip { font-weight: 400; color: #ffd98a; }
 .atk {
   position: absolute; z-index: 2; width: 84px; height: 84px; border-radius: 50%;
-  right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px)); bottom: calc(var(--hudB, 50px) + 8px);
   background: rgba(214, 72, 64, .82); color: #fff; border: 3px solid rgba(255,255,255,.75);
   font: 1.05rem var(--display); cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 .swap {                              /* the treasure button: big, in the colour of the treasure on your weapon */
-  position: absolute; z-index: 2; right: calc(max(14px, env(safe-area-inset-right, 0px)) + 96px); bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  position: absolute; z-index: 2; right: calc(max(14px, env(safe-area-inset-right, 0px)) + 96px); bottom: calc(var(--hudB, 50px) + 18px);
   width: 84px; height: 64px; border-radius: 14px; border: 3px solid rgba(255,255,255,.8); padding: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   background: #59606a; color: #fff; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
@@ -191,7 +197,7 @@ button.chip { cursor: pointer; }
 .swap[data-relic="light"] { background: #f5e7a0; color: #3a3000; text-shadow: none; }
 .swap[data-relic="dark"] { background: #6b3fd1; }
 .dialog {
-  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--hudB, 50px) + 100px);
   width: min(640px, calc(100% - 24px)); background: rgba(12, 16, 34, .92); color: #f4f1e6;
   border: 3px solid #e8e2c8; box-shadow: 0 0 0 3px #12162a; padding: 10px 14px 8px; cursor: pointer;
   font: 1.05rem/1.6 var(--display); user-select: none; -webkit-user-select: none; touch-action: none;
@@ -203,12 +209,40 @@ button.chip { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .dlg-next { animation: none; } }
 .atk span, .atk small { display: block; line-height: 1.15; }
 .atk span { font-size: .95rem; }
-.atk small { font: .72rem var(--body); opacity: .9; }
+.atk small { font: .72rem var(--body); opacity: .9; white-space: nowrap; }
 .atk.on { background: rgba(255, 120, 100, .95); transform: scale(.94); }
 .atk:disabled { background: rgba(90, 90, 90, .7); }
 .life { color: #ff6b6b; letter-spacing: .05em; }
 .life.down { color: #c0c6cc; }
 .toast.fade { opacity: 0; }
+.plist li { cursor: pointer; }
+.plist.fold .pn, .plist.fold .px { display: none; }   /* folded list: just P1 ♥♥♥ */
+@media (max-width: 640px) {                /* phones (portrait): smaller top bar and buttons */
+  body { padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); padding-block: 14px 22px; }
+  .box { padding: 14px; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .card { padding: 8px 6px; gap: 5px; }
+  .card canvas { width: 45px; height: 72px; }
+  .hud-top, .hud-bottom { gap: 4px; }
+  .chip { padding: 3px 7px; font-size: .74rem; gap: 4px; }
+  .code { font-size: .95rem; letter-spacing: .08em; }
+  .plist { font-size: .72rem; line-height: 1.45; }
+  .plist .pw, .copy-long { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {   /* phones held sideways: keep the middle of the screen open */
+  .hud-top { padding-top: calc(4px + env(safe-area-inset-top, 0px)); }
+  .chip { padding: 3px 8px; font-size: .76rem; }
+  .code { font-size: .95rem; }
+  .plist { font-size: .74rem; line-height: 1.4; }
+  .plist .pw { display: none; }
+  .dialog { left: max(8px, env(safe-area-inset-left, 0px)); transform: none; bottom: calc(var(--hudB, 44px) + 6px);
+    width: calc(100% - 214px - max(8px, env(safe-area-inset-left, 0px)) - max(14px, env(safe-area-inset-right, 0px))); padding: 6px 12px 4px; font-size: .95rem; }
+  .dlg-text { min-height: 2.4em; }
+  .play:has(#dialog:not([hidden])) .mini { visibility: hidden; }
+  .bossbar { width: min(50vw, 400px); }
+  .banner { top: 34%; }
+  .te-title { margin: 6px 0 10px; }
+}
 button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
 </head>
@@ -261,7 +295,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <section id="play" class="play" hidden>
   <canvas id="game" aria-label="ゲーム画面。押したままずらすとその方向へ移動"></canvas>
   <div class="hud-top">
-    <div class="chip">部屋 <span class="code" id="room-code"></span> <span id="mode-chip"></span> <button id="copy">招待リンクをコピー</button> <span id="copy-msg" role="status"></span></div>
+    <div class="chip">部屋 <span class="code" id="room-code"></span> <span id="mode-chip"></span> <button id="copy">招待<span class="copy-long">リンクをコピー</span></button> <span id="copy-msg" role="status"></span></div>
     <div class="chip"><ul class="plist" id="plist" aria-label="参加者"></ul><span id="count" hidden></span></div>
   </div>
   <p class="toast" id="play-msg" role="status"></p>
@@ -305,7 +339,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-03b';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-03c';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

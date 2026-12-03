@@ -465,7 +465,7 @@ function frame(now) {
       else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
-        $('atk-ammo').textContent = me.relic ? '長押しで ため' : '攻撃';
+        $('atk-ammo').textContent = me.relic ? '長押し：ため' : '攻撃';
       }
       $('swap').hidden = !(relics.length && (!inTown || SWITCHES.length));   // the treasure button (also in a town with a shrine's stands)
       $('cbook').hidden = !(mode === 'story' && save.gear.book);   // the combo book (found in 水の町)

@@ -257,7 +257,25 @@ function renderList() {
     life.textContent = p.down ? 'ダウン' : '♥'.repeat(lv) + '♡'.repeat(Math.max(0, lifeMaxOf(p) - lv));
     const wk = p.you ? me.w : p.w;
     const where = mode === 'story' ? '［' + (PLACE_NAME[p.you ? curScene : p.sc] || '') + '］' : '';
-    li.append(dot, 'P' + p.slot + '　' + (NAMES[p.c] || '？') + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where + '　', life, (mode === 'pvp' ? '　倒した ' + (p.ko | 0) + '／' + PVP_WIN : '　撃破 ' + (p.ko | 0)) + (wk && wk !== 'knife' ? '　' + WEAPONS[wk].name : ''));
+    const span = (cls, t) => { const s = document.createElement('span'); s.className = cls; s.textContent = t; return s; };
+    // pn = name and place, px = kills, pw = weapon (phones hide the weapon; a folded list keeps only P1 ♥♥♥)
+    li.append(dot, 'P' + p.slot, span('pn', '　' + (NAMES[p.c] || '？') + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where), '　', life);
+    if (mode === 'pvp') li.append(span('pk', '　倒した ' + (p.ko | 0) + '／' + PVP_WIN));   // the score stays even when folded
+    else if (mode === 'coop') li.append(span('px', '　撃破 ' + (p.ko | 0)));
+    if (wk && wk !== 'knife' && WEAPONS[wk]) li.append(span('pw', '　' + WEAPONS[wk].name));
     return li;
   }));
+}
+// 参加者一覧をタップすると、たたむ（P番号とライフだけ）／ひろげる。ブラウザに覚える
+{
+  const KEY = 'dotwalk_plist_fold', pl = $('plist');
+  try { pl.classList.toggle('fold', localStorage.getItem(KEY) === '1'); } catch (e) {}
+  pl.addEventListener('click', () => { const f = pl.classList.toggle('fold'); try { localStorage.setItem(KEY, f ? '1' : '0'); } catch (e) {} });
+}
+// 上と下の表示の高さを CSS に教える（トースト・ボスの体力・攻撃ボタン・地図・会話の枠がその外に出る）
+{
+  const play = $('play'), top = document.querySelector('.hud-top'), bot = document.querySelector('.hud-bottom');
+  const measure = () => { play.style.setProperty('--hudT', Math.ceil(top.getBoundingClientRect().height) + 'px'); play.style.setProperty('--hudB', Math.ceil(bot.getBoundingClientRect().height) + 'px'); };
+  if (window.ResizeObserver) { const ro = new ResizeObserver(measure); ro.observe(top); ro.observe(bot); }
+  addEventListener('resize', measure);
 }
