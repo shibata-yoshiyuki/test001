@@ -133,7 +133,7 @@ function stepTower(sc, A, inside, now) {
   } else if (A.phase === 'boss') {
     if (![...enemies.values()].some(e => e.sc === sc && e.boss)) {          // the boss of this floor is down
       clearPlace(sc); reviveAll(now);
-      for (const [sl, st] of inside) { st.life = Math.min(lifeMaxOf(st), st.life + 1); const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
+      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
       A.phase = 'clear'; A.until = now + 3500;
     } else if (now >= A.nextMinion) {                                       // its helpers keep coming
       A.nextMinion = now + Math.max(2500, 6000 - A.floor * 250);
