@@ -157,7 +157,9 @@ Object.assign(THEMES, {
 });
 const TOWN_HOUSES = [[4, 3], [10, 3], [19, 3], [25, 3], [5, 15], [12, 15], [22, 15]];
 Object.assign(SCENES, {
-  castle2: { hall: true, w: 26, h: 20, theme: 'castle', out: 'k0' },
+  castle2: { hall: true, w: 26, h: 20, theme: 'castle', out: 'k0',
+             doors: [{ t: [5, 1], to: 'castle3', name: '王家の間の扉', look: 'royal', lock: 6 }] },   // the back wall, left of the throne: opens after the demon lord
+  castle3: { royal: true, w: 16, h: 13, theme: 'castle', out: 'castle2' },   // 王家の間 (after the story): 王家の祠
   // 城の広場: the castle in the middle, a gate to a town on each side, and a bay in the north-east with
   // the demon castle on a far island (no bridge yet). Enemies of the castle defense come in from the gates.
   k0: { w: 64, h: 48, seed: 6001, oseed: 6002, theme: 'grass', fth: .74, pT: .18, pTl: .012, pR: .025, bay: true, keep: true, gateSpawn: true, noPortal: true },
@@ -320,8 +322,8 @@ const SEALS = {
   wd: { to: 'wdx', sw: [['wind', 'mill'], ['thunder', 'coil']], hint: '古い鉄の扉が閉まっている。そばの風車と雷の装置……風と雷の力で開くらしい' },
   tv: { shrine: [26, 16], spots: [[24, 18], [29, 18]], gear: 'map', name: '古い祠', sw: [['fire', 'torch'], ['wind', 'mill']], hint: '古い祠の扉が閉まっている。そばの燭台と風車……炎と風の力で開くらしい' },
   av: { shrine: [26, 16], spots: [[24, 18], [29, 18]], gear: 'book', name: '水辺の祠', sw: [['fire', 'torch'], ['thunder', 'coil']], hint: '水辺の祠の扉が閉まっている。そばの燭台と雷の装置……炎と雷の力で開くらしい' },
-  // お城の中（王の間の左奥）：光と闇の秘宝（クリア後）で開く
-  castle2: { shrine: [7, 3], spots: [[6, 5], [9, 5]], gear: 'might', name: '王家の祠', sw: [['light', 'lightp'], ['dark', 'darkp']], hint: '王家の祠の扉が閉まっている。そばの光の台座と闇の台座……光と闇の力で開くらしい' },
+  // 王家の間（お城の王の間の左奥の扉から。魔王を倒すと入れる）：光と闇の秘宝で開く
+  castle3: { shrine: [7, 4], spots: [[5, 6], [10, 6]], gear: 'might', name: '王家の祠', sw: [['light', 'lightp'], ['dark', 'darkp']], hint: '王家の祠の扉が閉まっている。そばの光の台座と闇の台座……光と闇の力で開くらしい' },
 };
 const SWITCH_TEXT = { torch: '燭台に火がともった！', basin: '水の器が満ちた！', mill: '風車が回りだした！', coil: '雷の装置が動きだした！', lightp: '光の台座が輝きだした！', darkp: '闇の台座に黒い炎がともった！' };
 // ごほうび（ストーリーの中だけで効く）
@@ -336,7 +338,8 @@ const SHOES_MULT = 1.18;               // the same step as ふつう → 早い
 const MIGHT_MULT = 1.2;                // 勇者の紋章: every hit you make in the story
 LINKS.fd.push(['e', 'fdx', 0]); LINKS.wd.push(['e', 'wdx', 0]);
 Object.assign(LINKS, { fdx: [['w', 'fd', 0]], wdx: [['w', 'wd', 0]] });
-Object.assign(PLACE_NAME, { fdx: '溶岩洞のわき道', wdx: '風の山道のわき道' });
+Object.assign(PLACE_NAME, { fdx: '溶岩洞のわき道', wdx: '風の山道のわき道', castle3: '王家の間' });
+LINKS.castle3 = [['s', 'castle2', 0]];   // only for the guide (the next goal) — the room builds its own door out
 Object.assign(SCENES, {
   fdx: { w: 30, h: 22, seed: 7121, oseed: 7122, theme: 'lava', fth: .8, pT: .02, pTl: .01, pR: .05, reward: 'heart', arriveMsg: '奥の台に、何かが光っている……' },
   wdx: { w: 30, h: 22, seed: 7321, oseed: 7322, theme: 'mountain', fth: .7, pT: .08, pTl: .02, pR: .08, reward: 'shoes', arriveMsg: '奥の台に、何かが光っている……' },
@@ -344,7 +347,7 @@ Object.assign(SCENES, {
 NPC_DEFS.fv.find(n => n.n === '町の衛兵').lines.push('溶岩洞の東のはずれに、古い石の扉があるらしい。炎と水の力がないと開かないそうだ。');
 NPC_DEFS.wv.find(n => n.n === '風車番').lines.push('風の山道の東に、風車のついた古い扉があるんだ。風と雷の力で開くって、じいさんが言ってたよ。');
 NPC_DEFS.tv.find(n => n.n === '少年').lines.push('町の南東のすみに古い祠があるでしょ？ 中には、どこにいても道がわかる「古代の地図」があるんだって。炎と風の力で開くらしいよ。');
-NPC_DEFS.castle2.find(n => n.n === '大臣').lines.push('王の間の左奥の「王家の祠」には、勇者の力をさずける紋章がまつられておる。光と闇の秘宝がそろわねば、扉は開かぬそうですぞ。');
+NPC_DEFS.castle2.find(n => n.n === '大臣').lines.push('王の間の左奥の扉は「王家の間」。魔王を倒した勇者にだけ開かれる部屋ですぞ。', '王家の間の「王家の祠」には、勇者の力をさずける紋章がまつられておる。光と闇の秘宝がそろわねば、祠の扉は開かぬそうですぞ。');
 NPC_DEFS.av.find(n => n.n === '町の娘').lines.push('町の南東のすみの祠には、合体技を書きとめる「合体技図鑑」がしまってあるそうよ。炎と雷の力で扉が開くんだって。');
 
 // ---- ゲームが使う章の設定と記録 ------------------------------------------

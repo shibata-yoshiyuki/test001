@@ -98,6 +98,7 @@ function buildWorld(sc, paint) {
   EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = []; SWITCHES = []; REWARD = null;
   if (paint) { world.width = WORLD_W; world.height = WORLD_H; }
   if (S.hall) { buildHall(S, paint); return; }
+  if (S.royal) { buildRoyal(S, paint); return; }
   if (S.village) { buildVillage(sc, S, paint); return; }
   let seed = S.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // value noise for a ragged coastline
@@ -400,7 +401,10 @@ function buildHall(S, paint) {      // the castle throne room (story start)
   ENTS[out] = { x: cx * TILE, y: (h - 4) * TILE }; ENTS.start = { x: cx * TILE, y: (h / 2 + 1) * TILE };   // a new game starts in the middle of the hall (facing the king)
   ENTS.portal = ENTS.portal4 = { x: cx * TILE, y: 9 * TILE };
   for (const d of NPC_DEFS[SC] || []) { obst[d.ty][d.tx] = 3; NPCS.push({ ...d, x: d.tx * TILE + 8, y: d.ty * TILE + 14 }); }
-  placeShrine(SC, 0, 0);              // 王家の祠 (light + dark → 勇者の紋章)
+  for (const d0 of S.doors || []) {   // a door in the back wall (王家の間: opens after the demon lord)
+    const D = { ...d0, x: (d0.t[0] + 1) * TILE, y: (d0.t[1] + 2) * TILE - 1 };
+    DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 22 };
+  }
   if (!paint) return;
   const f = world.getContext('2d');
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -427,6 +431,52 @@ function buildHall(S, paint) {      // the castle throne room (story start)
     f.fillStyle = '#7a1a20'; f.fillRect(px + 4, py, 20, 26); f.fillStyle = '#d7a945'; f.fillRect(px + 2, py - 4, 24, 4); f.fillRect(px + 2, py, 3, 30); f.fillRect(px + 23, py, 3, 30);
     f.fillStyle = '#b3242c'; f.fillRect(px + 7, py + 3, 14, 18); f.fillStyle = '#e8c547'; f.fillRect(px + 12, py - 8, 4, 4); }
   { const px = (cx - 1) * TILE, py = (h - 2) * TILE;                              // the gate (door out)
+    f.fillStyle = '#2b1d12'; f.fillRect(px - 4, py - 6, 40, 22); f.fillStyle = '#6b4a2b'; f.fillRect(px, py - 2, 32, 18);
+    f.fillStyle = '#4a321d'; f.fillRect(px + 15, py - 2, 2, 18); f.fillRect(px, py + 6, 32, 1);
+    f.fillStyle = '#ffd36b'; f.fillRect(px - 4, py - 7, 40, 1); f.fillRect(px - 5, py - 6, 1, 22); f.fillRect(px + 36, py - 6, 1, 22); }
+}
+
+// 王家の間（クリア後）：お城の王の間の左奥の扉から入る小さな部屋。奥に王家の祠、下の扉から王の間へもどる
+function buildRoyal(S, paint) {
+  const w = S.w, h = S.h, cx = w / 2 | 0;
+  for (let y = 0; y < h; y++) {
+    land.push([]); beach.push([]); obst.push([]); reach.push([]);
+    for (let x = 0; x < w; x++) {
+      const inside = x >= 2 && x <= w - 3 && y >= 3 && y <= h - 3;
+      const doorway = y === h - 2 && (x === cx - 1 || x === cx);
+      land[y].push(inside || doorway); beach[y].push(false); obst[y].push(0); reach[y].push(inside || doorway);
+    }
+  }
+  const PIL = [[3, 4], [w - 4, 4], [3, 8], [w - 4, 8]];
+  for (const [px, py] of PIL) obst[py][px] = 2;   // pillars
+  PORTAL = null;
+  const out = S.out || 'castle2';
+  EXITS.push({ x0: (cx - 1) * TILE, y0: (h - 2) * TILE + 2, x1: (cx + 1) * TILE, y1: h * TILE, to: out, need: 0, side: 's' });
+  ENTS[out] = ENTS.start = { x: cx * TILE, y: (h - 4) * TILE };
+  placeShrine(SC, 0, 0);              // 王家の祠 (light + dark → 勇者の紋章)
+  if (!paint) return;
+  const f = world.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const px = x * TILE, py = y * TILE;
+    if (land[y][x]) {
+      f.fillStyle = (x + y) % 2 ? '#5f566e' : '#594f68'; f.fillRect(px, py, TILE, TILE);   // dark violet stone
+      f.fillStyle = 'rgba(20, 14, 30, .35)'; f.fillRect(px, py + 15, TILE, 1); f.fillRect(px + 15, py, 1, TILE);
+      if ((x === cx - 1 || x === cx) && y >= 6) {                                // a purple carpet to the shrine
+        f.fillStyle = '#4b2a7a'; f.fillRect(px, py, TILE, TILE);
+        f.fillStyle = '#d7a945'; if (x === cx - 1) f.fillRect(px, py, 2, TILE); else f.fillRect(px + 14, py, 2, TILE);
+      }
+    } else if (y < 3) {                                                            // back wall
+      f.fillStyle = '#3a3150'; f.fillRect(px, py, TILE, TILE);
+      f.fillStyle = '#2c2540'; f.fillRect(px, py + 7, TILE, 1); f.fillRect(px, py + 15, TILE, 1); f.fillRect(px + ((y % 2) ? 4 : 12), py, 1, 7); f.fillRect(px + ((y % 2) ? 12 : 4), py + 8, 1, 7);
+      if (y === 2) { f.fillStyle = '#d7a945'; f.fillRect(px, py + 14, TILE, 2); }
+    } else { f.fillStyle = '#17121f'; f.fillRect(px, py, TILE, TILE); }
+  }
+  for (const bx of [3, w - 4]) {                                                 // the royal banners (gold crest on violet)
+    const px = bx * TILE + 3, py = 1 * TILE - 6;
+    f.fillStyle = '#5a2fa0'; f.fillRect(px, py, 10, 26); f.fillStyle = '#3d1f70'; f.fillRect(px + 9, py, 1, 26);
+    f.fillStyle = '#ffd36b'; f.fillRect(px + 3, py + 6, 4, 2); f.fillRect(px + 2, py + 8, 6, 4); f.fillRect(px + 4, py + 12, 2, 4);
+  }
+  { const px = (cx - 1) * TILE, py = (h - 2) * TILE;                              // the door back to the throne room
     f.fillStyle = '#2b1d12'; f.fillRect(px - 4, py - 6, 40, 22); f.fillStyle = '#6b4a2b'; f.fillRect(px, py - 2, 32, 18);
     f.fillStyle = '#4a321d'; f.fillRect(px + 15, py - 2, 2, 18); f.fillRect(px, py + 6, 32, 1);
     f.fillStyle = '#ffd36b'; f.fillRect(px - 4, py - 7, 40, 1); f.fillRect(px - 5, py - 6, 1, 22); f.fillRect(px + 36, py - 6, 1, 22); }

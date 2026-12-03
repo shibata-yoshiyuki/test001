@@ -410,6 +410,12 @@ function doInteract() {
     else say([{ n: '', t: d.name + 'の扉が開いている。中の台に、何かがしまってある……' }], () => claimGear(d.gear, d.x, d.y - 10));
     return;
   }
+  if (talkTo && talkTo.door && talkTo.door.look === 'royal') {   // お城の王家の間への扉：魔王を倒すと開く
+    const d = talkTo.door;
+    if (d.lock && !hasCh(prog(), d.lock)) say([{ n: '', t: '金のふちどりの重い扉に、鎖と錠前がかかっている。魔王を倒した勇者にだけ開かれるらしい……' }]);
+    else say([{ n: '', t: '王家の間への扉が開いている……' }, { n: '', t: '中へ入っていく！' }], () => goTo(d.to, curScene));
+    return;
+  }
   if (talkTo && talkTo.door) {         // a way down (雷の町の時計塔): you can always go, hearing about it only makes it easy to find
     const d = talkTo.door, known = infoKnown(d.info);
     const LOOK = { sky: ['雲の階段が、空の上へ続いている……', '階段をのぼっていく！'], under: ['古い石の階段が、地の底へ続いている……', '階段をおりていく！'],

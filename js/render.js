@@ -248,6 +248,24 @@ function drawShrine(d, now) {
   if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 46 - b, 3, 6); ctx.fillRect(x - 1, y - 38 - b, 3, 2); }
   ctx.restore();
 }
+// お城の王家の間への扉（壁の中。魔王を倒すまでは鎖と錠前がかかっている）
+function drawRoyalDoor(d, now) {
+  const x = Math.round(d.x), y = Math.round(d.y), locked = d.lock && !hasCh(prog(), d.lock);
+  ctx.save();
+  ctx.fillStyle = '#d7a945'; ctx.fillRect(x - 13, y - 30, 26, 30);                  // gold frame
+  ctx.fillStyle = '#2b1d12'; ctx.fillRect(x - 11, y - 28, 22, 28);
+  ctx.fillStyle = locked ? '#5a3a24' : '#140f1c'; ctx.fillRect(x - 10, y - 27, 20, 27);
+  if (locked) {
+    ctx.fillStyle = '#3e2818'; ctx.fillRect(x, y - 27, 1, 27); ctx.fillRect(x - 10, y - 14, 20, 1);
+    ctx.strokeStyle = '#9aa0a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 10, y - 24); ctx.lineTo(x + 10, y - 6); ctx.moveTo(x + 10, y - 24); ctx.lineTo(x - 10, y - 6); ctx.stroke();   // chains
+    ctx.fillStyle = '#c9a33a'; ctx.fillRect(x - 3, y - 17, 7, 6); ctx.fillStyle = '#6b5420'; ctx.fillRect(x, y - 15, 1, 2);   // padlock
+  } else {
+    ctx.globalAlpha = .35 + .2 * Math.sin(now / 260); ctx.fillStyle = '#b98cff'; ctx.fillRect(x - 8, y - 25, 16, 25); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#ffd36b'; ctx.fillRect(x - 2, y - 36, 5, 4); ctx.fillRect(x - 4, y - 34, 9, 2);   // crown crest
+  if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 48 - b, 3, 6); ctx.fillRect(x - 1, y - 40 - b, 3, 2); }
+  ctx.restore();
+}
 // 古代の地図：右下の「地図」で出す・しまう（ブラウザに覚える）
 $('mapbtn').addEventListener('click', () => { miniOn = !miniOn; try { localStorage.setItem('dotwalk_minimap', miniOn ? 'on' : 'off'); } catch (e) {} });
 // 古代の地図：左下に、いる場所のミニマップ（出口・ボスの出口・聞いた隠れた入口・仲間・自分）
@@ -695,7 +713,7 @@ function frame(now) {
     for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
     for (const s of SWITCHES) drawables.push({ y: s.y, draw: () => drawSwitch(s, now) });
     if (REWARD) drawables.push({ y: REWARD.y, draw: () => drawReward(REWARD, now) });
-    for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.shrine ? drawShrine(d, now) : d.look ? drawStairs(d, now) : drawTower(d, now) });
+    for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.shrine ? drawShrine(d, now) : d.look === 'royal' ? drawRoyalDoor(d, now) : d.look ? drawStairs(d, now) : drawTower(d, now) });
     for (const n of NPCS) drawables.push({ y: n.y, draw: () => {
       const im = NPC_IMGS[n.k]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(n.x - 6, n.y - 1, 12, 2);
       if (im && im.complete && im.naturalWidth) { const fh = im.height; ctx.drawImage(im, (Math.floor(now / 250 + n.tx) % 4) * 16, 0, 16, fh, n.x - 8, n.y - fh + 1, 16, fh); }
