@@ -2,7 +2,7 @@
 // js/story.js — ストーリーの進み方：場所ごとの戦い・会話・移動・案内の矢印
 // what happens in each place (waves / dungeon / boss room / tower), clears and wipe-outs, treasures, combos book,
 // the top chip and banners, dialogs, talking to people, walking between places, the guide arrow
-// (loaded 10/13: may use anything from the files loaded before it)
+// (loaded 11/14: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 場所ごとの進行（親だけが動かす） ----------------------------
@@ -206,6 +206,7 @@ function onStoryClear(d) {
   save.cleared = clampCleared(addCh(save.cleared, ch));
   writeSave();
   for (const k in RELICS) if (RELICS[k].ch === ch) setRelic(k);   // a new treasure goes onto your weapon right away
+  sfx(Object.values(RELICS).some(R => R.ch === ch) ? 'relic' : 'clear');
   if (ch >= 2 && ch <= 5 && relicCount(prog()) >= 4 && relicCount(prog() & ~(1 << (ch - 1))) < 4) {     // the fourth treasure: the bridge appears
     setTimeout(() => banner('4つの秘宝がそろった！<small>海に橋がかかった。城の広場の北東から、魔王の城へ渡れる</small>', 6000), 4500);
     if (curScene === 'k0') { const x = me.x, y = me.y; loadScene('k0'); me.x = x; me.y = y; }
@@ -310,8 +311,8 @@ function towerUI(g) {
   if (arrived) { banner(T.name, 1800); toast(SCENES[g.sc].arriveMsg); }
   if (g.ph === 'intro') banner(g.tw + '階<small>ボスがやってくる！</small>', 2200);
   else if (g.ph === 'boss') bossBanner(g.bn);
-  else if (g.ph === 'clear') banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000);
-  else if (g.ph === 'over') banner('力尽きた……', 3500);
+  else if (g.ph === 'clear') { banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000); sfx('clear'); }
+  else if (g.ph === 'over') { banner('力尽きた……', 3500); sfx('wipe'); }
 }
 // 上の表示（章・WAVE・次の目的地）、バナー、章の始まり・終わりの会話
 function storyUI(g) {
@@ -345,14 +346,14 @@ function storyUI(g) {
   }
   if (g.ph === 'intro') banner(chLabel(g.ch) + '<small>敵がやってくる！</small>', 2500);
   else if (g.ph === 'fight') banner('WAVE ' + g.w + ' / ' + g.nw, 1500);
-  else if (g.ph === 'rest') banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500);
+  else if (g.ph === 'rest') { banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500); sfx('clear'); }
   else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }]); }
   else if (g.ph === 'done' && C && g.ch === 1) {   // the castle is saved: back to the king, who tells you about the treasures
     banner(chLabel(g.ch) + ' クリア！', 4000);
     say(C.outro, () => { goTo(START_SC, 'portal'); setTimeout(() => say(STORY_NEW.AFTER_DEFENSE, () => toast('下の扉から城の広場へ。東西南北の町で、秘宝のうわさを聞こう')), 900); });
   }
   else if (g.ph === 'done' && C) { banner(chLabel(g.ch) + ' クリア！', 4000); say(C.outro); }
-  else if (g.ph === 'over') banner('全滅……', 3500);
+  else if (g.ph === 'over') { banner('全滅……', 3500); sfx('wipe'); }
 }
 // 上の表示の更新（モードごと）
 function updateGameUI(g) {
@@ -373,9 +374,9 @@ function updateGameUI(g) {
   if (g.ph === 'rest') banner('WAVE ' + g.w + '<small>' + (g.t || 1) + '秒後に開始</small>');
   else if (g.ph === 'fight') banner('WAVE ' + g.w + '<small>スタート！</small>', 1500);
   else if (g.ph === 'boss') bossBanner(g.bn);
-  else if (g.ph === 'clear') banner('WAVE ' + g.w + ' クリア！<small>倒れた仲間が復活／ライフ＋1／ケーキかメロンソーダが落ちた！</small>', 4000);
-  else if (g.ph === 'over') banner('全滅…<small>WAVE ' + g.w + ' まで到達。もう一度 WAVE 1 から</small>', 5500);
-  else if (g.ph === 'win') banner('ゲームクリア！<small>' + (g.bn || '魔王') + 'をやっつけた！<br>' + (g.res || '') + '<br>15秒後に WAVE 1 からもう一度</small>', 14000);
+  else if (g.ph === 'clear') { sfx('clear'); banner('WAVE ' + g.w + ' クリア！<small>倒れた仲間が復活／ライフ＋1／ケーキかメロンソーダが落ちた！</small>', 4000); }
+  else if (g.ph === 'over') { sfx('wipe'); banner('全滅…<small>WAVE ' + g.w + ' まで到達。もう一度 WAVE 1 から</small>', 5500); }
+  else if (g.ph === 'win') { sfx('win'); banner('ゲームクリア！<small>' + (g.bn || '魔王') + 'をやっつけた！<br>' + (g.res || '') + '<br>15秒後に WAVE 1 からもう一度</small>', 14000); }
 }
 
 // ---- 会話 --------------------------------------------------------
@@ -393,7 +394,7 @@ function nextLine(first) {
   const l = dlgQueue.shift();
   if (!l) { dlgOpen = false; $('dialog').hidden = true; const f = dlgDone; dlgDone = null; if (f) f(); return; }
   if (dlgTyping) clearInterval(dlgTyping);
-  $('dlg-name').textContent = l.n || ''; dlgFull = l.t; $('dlg-text').textContent = '';
+  $('dlg-name').textContent = l.n || ''; dlgFull = l.t; $('dlg-text').textContent = ''; sfx('talk');
   let i = 0;
   dlgTyping = setInterval(() => { i += 2; $('dlg-text').textContent = dlgFull.slice(0, i); if (i >= dlgFull.length) { clearInterval(dlgTyping); dlgTyping = 0; dlgWait(); } }, 28);
 }
@@ -494,7 +495,7 @@ function goTo(sc, from) {
 }
 // ---- THE END（エンディングのあとの終わりの画面とエンドロール） ----------------
 function showTheEnd() {
-  const el = $('theend'), roll = $('te-roll');
+  const el = $('theend'), roll = $('te-roll'); sfx('win');
   el.querySelector('.te-big').textContent = 'THE END'; $('te-close').textContent = '冒険を続ける'; delete el.dataset.pvp;
   $('te-title').textContent = 'ドット王国 〜四つの秘宝〜';
   const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => (CHARS[p.c] || CHARS[0])[1]);
@@ -561,6 +562,7 @@ function claimGear(k, x, y) {
   const col = { heart: '255, 110, 140', shoes: '120, 235, 170', map: '240, 215, 140', book: '200, 170, 255', might: '255, 236, 160' }[k];
   for (let i = 0; i < 14; i++) sparks.push({ x: x + (Math.random() - .5) * 24, y: y - 12 - Math.random() * 20, t: performance.now() + i * 30, col });
   const seen = k === 'book' ? save.combos.filter(c => COMBOS[c]).length : 0;
+  sfx('relic');
   banner(GEAR[k].name + 'を手に入れた！<small>' + GEAR[k].text + (seen ? '<br>これまでに見た合体技 ' + seen + ' 個が書いてある' : '') + '</small>', 5000);
   if (isHost) onGear(me.slot, k); else if (hostConn && hostConn.open) hostConn.send({ t: 'gear', k });
 }
@@ -610,7 +612,7 @@ function stepSwapHold(now) {
   $('swap').style.setProperty('--hold', p.toFixed(3));
   if (p < 1) return;
   swapHold = 0; $('swap').style.setProperty('--hold', '0');
-  cycleWeapon();
+  cycleWeapon(); sfx('swap');
   const b = $('swap'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
   const col = me.relic ? RELICS[me.relic].col : '200, 205, 212';
   bossFx.push({ k: 'equip', x: me.x, y: me.y, c: col, t: now });

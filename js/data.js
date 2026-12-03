@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/data.js — 武器・アイテム・敵・ボス・キャラの画像などのデータ
 // characters, weapons (damage etc.), items, enemy types, bosses, and the images they use
-// (loaded 2/13: may use anything from the files loaded before it)
+// (loaded 3/14: may use anything from the files loaded before it)
 // ================================================================================================
 // To add a character: put <id>_walk.png (20x32 frames, 4x4) in assets/sprites and add a line here.
 const CHARS = [

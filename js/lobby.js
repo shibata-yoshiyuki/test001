@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/lobby.js — 最初の画面（キャラ選び・部屋を作る／入る）と部屋を出るまで
 // character select, create / join a room, entering and leaving play, fullscreen, the player list
-// (loaded 6/13: may use anything from the files loaded before it)
+// (loaded 7/14: may use anything from the files loaded before it)
 // ================================================================================================
 (() => {
   const box = document.querySelector('#select .cards');
@@ -237,6 +237,9 @@ fsBtn.addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面'; setTimeout(resize, 50); });
 $('leave').addEventListener('click', () => endRoom(''));
+// 右下の「音」：あり → 効果音だけ → なし（ブラウザに覚える）
+{ const b = $('snd'), show = () => { b.textContent = SOUND_LABEL[soundMode]; };
+  show(); b.addEventListener('click', () => { setSoundMode(SOUND_MODES[(SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length]); show(); sfx('swap'); }); }
 addEventListener('pagehide', () => { if (peer) try { peer.destroy(); } catch (e) {} });
 $('copy').addEventListener('click', () => {
   const url = location.origin + location.pathname + '?room=' + roomCode;

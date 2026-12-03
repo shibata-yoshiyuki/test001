@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/main.js — 起動
 // start everything once all the files above are loaded
-// (loaded 13/13: may use anything from the files loaded before it)
+// (loaded 14/14: may use anything from the files loaded before it)
 // ================================================================================================
 renderSaveInfo();
 buildWorld('island');

@@ -2,7 +2,7 @@
 // js/core.js — 基本の設定・共通の道具・みんなで使う状態
 // settings (sizes, network timings), $ / pickOne helpers, page guards (no zoom), version check,
 // shared game state (me, other players, shots, pickups, enemies...), toast / banner messages, the game canvas
-// (loaded 1/13: may use anything from the files loaded before it)
+// (loaded 1/14: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 設定 --------------------------------------------------------
@@ -84,7 +84,7 @@ function banner(html, ms, cls) {
   if (ms) bannerTimer = setTimeout(() => { el.classList.add('fade'); setTimeout(() => { if (el.classList.contains('fade')) el.innerHTML = ''; }, 500); }, ms);
 }
 // ボス（対戦の大きな魔物ではない）が出たとき：赤い「BOSS」表示
-function bossBanner(name) { banner('<span class="boss-tag">BOSS</span>' + name + '<small>ボスが現れた！</small>', 3200, 'boss'); }
+function bossBanner(name) { sfx('boss'); banner('<span class="boss-tag">BOSS</span>' + name + '<small>ボスが現れた！</small>', 3200, 'boss'); }
 let toastTimer = 0;
 // 画面上の小さなお知らせ（数秒で消える）
 function toast(text) {

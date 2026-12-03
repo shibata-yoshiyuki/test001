@@ -2,7 +2,7 @@
 // js/story2-data.js — ストーリー「四つの秘宝」のデータ（章・セリフ・場所・町の人・秘宝・合体技・塔）
 // the castle in the middle, four towns (north 風 / east 雷 / south 炎 / west 水), their dungeons and treasures,
 // the demon castle across the sea, and after the story: the sky island and the old city under the ground.
-// (loaded 4/13: may use anything from the files loaded before it)
+// (loaded 5/14: may use anything from the files loaded before it)
 // ================================================================================================
 const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {

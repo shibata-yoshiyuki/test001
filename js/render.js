@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/render.js — 画面に描く・毎フレームの処理
 // drawing helpers (enemies, characters, pickups, hearts) and frame(): move, update, draw — 60 times a second
-// (loaded 12/13: may use anything from the files loaded before it)
+// (loaded 13/14: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
@@ -419,8 +419,22 @@ function drawDigit(n, x, y, isMe) {
 const VEC = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 let last = performance.now();
 // 毎フレーム：①自分を動かす ②出口・会話・拾う ③親は弾と敵を動かす ④カメラ ⑤マップ・物・敵・人を手前から順に描く
+// 今の場面に合うBGM（ボス戦・お城・ダンジョンや敵の来る場所・町など）
+function pickBgm() {
+  if (screen !== 'play') return '';
+  if (!$('theend').hidden) return 'castle';
+  if (mode !== 'story') return 'battle';
+  if (!$('bossbar').hidden) return 'boss';
+  const sc = curScene;
+  if (sc === 'castle2' || sc === 'castle3') return 'castle';
+  if (AREA_KIND[sc] || (FIELD_CH[sc] && storyPh !== 'done' && storyPh !== '')) return 'dungeon';
+  return 'town';
+}
+let sndLife = 0, sndDown = true;     // to hear a heal (your life went up while you were up)
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
+  bgm(pickBgm());
+  if (screen === 'play') { if (!me.down && !sndDown && me.life > sndLife) sfx('heal'); sndLife = me.life; sndDown = me.down; }
   if (screen === 'select') {
     const f = Math.floor(now / 125) % 4;
     cardCtx.forEach((c, i) => { c.clearRect(0, 0, FW, FH); if (imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
@@ -461,6 +475,7 @@ function frame(now) {
     stepSwapHold(now);
     if (atkHeld) fire(undefined, undefined, true);
     if (me.chargeAt && (me.down || dlgOpen)) me.chargeAt = 0;
+    if (me.chargeAt && me.chargeRang !== me.chargeAt && now - me.chargeAt >= CHARGE_MS) { me.chargeRang = me.chargeAt; sfx('charge'); }   // the charge is full
     if (me.chargeAt && !atkHeld && !rmbHeld) { const full = now - me.chargeAt >= CHARGE_MS; me.chargeAt = 0; if (full) fireCharged(); }   // let go: a charged attack when full
     if (isHost) {                    // the host runs every place someone is in
       const places = new Set([curScene]);

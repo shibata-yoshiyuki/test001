@@ -2,7 +2,7 @@
 // js/enemies.js — 敵・大きな魔物・ボスの動き、協力モードのウェーブ、対戦モード
 // enemy spawning and moving, the bigger monsters of a battle, each boss's attack pattern,
 // the co-op wave mode and the battle mode (small fry, treasures, the first to 5 knock-outs wins)
-// (loaded 9/13: may use anything from the files loaded before it)
+// (loaded 10/14: may use anything from the files loaded before it)
 // ================================================================================================
 function spawnWaveRewards() {   // co-op: a cake or a melon soda per player when a wave is cleared
   const ps = alivePlayers().length ? alivePlayers() : playerTargets();
@@ -69,7 +69,10 @@ function onBossFx(d) {
     const dx = me.x - d.x, dy = me.y - d.y, dd = Math.hypot(dx, dy);
     if (dd < 170) { me.gust = { vx: dx / (dd || 1) * 150, vy: dy / (dd || 1) * 150, until: performance.now() + 650 }; toast('大怪鳥の羽ばたきで吹き飛ばされた！'); }
   }
-  if (d.k === 'swon') toast(SWITCH_TEXT[d.c] || '台が光った！');
+  if (d.k === 'swon') { toast(SWITCH_TEXT[d.c] || '台が光った！'); sfx('stand'); }
+  if (d.k === 'sealopen') sfx('open');
+  if (d.k === 'combo') sfx('combo');
+  if (d.k === 'blast' || d.k === 'quake' || d.k === 'shieldbreak') sfx('boom');
   if (d.k === 'sealopen') banner(d.c ? '扉が開いた！<small>' + (PLACE_NAME[d.c] || '') + 'へ行ける</small>' : (d.n || '祠') + 'の扉が開いた！<small>中を「しらべる」で調べてみよう</small>', 3500);
   if (d.k === 'rage') toast((mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
@@ -498,7 +501,7 @@ function pvpWin(slot) {
 // みんな：勝った人と順位を出して、少しすると部屋を終える
 function onPvpEnd(d) {
   const el = $('theend'), name = sl => 'P' + sl + ' ' + (NAMES[(d.rows.find(r => r[0] === sl) || [])[1]] || '？');
-  el.querySelector('.te-big').textContent = 'WINNER';
+  el.querySelector('.te-big').textContent = 'WINNER'; sfx(d.w === me.slot ? 'win' : 'clear');
   $('te-title').textContent = name(d.w) + 'の勝ち！' + (d.w === me.slot ? ' おめでとう！' : '');
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
   $('te-roll').replaceChildren(line('結果', 'te-h'), ...d.rows.map(([sl, c, ko], i) => line((i + 1) + '位　' + name(sl) + (sl === me.slot ? '（あなた）' : '') + '　' + ko + '回倒した')),

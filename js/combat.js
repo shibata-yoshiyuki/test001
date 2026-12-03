@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/combat.js — 攻撃・ため攻撃・合体技・弾・ダメージ・落ちている物（ケーキ・メロンソーダ・対戦の秘宝）
 // attacks for every weapon, shots flying, hitting enemies / players, picking things up
-// (loaded 8/13: may use anything from the files loaded before it)
+// (loaded 9/14: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 攻撃 --------------------------------------------------------
@@ -33,6 +33,7 @@ function attackFx(a) {
   const W = WEAPONS[a.w]; if (!W) return;
   const now = performance.now(), base = Math.atan2(a.ay, a.ax);
   if (a.slot !== me.slot) { const o = otherBySlot(a.slot); if (o) o.atkT = now; }
+  else sfx(a.ch ? 'burst' : W.proj === 'rocket' ? 'rocket' : W.kind === 'shot' ? 'shot' : 'swing');   // your own attack
   if (W.kind === 'shot') {
     (W.spread || [0]).forEach((da, i) => {
       const c = Math.cos(base + da), sn = Math.sin(base + da);
@@ -423,7 +424,7 @@ function onPick(d) {
     const k = d.w.slice(6), R = RELICS[k]; if (!R) return;
     const p = d.slot === me.slot ? me : otherBySlot(d.slot);
     if (p) for (let i = 0; i < 10; i++) sparks.push({ x: (p === me ? me.x : p.dx) + (Math.random() - .5) * 18, y: (p === me ? me.y : p.dy) - 10 - Math.random() * 16, t: performance.now() + i * 25, col: R.col });
-    if (d.slot === me.slot) { me.prel = me.prel || new Set(); me.prel.add(k); setRelic(k); banner(R.name + 'を手に入れた！<small>攻撃ボタンを長押しして離すと、ため攻撃（' + (k === 'fire' ? 'プレイヤーに2ダメージ' : R.text) + '）<br>やられると落としてしまう</small>', 4000); }
+    if (d.slot === me.slot) { sfx('relic'); me.prel = me.prel || new Set(); me.prel.add(k); setRelic(k); banner(R.name + 'を手に入れた！<small>攻撃ボタンを長押しして離すと、ため攻撃（' + (k === 'fire' ? 'プレイヤーに2ダメージ' : R.text) + '）<br>やられると落としてしまう</small>', 4000); }
     else toast(slotName(d.slot) + 'が' + R.name + 'を拾った！');
     return;
   }
@@ -432,6 +433,7 @@ function onPick(d) {
     const p = d.slot === me.slot ? me : otherBySlot(d.slot);
     if (p) sparks.push({ x: p === me ? me.x : p.dx, y: (p === me ? me.y : p.dy) - 14, t: performance.now(), col: d.w === 'food' ? '255, 120, 140' : '120, 240, 140' });
     if (d.slot === me.slot) {
+      sfx('pickup');
       if (d.w === 'food') me.life = Math.min(lifeMaxOf(me), me.life + 1); else me.fastUntil = performance.now() + FAST_MS;
       toast(it.name + '：' + it.text);
     } else if (p && d.w === 'drink') p.fs = FAST_MS;
@@ -475,7 +477,7 @@ function onHit(d) {
   const victim = d.victim === me.slot ? me : otherBySlot(d.victim);
   if (victim) sparks.push({ x: victim === me ? me.x : victim.dx, y: (victim === me ? me.y : victim.dy) - 12, t: performance.now() });
   if (d.victim === me.slot) {
-    me.life = d.life; me.inv = true;
+    me.life = d.life; me.inv = true; sfx(d.life <= 0 ? 'down' : 'hurt');
     const kx = me.x + d.kx * 10, ky = me.y + d.ky * 10;      // knockback
     if (canStand(kx, ky)) { me.x = kx; me.y = ky; }
     if (d.life <= 0) { me.down = true; {
@@ -494,7 +496,7 @@ function onHit(d) {
 function onRespawn(d) {
   if (d.slot === me.slot) {
     me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me); 
-    toast('復活しました');
+    toast('復活しました'); sfx('revive');
   } else {
     const o = otherBySlot(d.slot);
     if (o) { o.x = o.dx = d.x; o.y = o.dy = d.y; o.down = false; o.life = d.lm || lifeMaxOf(o); }
@@ -507,6 +509,7 @@ function onEhit(d) {
   sparks.push({ x: +d.x, y: +d.y, t: performance.now() });
   const e = enemies.get(d.eid);
   if (e) { e.hp = d.hp; e.flash = performance.now(); if (d.hp <= 0 && !isHost) enemies.delete(d.eid); }
+  sfx(d.hp <= 0 ? 'kill' : 'hit');   // only news of the place you are in comes here
 }
 // 今の場所で生きているプレイヤー
 function alivePlayers() {

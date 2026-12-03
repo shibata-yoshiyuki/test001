@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/input.js — 操作：キーボード・攻撃ボタン・タップ移動・スティック・見え方
 // keyboard, on-screen buttons, tap to walk (tap again to stop), drag stick, zoom levels
-// (loaded 11/13: may use anything from the files loaded before it)
+// (loaded 12/14: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- キーボードとボタン ------------------------------------------
