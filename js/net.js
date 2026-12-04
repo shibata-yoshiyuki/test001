@@ -95,6 +95,7 @@ function onHostConnection(conn) {
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t === 'ping') { rec.last = performance.now(); return; }   // waiting room: still here
+    if (d.t === 'bye') { dropPeer(conn.peer, 'left'); return; }   // the guest left on purpose
     if (d.t === 'ready') { if (!roomStarted) { rec.ready = !!d.r; rec.last = performance.now(); sendRoom(); } return; }   // waiting room: 準備OK
     if (d.t === 'wname') {                      // waiting room: a new name
       if (roomStarted) return;

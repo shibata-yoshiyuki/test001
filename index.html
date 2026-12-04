@@ -101,6 +101,12 @@ button.chip { cursor: pointer; }
 .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; font-weight: 400; font-size: .8rem; }
 .plist li { display: flex; flex-wrap: wrap; align-items: center; }
 .plist .dot { margin-right: 6px; }
+.plist .ptag { margin-left: 6px; padding: 0 5px; font-size: .7rem; font-weight: 700; border-radius: 3px; background: #2f9e5b; color: #fff; white-space: nowrap; }
+.plist li.joined { animation: pl-join 5s ease-out; }
+@keyframes pl-join { 0%, 30% { background: rgba(47, 158, 91, .45); } 100% { background: transparent; } }
+.plist li.left { opacity: .55; text-decoration: line-through; }
+.plist li.left .ptag { background: #777; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .plist li.joined { animation: none; background: rgba(47, 158, 91, .25); } }
 .hud-top .chip:first-child { white-space: nowrap; }   /* 部屋 1234 … 招待 stay on one line; only the place name wraps */
 #mode-chip { white-space: normal; min-width: 0; }
 .play.has-mini .hud-top { padding-right: calc(var(--miniW, 0px) + max(8px, env(safe-area-inset-right, 0px)) + 8px); }   /* the top bar keeps clear of the minimap */
@@ -391,7 +397,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04v';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04w';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'wait', 'net', 'combat', 'enemies', 'pvp', 'story', 'coop', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

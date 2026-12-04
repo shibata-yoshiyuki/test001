@@ -232,7 +232,7 @@ function joinRoom() {
 // ---- ゲームを始める・やめる --------------------------------------
 // ゲーム画面に切りかえる
 function enterPlay() {
-  busy(false);
+  busy(false); resetListMarks();
   $('room-code').textContent = roomCode;
   $('copy-msg').textContent = '';
   toast(isHost ? 'あとから入る人には、この部屋コードか招待リンクを送ってください。（スマホの親は、送ったらすぐこの画面に戻ってください）' : '部屋に入りました。');
@@ -246,7 +246,8 @@ function enterPlay() {
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg, over) {        // over: the host closed the room (no going back in)
   const wasGuest = !!peer && !isHost && roomCode;   // (a guest who lost the room: offer to go back in)
-  if (isHost) for (const rec of conns.values()) if (rec.conn.open) try { rec.conn.send({ t: 'bye' }); } catch (e) {}   // tell everyone at once
+  if (isHost) { for (const rec of conns.values()) if (rec.conn.open) try { rec.conn.send({ t: 'bye' }); } catch (e) {} }   // tell everyone at once
+  else if (hostConn && hostConn.open && !msg) { try { hostConn.send({ t: 'bye' }); } catch (e) {} }   // a guest leaving on purpose: tell the host at once
   if (msg && wasGuest && !over) { $('code-in').value = roomCode; msg += ' 部屋が続いていれば、「入る」を押すと5分以内なら前の続きから遊べます。'; }
   DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = []; gone.clear();
   $('theend').hidden = true; delete $('theend').dataset.pvp;
@@ -258,7 +259,7 @@ function endRoom(msg, over) {        // over: the host closed the room (no going
   Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), fastUntil: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true; $('cbook').hidden = true; $('cbook-panel').hidden = true; $('mapbtn').hidden = true; $('mini').hidden = true;
-  storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
+  storyPh = ''; roomInfo.clear(); resetListMarks(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
   if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300);   // (a moment for 'bye' to go out)
   history.replaceState(null, '', location.pathname);
   document.body.style.overflow = '';
@@ -314,9 +315,32 @@ function copyInvite() {
 }
 $('copy').addEventListener('click', copyInvite);
 // 左上の参加者一覧（ライフ・撃破数・居場所）
+// 入った・抜けたの目印：ゲーム中にだれかが入る・もどると、一覧のその行が5秒光って「入った！」「もどった！」。
+// 抜けた人は5秒だけ灰色の行で「抜けました」と残る（部屋に入った直後の一覧には付けない）
+const LIST_MARK_MS = 5000;
+let listKnown = null;                   // slot -> { c, nm } of the last list (null: not drawn yet in this room)
+const listMarks = new Map();            // slot -> { kind: 'in' | 'back' | 'out', until, p }
+let listMarkTimer = 0, listQuietUntil = 0;   // (just entered: the first lists only learn who is here)
+function markListChanges(all, now) {
+  const cur = new Map(all.map(p => [p.slot, { c: p.c, nm: p.nm || '' }]));
+  if (listKnown && screen === 'play' && now >= listQuietUntil) {
+    for (const [sl, q] of cur) if (!listKnown.has(sl) && sl !== me.slot) {
+      const was = listMarks.get(sl);
+      const back = was && was.kind === 'out' && was.p.c === q.c && (was.p.nm || '') === q.nm;
+      listMarks.set(sl, { kind: back ? 'back' : 'in', until: now + LIST_MARK_MS });
+    }
+    for (const [sl, q] of listKnown) if (!cur.has(sl)) listMarks.set(sl, { kind: 'out', until: now + LIST_MARK_MS, p: { slot: sl, ...q } });
+  }
+  listKnown = cur;
+  for (const [sl, m] of listMarks) if (m.until <= now || (m.kind === 'out' && cur.has(sl))) listMarks.delete(sl);
+  clearTimeout(listMarkTimer);
+  if (listMarks.size) listMarkTimer = setTimeout(renderList, Math.max(50, Math.min(...[...listMarks.values()].map(m => m.until)) - now + 20));
+}
+function resetListMarks() { listKnown = null; listMarks.clear(); clearTimeout(listMarkTimer); listQuietUntil = performance.now() + 2000; }
 function renderList() {
   const all = [{ slot: me.slot, c: me.c, nm: me.nm, you: true, life: me.life, lm: me.lm, down: me.down, ko: me.ko }, ...[...others.values()]].sort((a, b) => a.slot - b.slot);
   $('count').textContent = all.length + ' / ' + MAX;
+  markListChanges(all, performance.now());
   const pl = $('plist'), many = all.length >= 5;
   pl.classList.toggle('many', many);
   if (many && !pl.dataset.autoFold && innerWidth < 760) {   // a big room on a phone: start folded (only if the player never chose)
@@ -338,7 +362,18 @@ function renderList() {
     if (mode === 'pvp') li.append(span('pk', '　倒した ' + (p.ko | 0) + '／' + PVP_WIN));   // the score stays even when folded
     else if (mode === 'coop') li.append(span('px', '　撃破 ' + (p.ko | 0)));
     if (wk && wk !== 'knife' && WEAPONS[wk]) li.append(span('pw', '　' + WEAPONS[wk].name));
+    const mk = listMarks.get(p.slot);
+    if (mk && mk.kind !== 'out') {   // (the list is drawn again often: keep the glow going from where it was)
+      li.className = 'joined'; li.style.animationDelay = Math.round(mk.until - LIST_MARK_MS - performance.now()) + 'ms';
+      li.append(span('ptag', mk.kind === 'back' ? 'もどった！' : '入った！'));
+    }
     return li;
+  }), ...[...listMarks.entries()].filter(([, m]) => m.kind === 'out').map(([sl, m]) => {   // just left: a grey line for a moment
+    const li = document.createElement('li'); li.className = 'left';
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = SLOT_COLORS[sl - 1];
+    const t = document.createElement('span'); t.className = 'pn'; t.textContent = '　' + nameOf(m.p);
+    const tag = document.createElement('span'); tag.className = 'ptag'; tag.textContent = '抜けました';
+    li.append(dot, 'P' + sl, t, tag); return li;
   }));
 }
 // 参加者一覧をタップすると、たたむ（P番号とライフだけ）／ひろげる。ブラウザに覚える
