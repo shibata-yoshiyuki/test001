@@ -30,14 +30,14 @@ function randomLandSpot() {          // somewhere walkable in the active map (SC
 let land = [], beach = [], obst = [], reach = [];     // obst: 0 none, 1 low (rock...), 2 tall (tree...), 3 invisible block
 const world = document.createElement('canvas');
 let curScene = '', THEME = THEMES.grass, KING = null, DOOR = null, PORTAL = null;
-let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], DOORS = [], FLOW = [], SWITCHES = [], REWARD = null;   // SWITCHES / REWARD: the treasure detours / DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
+let SC = 'island', EXITS = [], ENTS = {}, NPCS = [], HOUSES = [], DOORS = [], FLOW = [], SWITCHES = [], REWARD = null, BOARDS = [];   // BOARDS: the record signs (塔・迷宮の最高到達階) / SWITCHES / REWARD: the treasure detours / DOORS: things to しらべる that lead somewhere / FLOW: water streams per row (-1 / 0 / 1)   // SC = the place being drawn or simulated right now
 // every place's map is kept as data so the host can run several places at once
 const MAPS = {};
 
 // ---- 場所ごとのマップ --------------------------------------------
 // 今のマップの中身をまとめて取り出す／戻す（親がほかの場所を動かすときに使う）
-function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, FLOW, THEME, SC }; }
-function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, FLOW, THEME, SC } = M); }
+function mapState() { return { land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, BOARDS, FLOW, THEME, SC }; }
+function setMapState(M) { ({ land, beach, obst, reach, MAP_W, MAP_H, WORLD_W, WORLD_H, KING, DOOR, PORTAL, EXITS, ENTS, NPCS, HOUSES, DOORS, SWITCHES, REWARD, BOARDS, FLOW, THEME, SC } = M); }
 // その場所のマップ（なければ作って覚えておく）
 function getMap(sc) {
   if (!SCENES[sc]) sc = 'island';
@@ -95,7 +95,7 @@ function buildWorld(sc, paint) {
   MAP_W = S.w; MAP_H = S.h; WORLD_W = MAP_W * TILE; WORLD_H = MAP_H * TILE;
   land = []; beach = []; obst = []; reach = [];
   KING = DOOR = null; PORTAL = { x: WORLD_W / 2, y: WORLD_H / 2 - 4 * TILE };
-  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = []; SWITCHES = []; REWARD = null;
+  EXITS = []; ENTS = {}; NPCS = []; HOUSES = []; DOORS = []; FLOW = []; SWITCHES = []; REWARD = null; BOARDS = [];
   if (paint) { world.width = WORLD_W; world.height = WORLD_H; }
   if (S.hall) { buildHall(S, paint); return; }
   if (S.royal) { buildRoyal(S, paint); return; }
@@ -346,6 +346,10 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     DOORS.push(D); ENTS[d0.to] = { x: D.x, y: D.y + 18 };
   }
   placeShrine(sc, ox, oy);
+  for (const bd of S.boards || []) {   // a record sign (塔・迷宮の最高到達階)
+    const tx = bd.t[0] + ox, ty = bd.t[1] + oy; obst[ty][tx] = 3; reach[ty][tx] = false;
+    BOARDS.push({ key: bd.key, x: tx * TILE + 8, y: ty * TILE + 14 });
+  }
   ENTS.start = { x: cx * TILE, y: cy * TILE + 8 };
   PORTAL = null;
   if (!paint) return;

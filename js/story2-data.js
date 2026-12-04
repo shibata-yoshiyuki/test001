@@ -260,8 +260,8 @@ Object.assign(INFO_TEXT, {
   dark: '闇の神殿の封印がとけた！ 地下都市の西のはずれ',
 });
 // 塔・迷宮：bosses = 1階ごとに出るボスの順番（くり返す）、mobs = お供、info = やられると聞ける秘宝の情報、back = 戻る町
-// 塔・迷宮：10階で制覇。ボスは体力少なめで、時間がたつほど怒る（怒りの段階 0〜5）
-const TOWER_TOP = 10;
+// 塔・迷宮：30階で制覇。ボスは体力少なめで、時間がたつほど怒る（怒りの段階 0〜5）
+const TOWER_TOP = 30;
 const RAGE_MAX = 5;
 const rageGap = f => Math.max(12000, 20000 - 900 * (f - 1));   // ms until the next stage of anger (deeper floors: sooner)
 const TOWERS = {
@@ -285,9 +285,9 @@ Object.assign(THEMES, {
 });
 Object.assign(SCENES, {
   // the two staircases beside the castle (only for those who beat the demon lord)
-  sky: { village: true, w: 46, h: 30, seed: 621, theme: 'sky', houses: TOWN_HOUSES, sealHidden: true,
+  sky: { village: true, w: 46, h: 30, seed: 621, theme: 'sky', houses: TOWN_HOUSES, sealHidden: true, boards: [{ t: [12, 2], key: 'sky' }],   // the record sign, by the way to the tower
          doors: [{ t: [4, 9], to: 'k0', name: '雲の階段', look: 'skydown' }] },
-  under: { village: true, w: 46, h: 30, seed: 622, theme: 'undercity', houses: TOWN_HOUSES, sealHidden: true,
+  under: { village: true, w: 46, h: 30, seed: 622, theme: 'undercity', houses: TOWN_HOUSES, sealHidden: true, boards: [{ t: [19, 19], key: 'under' }],
            doors: [{ t: [4, 9], to: 'k0', name: '地上への階段', look: 'underup' }] },
   skyT: { w: 44, h: 34, seed: 8101, oseed: 8102, theme: 'sky', fth: .78, pT: .02, pTl: .01, pR: .03, arriveMsg: '天空の塔だ！ 1階ごとにボスが待っている。どこまでのぼれるか！' },
   underT: { w: 44, h: 34, seed: 8201, oseed: 8202, theme: 'undercity', fth: .78, pT: .02, pTl: .01, pR: .04, arriveMsg: '深淵の迷宮だ！ 1階ごとにボスが待っている。どこまでおりられるか！' },
@@ -299,18 +299,20 @@ SCENES.k0.doors = [{ t: [24, 19], to: 'sky', name: '雲の階段', look: 'sky', 
 // 町の人（after = 塔・迷宮で一度やられて、秘宝のことを聞けるようになってからのセリフ）
 Object.assign(NPC_DEFS, {
   sky: [
+    { k: 'dwarf_m', n: '塔の挑戦者', tx: 13, ty: 3, dyn: () => towerTalk('sky') },   // in front of the record sign
     { k: 'doc', n: '雲の長老', tx: 8, ty: 8, lines: ['魔王がいなくなって、この空の島も目を覚ました。北の天空の塔では、1階ごとに強い番人が待っておる。'],
       afterInfo: 'light', after: ['塔に挑んだか……。その勇気に免じて教えよう。島の東の神殿に、光の秘宝がねむっておる。封印はもうとけたはずじゃ。'] },
-    { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。てっぺんの10階まで行けるかな？'] },
-    { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。', '塔は10階まで。番人は時がたつほど怒り狂う。光の盾と闇の力で、怒りをしずめながら戦うのだ。'] },
+    { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。てっぺんの30階まで行けるかな？'] },
+    { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。', '塔は30階まで。番人は時がたつほど怒り狂う。光の盾と闇の力で、怒りをしずめながら戦うのだ。'] },
     { k: 'elf_m', n: '旅の詩人', tx: 27, ty: 14, lines: ['東の神殿の扉は、ふしぎな光で閉ざされている……長老なら何か知っているかも。'],
       afterInfo: 'light', after: ['東の神殿の扉が開いたそうだ！ 光の秘宝は、仲間の力を引き出すという。'] },
   ],
   under: [
-    { k: 'wizzard_f', n: '地下の賢者', tx: 8, ty: 8, lines: ['ここは忘れられた古代都市。南の深淵の迷宮は地下10階まで、おりるほど強い番人が待っておる。'],
+    { k: 'knight_m', n: '迷宮の挑戦者', tx: 20, ty: 18, dyn: () => towerTalk('under') },   // in front of the record sign
+    { k: 'wizzard_f', n: '地下の賢者', tx: 8, ty: 8, lines: ['ここは忘れられた古代都市。南の深淵の迷宮は地下30階まで、おりるほど強い番人が待っておる。'],
       afterInfo: 'dark', after: ['迷宮に挑んだか……。ならば教えよう。都市の西の神殿に、闇の秘宝がねむっている。封印はもうとけたはずだ。'] },
     { k: 'dwarf_m', n: '鉱夫', tx: 23, ty: 8, lines: ['魔王がいなくなって、地上への階段がまた開いたんだ。ひさしぶりに外の人を見たよ。'] },
-    { k: 'knight_f', n: '迷宮の番兵', tx: 18, ty: 14, lines: ['迷宮でやられても、この都市で目をさます。何度でも挑むがいい。', '迷宮は地下10階まで。番人は時がたつほど怒り狂う。雷で時をかせぎ、闇で怒りをしずめるといい。'] },
+    { k: 'knight_f', n: '迷宮の番兵', tx: 18, ty: 14, lines: ['迷宮でやられても、この都市で目をさます。何度でも挑むがいい。', '迷宮は地下30階まで。番人は時がたつほど怒り狂う。雷で時をかせぎ、闇で怒りをしずめるといい。'] },
     { k: 'elf_f', n: '古代都市の住人', tx: 27, ty: 14, lines: ['西の神殿の扉は、黒い霧で閉ざされているの。賢者さまなら何か知っているかも。'],
       afterInfo: 'dark', after: ['西の神殿の黒い霧が晴れたんだって！ 闇の秘宝は、敵を弱らせる力があるそうよ。'] },
   ],

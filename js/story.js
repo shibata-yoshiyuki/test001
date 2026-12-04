@@ -127,7 +127,7 @@ function stepTower(sc, A, inside, now) {
   if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
   if (A.phase === 'intro' && now >= A.until) {
     const f = A.floor, bt = T.bosses[(f - 1) % T.bosses.length];
-    const mult = (1 + .5 * (inside.length - 1)) * (1 + .12 * (f - 1));    // not so tough... (1st floor 1x, 10th floor about 2x)
+    const mult = (1 + .5 * (inside.length - 1)) * (1 + .1 * (f - 1));     // not so tough... (1st floor 1x, 10th 1.9x, 20th 2.9x, 30th 3.9x)
     const e = spawnEnemy(bt, mult, true, 6, bossSpot());
     if (e) { e.tower = true; e.baseHaste = 1 + .03 * f; e.haste = e.baseHaste; }   // ...but it gets angrier as time goes by
     A.rage = 0; A.rageNext = now + rageGap(f); A.darkCd = 0;
@@ -145,9 +145,31 @@ function stepTower(sc, A, inside, now) {
     if (now >= A.nextMinion) {                                              // its helpers keep coming (more when angry)
       A.nextMinion = now + Math.max(1800, 6000 - A.floor * 250 - A.rage * 600);
       const n = [...enemies.values()].filter(e => e.sc === sc && !e.boss).length;
-      if (n < 2 + inside.length + Math.floor(A.floor / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(A.floor / 5) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .15 * A.floor);
+      const fl = Math.min(A.floor, 18);                                   // (the helpers stop growing in number after 18F)
+      if (n < 2 + inside.length + Math.floor(fl / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(fl / 6) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .1 * A.floor);
     }
   } else if (A.phase === 'clear' && now >= A.until) { A.floor++; A.phase = 'intro'; A.until = now + 1500; }
+}
+// 塔・迷宮の看板の前の挑戦者：あなたの最高到達階（自分の記録）でセリフが変わる
+const RIVAL = {
+  sky:   { me: 'おれ', at: n => n + '階', top: 'てっぺんの30階', best: 15, place: '天空の塔', h: '高さ' },
+  under: { me: 'オレ', at: n => '地下' + n + '階', top: 'いちばん底の地下30階', best: 12, place: '深淵の迷宮', h: '深さ' },
+};
+function towerTalk(key) {
+  const R = RIVAL[key], b = (save.tower && save.tower[key]) | 0, at = R.at;
+  if (b <= 0) return [R.me + 'は' + R.place + 'の' + at(R.best) + 'まで行ったことがあるんだ。あんたはまだ挑んでないのか？', 'この看板には、あんたがどこまで行ったかが書かれるぜ。'];
+  if (b < 5) return [at(b) + 'か。まだまだ入り口だな。' + R.me + 'は' + at(R.best) + 'まで行ったぜ。', 'ボスは時間がたつほど怒る。闇の秘宝で怒りをしずめるのがコツだ。'];
+  if (b < 10) return [at(b) + '！ なかなかやるな。でも' + R.me + 'の' + at(R.best) + 'には、まだ遠いぜ。', '10階ごとに、魔王の影が待っているらしい……光の盾で守りながら戦うんだ。'];
+  if (b < R.best) return [at(b) + 'まで来たか……' + R.me + 'の' + at(R.best) + 'まで、あと' + (R.best - b) + '階じゃないか。', '雷で時間をかせいで、黄昏で怒りを消す。それができれば、もっと行けるはずだ。'];
+  if (b === R.best) return [at(b) + '……' + R.me + 'と同じところまで来たか！ ここから先は、' + R.me + 'も知らない世界だ。'];
+  if (b < 20) return [at(b) + 'だって!? ' + R.me + 'の' + at(R.best) + 'をこえちまったのか……くやしいが、あんたの勝ちだ。', R.me + 'も負けていられない。また挑むとしよう。'];
+  if (b < TOWER_TOP) return [at(b) + '……' + R.me + 'にはもう想像もつかない' + R.h + 'だ。', R.top + 'には、魔王の力を持つ番人がいるらしい。あと' + (TOWER_TOP - b) + '階だ！'];
+  return [R.top + 'を制覇したって!? あんたは' + R.place + 'の伝説だ！', '看板にも「制覇」と刻まれているぜ。' + R.me + 'も、いつかきっと……！'];
+}
+// 看板を「しらべる」
+function readBoard(bd) {
+  const R = RIVAL[bd.key], b = (save.tower && save.tower[bd.key]) | 0;
+  say([{ n: '', t: '「' + R.place + '　' + (b >= TOWER_TOP ? '制覇！（' + R.at(TOWER_TOP) + '）' : b > 0 ? '最高到達 ' + R.at(b) : 'まだ記録がない') + '」と書かれている。' }]);
 }
 // 親：塔のボスの怒りの段階を変える（上がると速くなる。3段目から攻撃が2ダメージ、5段目は大暴れ）
 function setRage(sc, A, boss, lv, now, why) {
@@ -463,12 +485,14 @@ function doInteract() {
          { n: '', t: '階段をおりていく！' }], () => goTo(d.to, curScene));
     return;
   }
+  if (talkTo && talkTo.board) { readBoard(talkTo.board); return; }
   if (talkTo === 'king') {
     say(kingLines(prog()));
     if (!save.talked) { save.talked = true; writeSave(); }
   } else {
     const who = talkTo;
-    const lines = who.attack && !hasCh(prog(), 1) ? who.attack   // the castle under attack: other words
+    const lines = who.dyn ? who.dyn()                                                          // words that follow your record (the tower challengers)
+      : who.attack && !hasCh(prog(), 1) ? who.attack   // the castle under attack: other words
       : who.after && infoKnown(who.afterInfo) ? who.after : who.lines;                       // after the tower: where the treasure is
     say(lines.map(t => ({ n: who.n, t })), who.info ? () => learnInfo(who.info) : null);
   }

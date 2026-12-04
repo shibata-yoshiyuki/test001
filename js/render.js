@@ -248,6 +248,20 @@ function drawShrine(d, now) {
   if (talkTo && talkTo.door === d) { const b = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 46 - b, 3, 6); ctx.fillRect(x - 1, y - 38 - b, 3, 2); }
   ctx.restore();
 }
+// 塔・迷宮の記録の看板（自分の最高到達階を書く。制覇なら金色）
+function drawRecordBoard(bd, now) {
+  const x = Math.round(bd.x), y = Math.round(bd.y), b = (save.tower && save.tower[bd.key]) | 0, top = b >= TOWER_TOP;
+  ctx.save();
+  ctx.fillStyle = '#5a3d22'; ctx.fillRect(x - 12, y - 8, 3, 9); ctx.fillRect(x + 9, y - 8, 3, 9);                  // legs
+  ctx.fillStyle = top ? '#d7a945' : '#7a5530'; ctx.fillRect(x - 16, y - 30, 32, 23);                             // the board
+  ctx.fillStyle = top ? '#fff1b8' : '#e9d3a5'; ctx.fillRect(x - 14, y - 28, 28, 19);
+  ctx.fillStyle = '#3a2412'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '700 6px sans-serif'; ctx.fillText(bd.key === 'sky' ? '天空の塔' : '深淵の迷宮', x, y - 24);
+  ctx.font = '700 8px sans-serif'; ctx.fillText(top ? '制覇！' : b > 0 ? (bd.key === 'sky' ? '' : 'B') + b + 'F' : '―', x, y - 15);
+  if (top) { ctx.globalAlpha = .5 + .4 * Math.sin(now / 300); ctx.fillStyle = '#fff'; ctx.fillRect(x + 11, y - 29, 2, 2); ctx.fillRect(x - 13, y - 12, 2, 2); }
+  ctx.restore();
+  if (talkTo && talkTo.board === bd) { const k = (now / 300 | 0) % 2; ctx.fillStyle = '#fff'; ctx.fillRect(x - 1, y - 42 - k, 3, 6); ctx.fillRect(x - 1, y - 34 - k, 3, 2); }
+}
 // お城の王家の間への扉（壁の中。魔王を倒すまでは鎖と錠前がかかっている）
 function drawRoyalDoor(d, now) {
   const x = Math.round(d.x), y = Math.round(d.y), locked = d.lock && !hasCh(prog(), d.lock);
@@ -288,6 +302,7 @@ function drawMinimap(now) {
     m.fillStyle = FIELD_CH[ex.to] && !hasCh(prog(), FIELD_CH[ex.to]) ? '#ff4d5a' : ex.hid ? '#ffe58a' : ex.seal ? '#c9a0ff' : '#ffffff';
     m.fillRect(Math.round((ex.x0 + ex.x1) / 2 * s) - 2, Math.round((ex.y0 + ex.y1) / 2 * s) - 2, 4, 4);
   }
+  for (const bd of BOARDS) { m.fillStyle = '#e9d3a5'; m.fillRect(Math.round(bd.x * s) - 1, Math.round(bd.y * s) - 2, 3, 3); }
   for (const d of DOORS) if (doorOpen(d)) { m.fillStyle = d.shrine ? '#c9a0ff' : '#ffe58a'; m.fillRect(Math.round(d.x * s) - 2, Math.round(d.y * s) - 3, 4, 4); }
   if (KING) { m.fillStyle = '#ffd84a'; m.fillRect(Math.round(KING.x * s) - 1, Math.round(KING.y * s) - 2, 3, 3); }
   m.fillStyle = '#9fd4ff'; for (const n of NPCS) m.fillRect(Math.round(n.x * s) - 1, Math.round(n.y * s) - 1, 2, 2);
@@ -497,6 +512,7 @@ function frame(now) {
       if (KING && Math.hypot(me.x - KING.x, me.y - KING.y) < 36) { interact = 'talk'; talkTo = 'king'; best = 0; }
       for (const n of NPCS) { const d = Math.hypot(me.x - n.x, me.y - n.y); if (d < best) { best = d; interact = 'talk'; talkTo = n; } }
       for (const d of DOORS) if (doorOpen(d) && Math.hypot(me.x - d.x, me.y - d.y) < 34) { interact = 'talk'; talkTo = { door: d }; }
+      for (const bd of BOARDS) { const d = Math.hypot(me.x - bd.x, me.y - bd.y); if (d < 30 && d < best) { best = d; interact = 'talk'; talkTo = { board: bd }; } }   // a record sign (or the person nearer to you)
     }
     const atStand = mode === 'story' && !!me.relic && nearStand();     // a shrine's stands in a town: a charged attack is allowed here
     const inTown = mode === 'story' && safePlace() && !atStand;
@@ -506,7 +522,7 @@ function frame(now) {
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
-      else if (talkTo && talkTo.door) { $('atk-name').textContent = 'しらべる'; $('atk-ammo').textContent = ''; }
+      else if (talkTo && (talkTo.door || talkTo.board)) { $('atk-name').textContent = 'しらべる'; $('atk-ammo').textContent = ''; }
       else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
@@ -731,6 +747,7 @@ function frame(now) {
     for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
     for (const s of SWITCHES) drawables.push({ y: s.y, draw: () => drawSwitch(s, now) });
     if (REWARD) drawables.push({ y: REWARD.y, draw: () => drawReward(REWARD, now) });
+    for (const bd of BOARDS) drawables.push({ y: bd.y, draw: () => drawRecordBoard(bd, now) });
     for (const d of DOORS) if (doorOpen(d)) drawables.push({ y: d.y, draw: () => d.shrine ? drawShrine(d, now) : d.look === 'royal' ? drawRoyalDoor(d, now) : d.look ? drawStairs(d, now) : drawTower(d, now) });
     for (const n of NPCS) drawables.push({ y: n.y, draw: () => {
       const im = NPC_IMGS[n.k]; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(n.x - 6, n.y - 1, 12, 2);
