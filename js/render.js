@@ -337,22 +337,22 @@ function drawEnemy(e, x, y, now) {
   const T = ENEMY_TYPES[e.type], im = ENEMY_IMGS[e.type], D = eDims(e), sc = D.sc;
   const act = e.act || 0;
   // a leaping slime is drawn higher than its shadow
-  const lift = e.boss && T.key === 'swampy' && act === 2 ? Math.round(Math.sin(Math.min(1, e.jp || 0) * Math.PI) * 46)
+  const lift = e.boss && (T.key === 'swampy' || T.key === 'bogfrog') && act === 2 ? Math.round(Math.sin(Math.min(1, e.jp || 0) * Math.PI) * 46)
     : T.fly ? Math.round((e.boss ? 10 : 6) + Math.sin(now / 260 + e.id) * 2) : 0;   // flying monsters float above their shadow
   if (e.under) {                                   // 地中の亡者 under the ground: just a mound of earth moving along
-    const wob = Math.sin(now / 90 + e.id) * 1.5;
-    ctx.fillStyle = '#5a4028'; ctx.beginPath(); ctx.ellipse(x, y - 2, 9 + wob, 4, 0, 0, Math.PI * 2); ctx.fill();
+    const wob = Math.sin(now / 90 + e.id) * 1.5, big = e.boss ? 2.4 : 1;   // (地底の大ミミズ: a big one)
+    ctx.fillStyle = '#5a4028'; ctx.beginPath(); ctx.ellipse(x, y - 2, (9 + wob) * big, 4 * big, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#7a5a3a'; ctx.fillRect(Math.round(x - 4 + wob), Math.round(y - 5), 3, 2); ctx.fillRect(Math.round(x + 2 - wob), Math.round(y - 4), 2, 2);
     return;
   }
   const w = T.fw * sc, h = T.fh * sc, dx = Math.round(x - w / 2), dy = Math.round(y - h) - lift;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(Math.round(x - D.hw), Math.round(y) - 1, Math.round(D.hw * 2), 2);
   if (e.boss) {
-    if ((T.key === 'goblin' || T.key === 'roc' || T.key === 'seraph') && act === 1) {       // dash warning line
+    if ((T.key === 'goblin' || T.key === 'roc' || T.key === 'seraph' || T.key === 'skyknight' || T.key === 'wyvern') && act === 1) {       // dash warning line
       ctx.save(); ctx.globalAlpha = .35 + .35 * ((now / 80 | 0) % 2); ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + Math.cos(e.ang) * 150, y - 8 + Math.sin(e.ang) * 150); ctx.stroke(); ctx.restore();
     }
-    if (T.key === 'swampy' && (act === 1 || act === 2)) {   // landing marker
+    if ((T.key === 'swampy' || T.key === 'bogfrog') && (act === 1 || act === 2)) {   // landing marker
       ctx.save(); ctx.strokeStyle = 'rgba(255, 80, 80, .7)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(e.jx1 || x, e.jy1 || y, 30, 18, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
@@ -620,7 +620,7 @@ function frame(now) {
       ctx.fillRect(sx - 2, sy - 14, 5, 5);
       ctx.fillStyle = '#fff'; ctx.fillRect(sx - 1, sy - 13, 3, 3);
     }
-    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850, equip: 800, pillar: 700, vortex: 2000, hands: 650 };
+    const FX_MS = { mark: 1200, tmark: 1100, zapring: 380, combo: 750, chain: 550, shieldbreak: 600, blast: 420, aheal: 850, equip: 800, pillar: 700, vortex: 2000, hands: 650, tentacle: 700 };
     bossFx = bossFx.filter(b => now - b.t < (FX_MS[b.k] || 450));
     for (const b of bossFx) {
       if (b.k === 'mark') {                       // a torch / a bolt / a tide is about to land here
@@ -654,6 +654,15 @@ function frame(now) {
         const p = (now - b.t) / 750, col = (COMBOS[b.c] || {}).col || '255,255,255', rr = b.r * (.3 + .7 * p);
         ctx.save(); ctx.globalAlpha = (1 - p) * .35; ctx.fillStyle = 'rgb(' + col + ')'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1 - p; ctx.strokeStyle = 'rgb(' + col + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(b.x, b.y - 6, rr, rr * .7, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore(); continue;
+      }
+      if (b.k === 'tentacle') {                   // 深淵の主: dark tentacles burst up and sway
+        const p = (now - b.t) / 700, up = Math.sin(Math.min(1, p * 1.5) * Math.PI / 2) * 30;
+        ctx.save(); ctx.globalAlpha = 1 - p * p;
+        ctx.fillStyle = '#2a1238'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+        for (const [ox, h] of [[-9, .7], [0, 1], [9, .8]]) {
+          for (let k = 0; k < 6; k++) { const yy = b.y - up * h * k / 6, xx = b.x + ox + Math.sin(now / 90 + k + ox) * (k / 2); ctx.fillStyle = k % 2 ? '#7a46a8' : '#5a2a80'; ctx.fillRect(Math.round(xx - 3 + k / 3), Math.round(yy - up * h / 6), Math.round(6 - k * .7), Math.ceil(up * h / 6) + 1); }
+        }
         ctx.restore(); continue;
       }
       if (b.k === 'hands') {                      // 深淵: pale hands burst up out of the ground

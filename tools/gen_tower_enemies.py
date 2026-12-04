@@ -181,10 +181,128 @@ def zombie_king(d, f):
     px(d, [(29, 15), (29, 18), (2, 15 + step), (2, 18 + step)], (230, 230, 230))
     d.rectangle([11, 27, 15, 34 + step], fill=(60, 50, 50), outline=OUT); d.rectangle([17, 27, 21, 34 - step], fill=(60, 50, 50), outline=OUT)
 
+# ---------------- 新しいボス（32x36。ゲームでは2倍で描く） ----------------
+# 雷雲の王（天空12F）：黒い雷雲に怒った目、下に稲妻
+def stormcloud(d, f):
+    w = [0, 1, 0, -1][f]
+    C, S, D = (96, 100, 124), (60, 62, 84), (130, 134, 160)
+    for box in ([1, 8 + w, 16, 24], [8, 2, 25, 20 - w], [17, 8 - w, 31, 24], [4, 12, 28, 27]):
+        d.ellipse(box, fill=C, outline=S)
+    d.ellipse([10, 5, 18, 11], fill=D)
+    d.polygon([(10, 14), (14, 16), (10, 17)], fill=(255, 230, 90)); d.polygon([(22, 14), (18, 16), (22, 17)], fill=(255, 230, 90))   # angry eyes
+    d.line([(12, 21), (20, 21)], fill=S)
+    if f in (1, 3):                                                             # lightning below
+        d.line([(9, 27), (7, 31), (10, 31), (8, 35)], fill=(255, 240, 120), width=1)
+        d.line([(23, 27), (25, 30), (22, 31), (24, 35)], fill=(255, 240, 120), width=1)
+    px(d, [(6, 30 + f % 2), (16, 31 - f % 2), (27, 30 + f % 2)], (120, 170, 240))  # rain
+
+# 天空の騎士（天空18F）：銀のよろい・白い羽・青いマント・光の槍
+def skyknight(d, f):
+    b = [0, -1, -2, -1][f]; w = [0, 3, 5, 2][f]
+    W1, W2, SIL, SILD = (240, 246, 255), (170, 190, 230), (200, 208, 222), (120, 130, 150)
+    for side in (-1, 1):
+        d.polygon([(16 + side * 4, 12 + b), (16 + side * 15, 3 + b + w), (16 + side * 15, 12 + b + w), (16 + side * 7, 19 + b)], fill=W1, outline=W2)
+    d.polygon([(10, 13 + b), (22, 13 + b), (25, 33 + b), (7, 33 + b)], fill=(60, 110, 200), outline=(30, 60, 120))   # cape
+    d.rectangle([11, 3 + b, 20, 11 + b], fill=SIL, outline=SILD)                 # helmet
+    d.rectangle([13, 6 + b, 19, 7 + b], fill=(40, 44, 60))                       # visor
+    d.polygon([(15, 3 + b), (17, 0 + b), (18, 3 + b)], fill=(240, 200, 80))      # plume
+    d.rectangle([11, 12 + b, 20, 24 + b], fill=SIL, outline=SILD)                # armor
+    d.line([(15, 13 + b), (15, 23 + b)], fill=(240, 246, 255))
+    d.rectangle([12, 25 + b, 14, 33 + b], fill=SILD); d.rectangle([17, 25 + b, 19, 33 + b], fill=SILD)
+    d.line([(25, 2 + b), (25, 30 + b)], fill=(255, 250, 200)); d.polygon([(23, 4 + b), (25, 0 + b), (27, 4 + b)], fill=(255, 236, 140))   # lance
+
+# 風の竜（天空24F）：緑の竜、羽ばたく
+def wyvern(d, f):
+    w = [-5, -1, 4, -1][f]; b = [0, 1, 2, 1][f]
+    G, GD, GL = (70, 160, 120), (36, 100, 74), (160, 220, 170)
+    d.polygon([(4, 24 + b), (0, 30 + b), (8, 27 + b)], fill=GD, outline=OUT)                 # tail
+    d.polygon([(12, 16 + b), (2, 4 + b + w), (6, 18 + b)], fill=GD, outline=OUT)             # back wing
+    d.ellipse([5, 15 + b, 24, 30 + b], fill=G, outline=OUT)                                   # body
+    d.ellipse([9, 22 + b, 21, 29 + b], fill=GL)
+    d.polygon([(19, 18 + b), (24, 8 + b), (28, 10 + b), (23, 20 + b)], fill=G, outline=OUT)  # neck
+    d.ellipse([22, 4 + b, 31, 12 + b], fill=G, outline=OUT)                                   # head
+    d.polygon([(25, 4 + b), (24, 0 + b), (27, 4 + b)], fill=GL)                               # horn
+    px(d, [(28, 7 + b)], (255, 220, 60)); d.line([(28, 10 + b), (31, 10 + b)], fill=OUT)
+    d.polygon([(14, 16 + b), (22, 2 + b + w), (26, 6 + b + w), (18, 19 + b)], fill=G, outline=OUT)   # front wing
+    d.rectangle([9, 30 + b, 11, 34], fill=GD); d.rectangle([17, 30 + b, 19, 34], fill=GD)
+
+# 光の竜王（天空30F・最後のボス）：金と白の大きな竜、光の輪
+def dragon_light(d, f):
+    w = [-4, 0, 4, 0][f]; b = [0, 1, 2, 1][f]
+    G, GD, GL = (250, 222, 120), (200, 160, 60), (255, 250, 220)
+    d.ellipse([3, 0, 29, 6], outline=(255, 240, 160))                                         # halo of light
+    for side in (-1, 1):
+        d.polygon([(16 + side * 4, 16 + b), (16 + side * 16, 4 + b + w), (16 + side * 15, 18 + b + w), (16 + side * 8, 22 + b)], fill=GL, outline=GD)
+    d.ellipse([8, 15 + b, 24, 33], fill=G, outline=GD)
+    d.ellipse([11, 21 + b, 21, 31], fill=GL)
+    d.rectangle([13, 9 + b, 19, 17 + b], fill=G, outline=GD)                                   # neck
+    d.ellipse([10, 3 + b, 22, 12 + b], fill=G, outline=GD)                                     # head
+    d.polygon([(11, 4 + b), (8, 0 + b), (13, 4 + b)], fill=GL); d.polygon([(21, 4 + b), (24, 0 + b), (19, 4 + b)], fill=GL)   # horns
+    px(d, [(13, 7 + b), (19, 7 + b)], (90, 160, 255)); d.line([(14, 10 + b), (18, 10 + b)], fill=GD)
+    d.rectangle([10, 32, 13, 35], fill=GD); d.rectangle([19, 32, 22, 35], fill=GD)
+
+# 地底の大ミミズ（深淵12F）：土から体を出した、口に牙のある大ミミズ
+def sandworm(d, f):
+    sw = [0, 1, 0, -1][f]
+    P, PD, PL = (190, 120, 120), (130, 74, 80), (226, 160, 150)
+    d.ellipse([0, 28, 31, 35], fill=(96, 70, 48), outline=(60, 42, 28))                       # dirt hole
+    for i, y in enumerate(range(26, 6, -5)):                                                  # segments
+        x = 9 + sw * (i % 2) * 2
+        d.ellipse([x, y - 6, x + 14, y + 2], fill=P if i % 2 else PL, outline=PD)
+    d.ellipse([7 + sw, 0, 25 + sw, 12], fill=P, outline=PD)                                    # head
+    d.ellipse([11 + sw, 3, 21 + sw, 10], fill=(60, 20, 30))                                    # mouth
+    for x in range(12, 21, 2): px(d, [(x + sw, 4), (x + sw, 9)], (245, 240, 220))             # teeth
+
+# 沼の大ガエル（深淵18F）：大きな暗い緑のカエル、黄色い目
+def bogfrog(d, f):
+    sq = [0, 1, 0, -1][f]
+    G, GD, GL = (70, 110, 60), (40, 70, 36), (140, 170, 100)
+    d.ellipse([2, 12 + sq, 30, 34], fill=G, outline=OUT)                                       # body
+    d.ellipse([7, 20 + sq, 25, 33], fill=GL)
+    d.ellipse([4, 6 + sq, 13, 15 + sq], fill=G, outline=OUT); d.ellipse([19, 6 + sq, 28, 15 + sq], fill=G, outline=OUT)   # eye bumps
+    d.ellipse([6, 8 + sq, 11, 13 + sq], fill=(250, 220, 60)); d.ellipse([21, 8 + sq, 26, 13 + sq], fill=(250, 220, 60))
+    d.line([(8, 10 + sq), (9, 11 + sq)], fill=OUT); d.line([(23, 10 + sq), (24, 11 + sq)], fill=OUT)
+    d.line([(8, 19 + sq), (24, 19 + sq)], fill=GD)                                              # mouth
+    for x, y in ((6, 24), (25, 22), (14, 28)): d.ellipse([x, y, x + 3, y + 2], fill=GD)         # warts
+    d.ellipse([0, 29, 9, 35], fill=G, outline=OUT); d.ellipse([23, 29, 32, 35], fill=G, outline=OUT)   # feet
+
+# 骨の竜（深淵24F）：白い骨の竜、目が紫に光る
+def bonedragon(d, f):
+    w = [-4, 0, 4, 0][f]; b = [0, 1, 2, 1][f]
+    B, BD = (232, 226, 206), (150, 140, 120)
+    for side in (-1, 1):                                                                       # wing bones
+        d.line([(16 + side * 4, 16 + b), (16 + side * 15, 4 + b + w)], fill=B, width=2)
+        for t in (5, 10): d.line([(16 + side * (4 + t), 16 + b - t * (12 - w) // 11), (16 + side * (4 + t), 24 + b)], fill=BD)
+    for y in range(16, 32, 3): d.line([(11, y + b), (21, y + b)], fill=B)                      # ribs
+    d.line([(16, 12 + b), (16, 33)], fill=B, width=2)                                          # spine
+    d.polygon([(10, 3 + b), (22, 3 + b), (31, 7 + b), (31, 10 + b), (22, 12 + b), (10, 11 + b)], fill=B, outline=BD)   # a long dragon skull
+    d.polygon([(12, 3 + b), (9, 0 + b), (14, 3 + b)], fill=BD); d.polygon([(18, 3 + b), (17, 0 + b), (20, 3 + b)], fill=BD)   # horns
+    d.ellipse([15, 4 + b, 19, 8 + b], fill=(40, 20, 50)); px(d, [(17, 6 + b)], (200, 120, 255))
+    d.line([(21, 10 + b), (30, 10 + b)], fill=BD)
+    for x in range(22, 31, 2): px(d, [(x, 11 + b)], (250, 248, 240))                           # teeth
+    d.line([(16, 32), (10, 34), (4, 31), (1, 27)], fill=B, width=2)                               # tail bones
+    d.line([(14, 32), (12, 35)], fill=B); d.line([(19, 32), (21, 35)], fill=B)
+
+# 深淵の主（深淵30F・最後のボス）：闇のかたまりに大きな目ひとつ、うねる触手
+def abyss_lord(d, f):
+    wv = [0, 1, 2, 1][f]
+    P, PD, PL = (70, 34, 96), (40, 16, 58), (120, 70, 160)
+    for i, x in enumerate((3, 9, 23, 29)):                                                      # tentacles
+        o = (wv + i) % 3 - 1
+        d.line([(x, 20), (x + o * 2, 27), (x - o, 35)], fill=PL if i % 2 else P, width=3)
+    d.ellipse([3, 4, 29, 30], fill=P, outline=PD)
+    d.ellipse([7, 7, 25, 22], fill=(40, 16, 58))
+    d.ellipse([9, 9, 23, 20], fill=(240, 230, 220), outline=(120, 40, 60))                       # the eye
+    d.ellipse([13 + wv - 1, 11, 19 + wv - 1, 18], fill=(200, 30, 60))
+    d.ellipse([15 + wv - 1, 13, 17 + wv - 1, 16], fill=(20, 0, 10))
+    for x, y in ((6, 6), (25, 8), (5, 24), (27, 25)): px(d, [(x, y)], PL)
+
 SPR = {'angel': (16, 23, angel), 'skybird': (16, 16, skybird), 'cloudling': (16, 16, cloudling), 'pixie': (16, 16, pixie),
        'archangel': (32, 36, archangel), 'seraph': (32, 36, seraph),
        'zombie': (16, 23, zombie), 'mudslime': (16, 16, mudslime), 'mudlet': (16, 16, mudslime), 'burrower': (16, 16, burrower), 'bat': (16, 16, bat),
-       'mudgolem': (32, 36, mudgolem), 'zombie_king': (32, 36, zombie_king)}
+       'mudgolem': (32, 36, mudgolem), 'zombie_king': (32, 36, zombie_king),
+       'stormcloud': (32, 36, stormcloud), 'skyknight': (32, 36, skyknight), 'wyvern': (32, 36, wyvern), 'dragon_light': (32, 36, dragon_light),
+       'sandworm': (32, 36, sandworm), 'bogfrog': (32, 36, bogfrog), 'bonedragon': (32, 36, bonedragon), 'abyss_lord': (32, 36, abyss_lord)}
 for k, (w, h, fn) in SPR.items():
     sheet(w, h, fn).save(f'{A}/{k}.png')
 print('ok', len(SPR))

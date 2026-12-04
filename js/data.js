@@ -97,6 +97,15 @@ const ENEMY_TYPES = [
   { key: 'bat',         name: 'コウモリ',     hp: 1,  spd: 62, fw: 16, fh: 16, sc: 1, hw: 6,  hh: 9,  fly: true, ai: 'flutter' },       // 29: fast and erratic
   { key: 'mudgolem',    name: '泥の巨人',     hp: 16, spd: 16, fw: 32, fh: 36, sc: 1, hw: 10, hh: 26, mid: true, ai: 'mudgolem' },       // 30: slams, makes mud slimes
   { key: 'zombie_king', name: '屍の大王',     hp: 50, spd: 18, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },                      // 31: boss of 深淵の迷宮 地下27F
+  // 塔と迷宮の新しいボス（2026-12-04）
+  { key: 'stormcloud',  name: '雷雲の王',     hp: 50, spd: 24, fw: 32, fh: 36, sc: 2, hw: 22, hh: 50, fly: true, boss: true },   // 32: 天空 12F
+  { key: 'skyknight',   name: '天空の騎士',   hp: 50, spd: 28, fw: 32, fh: 36, sc: 2, hw: 18, hh: 54, fly: true, boss: true },   // 33: 天空 18F
+  { key: 'wyvern',      name: '風の竜',       hp: 50, spd: 30, fw: 32, fh: 36, sc: 2, hw: 22, hh: 52, fly: true, boss: true },   // 34: 天空 24F
+  { key: 'dragon_light', name: '光の竜王',    hp: 60, spd: 24, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, fly: true, boss: true },   // 35: 天空 30F (the last)
+  { key: 'sandworm',    name: '地底の大ミミズ', hp: 50, spd: 60, fw: 32, fh: 36, sc: 2, hw: 18, hh: 52, boss: true },             // 36: 深淵 12F
+  { key: 'bogfrog',     name: '沼の大ガエル', hp: 50, spd: 18, fw: 32, fh: 36, sc: 2, hw: 24, hh: 48, boss: true },               // 37: 深淵 18F
+  { key: 'bonedragon',  name: '骨の竜',       hp: 50, spd: 22, fw: 32, fh: 36, sc: 2, hw: 22, hh: 52, boss: true },               // 38: 深淵 24F
+  { key: 'abyss_lord',  name: '深淵の主',     hp: 60, spd: 20, fw: 32, fh: 36, sc: 2, hw: 22, hh: 54, fly: true, boss: true },   // 39: 深淵 30F (the last)
 ];
 const ENEMY_IMGS = ENEMY_TYPES.map(t => { const im = new Image(); im.src = 'assets/enemies/' + t.key + '.png'; return im; });
 const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
@@ -108,6 +117,7 @@ BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
 BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
 BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42; BOSS_NAMES[16] = '魔王'; BOSS_HP[16] = 50; BOSS_NAMES[17] = '光の守護者'; BOSS_HP[17] = 60; BOSS_NAMES[18] = '闇の守護者'; BOSS_HP[18] = 60;
 BOSS_NAMES[24] = '熾天使'; BOSS_HP[24] = 50; BOSS_NAMES[31] = '屍の大王'; BOSS_HP[31] = 50;
+[[32, '雷雲の王'], [33, '天空の騎士'], [34, '風の竜'], [35, '光の竜王'], [36, '地底の大ミミズ'], [37, '沼の大ガエル'], [38, '骨の竜'], [39, '深淵の主']].forEach(([t, n]) => { BOSS_NAMES[t] = n; BOSS_HP[t] = 50; });
 const WAVE_BOSS = [0, 1, 2, 4];   // wave 1..4 -> enemy type (wave 4 = 魔王, the last boss)
 // 協力モード：WAVEごとのボスの種類
 function bossTypeFor(w) { return WAVE_BOSS[(w - 1) % WAVE_BOSS.length]; }

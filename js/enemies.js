@@ -296,6 +296,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     }
     return { vx: ux, vy: uy, spd: rage ? 28 : 20 };
   }
+  if (TOWER_BOSS_STEP[T.key]) return TOWER_BOSS_STEP[T.key](e, T, dt, now, tgt, best, ux, uy, ps, rage);   // the towers' own bosses (below)
   if (T.key === 'seraph') {                      // 熾天使 (天空の塔 27F): pillars of light where you stand, a spiral of feathers, a warned dive
     if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
     stepBombs(e, ps, now);
@@ -518,6 +519,175 @@ function aiStep(e, T, dt, now, tgt, best, ux, uy, ps) {
   }
   return { vx: ux, vy: uy, spd: T.spd };
 }
+// ---- 塔と迷宮の新しいボス（12・18・24・30階） ----------------------------
+// the last bosses: a barrier at 1/2 and 1/5 that only charged attacks (and combos) break, like 魔王
+function lastBarrier(e, ps) {
+  for (const [k, lim] of [[0, .5], [1, .2]]) if ((e.shields | 0) <= k && e.hp <= e.maxHp * lim) {
+    e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.cd = Math.min(e.cd, .8); sendBossFx('shield', e.x, e.y);
+    if (k === 0 && !e.rage) { e.rage = true; sendBossFx('rage', e.x, e.y); }
+  }
+}
+const nearPlayers = (ps, n, spread) => { const out = []; for (const p of ps) for (let i = 0; i < n; i++) out.push({ x: p.x + (i ? (Math.random() - .5) * spread : 0), y: p.y + (i ? (Math.random() - .5) * spread * .7 : 0) }); return out; };
+function warnBombs(e, spots, delay, k, r, step) {   // red marks first, then the blow
+  e.bombs = e.bombs || [];
+  spots.forEach((s, i) => { e.bombs.push({ x: s.x, y: s.y, t: performance.now() + delay + i * (step || 0), k, r }); sendBossFx(k === 'zap' ? 'tmark' : 'mark', s.x, s.y); });
+}
+function riseAt(e, type, n, cap) {                  // helpers rise out of the ground (or come down from the sky) near the players
+  const have = [...enemies.values()].filter(o => o.sc === SC && !o.boss).length;
+  for (let i = 0; i < n && have + i < cap; i++) {
+    const p = pickOne(alivePlayers()); if (!p) return;
+    const a = Math.random() * Math.PI * 2, x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 50;
+    if (!ENEMY_TYPES[type].fly && !canStandE(x, y, 5)) continue;
+    sendBossFx('mark', x, y);
+    later(900, () => { if (!enemies.has(e.id)) return; const m = spawnEnemy(type, 1 + .05 * (e.lv || 1), false, e.lv, { x, y }); if (m) sendBossFx(ENEMY_TYPES[type].fly ? 'tele' : 'hands', x, y); });
+  }
+}
+function stream(e, n, gapMs, aim, spread, spd, rng) {   // a breath: many shots one after another (aim: angle; spread: how much it sways)
+  for (let i = 0; i < n; i++) later(i * gapMs, () => { if (!enemies.has(e.id)) return; const a = aim + (spread ? (i / (n - 1) - .5) * spread * 2 : (Math.random() - .5) * .3); enemyShot(e, Math.cos(a), Math.sin(a), spd, rng); });
+}
+const hover = (best, ux, uy, lo, hi, sp) => best < lo ? { vx: -ux, vy: -uy, spd: sp } : best > hi ? { vx: ux, vy: uy, spd: sp } : { vx: -uy * .6, vy: ux * .6, spd: sp * .7 };
+// a dive with a red warning line (act 1 → 2 → 3), shared by the flying bosses
+function diveStep(e, spd) {
+  if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .6; } return { stop: true }; }
+  if (e.act === 2) { if (e.stT <= 0) { e.act = 3; e.stT = .5; } return { vx: e.dux, vy: e.duy, spd, noDetour: true, dash: true }; }
+  if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+  return null;
+}
+const startDive = (e, ux, uy, t) => { e.act = 1; e.stT = t || .7; e.dux = ux; e.duy = uy; e.ang = Math.atan2(uy, ux); };
+const TOWER_BOSS_STEP = {
+  // 雷雲の王（天空12F）：みんなの足もとに雷、嵐の雨つぶ、雲の精をよぶ
+  stormcloud(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    stepBombs(e, ps, now);
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.7 : 2.4; e.pat = ((e.pat || 0) + 1) % 3;
+      if (e.pat === 0) warnBombs(e, nearPlayers(ps, rage ? 3 : 2, 80), 1000, 'zap', 24, 150);
+      else if (e.pat === 1) { ringShots(e, rage ? 14 : 10, 55, Math.random()); later(400, () => enemies.has(e.id) && ringShots(e, rage ? 14 : 10, 70, .5)); }
+      else riseAt(e, 21, rage ? 3 : 2, 6);
+    }
+    return { vx: ux, vy: uy, spd: best > 50 ? T.spd : 0 };   // drifts right over you
+  },
+  // 天空の騎士（天空18F）：3回つづけて突進、剣の風、羽ばたき
+  skyknight(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    if (e.act === 3 && e.stT <= 0 && (e.dives | 0) > 0 && tgt) { e.dives--; startDive(e, ux, uy, .35); }   // the next charge right away
+    const d = diveStep(e, 240); if (d) return d;
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.7 : 2.5; e.pat = ((e.pat || 0) + 1) % 3;
+      const b = Math.atan2(uy, ux);
+      if (e.pat === 0) { e.dives = rage ? 2 : 1; startDive(e, ux, uy, .65); }                 // charge, then once or twice more
+      else if (e.pat === 1) { for (const da of [-.3, 0, .3]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 175, 260); later(350, () => { if (enemies.has(e.id)) for (const da of [-.15, .15]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 175, 260); }); }
+      else { sendBossFx('gust', e.x, e.y); ringShots(e, rage ? 14 : 10, 80); }
+    }
+    return hover(best, ux, uy, 80, 130, T.spd);
+  },
+  // 風の竜（天空24F）：炎の息（ふきつける）、急降下、火の玉
+  wyvern(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    stepBombs(e, ps, now);
+    const d = diveStep(e, 230); if (d) return d;
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.8 : 2.6; e.pat = ((e.pat || 0) + 1) % 3;
+      if (e.pat === 0) { e.act = 3; e.stT = 1.1; stream(e, rage ? 14 : 10, 90, Math.atan2(uy, ux), 0, 150, 220); }   // breath (stands still while breathing)
+      else if (e.pat === 1) startDive(e, ux, uy, .75);
+      else warnBombs(e, nearPlayers(ps, rage ? 3 : 2, 90), 1100, 'boom', 26, 120);   // fireballs
+    }
+    return hover(best, ux, uy, 90, 140, T.spd);
+  },
+  // 光の竜王（天空30F・最後）：光の息を左右にはらう、光の柱、天使兵をよぶ、光の輪。体力1/2と1/5でバリア
+  dragon_light(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    lastBarrier(e, ps); stepBombs(e, ps, now);
+    if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.6 : 2.3; e.pat = ((e.pat || 0) + 1) % 4;
+      if (e.pat === 0) { e.act = 3; e.stT = 1.4; stream(e, rage ? 18 : 13, 80, Math.atan2(uy, ux), .8, 140, 260); }   // a sweeping breath of light
+      else if (e.pat === 1) warnBombs(e, nearPlayers(ps, rage ? 3 : 2, 90), 1100, 'pillar', 26, 100);
+      else if (e.pat === 2) riseAt(e, 19, rage ? 3 : 2, 7);
+      else { ringShots(e, rage ? 18 : 14, 85); later(300, () => enemies.has(e.id) && ringShots(e, rage ? 18 : 14, 85, .5)); }
+    }
+    return hover(best, ux, uy, 90, 150, T.spd);
+  },
+  // 地底の大ミミズ（深淵12F）：土の中を進む（攻撃が当たらない）→ 足もとから飛び出す → 地上で岩をはく → またもぐる
+  sandworm(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    stepBombs(e, ps, now);
+    if (e.ph === undefined) { e.ph = 2; e.stT = 2; }
+    if (e.ph === 0) {                                // under the ground
+      if (best < 16 || e.stT <= 0) { e.ph = 1; e.stT = .9; sendBossFx('mark', e.x, e.y); }
+      return { vx: ux, vy: uy, spd: rage ? 75 : 60, noContact: true };
+    }
+    if (e.ph === 1) {                                // about to burst up
+      if (e.stT <= 0) {
+        e.ph = 2; e.under = false; e.stT = rage ? 3 : 3.6; sendBossFx('quake', e.x, e.y); sendBossFx('hands', e.x, e.y);
+        for (const p of ps) if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.4) < 38) damagePlayer(p.slot, p.x - e.x, p.y - e.y, 0, '', now);
+        ringShots(e, rage ? 14 : 10, 70);
+        e.cd = 1.2;
+      }
+      return { stop: true, noContact: true };
+    }
+    e.cd -= dt;                                       // above the ground: spits rocks, then goes back under
+    if (tgt && e.cd <= 0) { e.cd = 1.4; const b = Math.atan2(uy, ux); for (const da of rage ? [-.5, -.25, 0, .25, .5] : [-.3, 0, .3]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 120, 240); }
+    if (e.stT <= 0) { e.ph = 0; e.under = true; e.stT = rage ? 2.2 : 3; }
+    return { stop: true };
+  },
+  // 沼の大ガエル（深淵18F）：大ジャンプ（着地の印）、舌（すばやい弾が3つ）、泥はき＋泥のスライム
+  bogfrog(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    if (e.act === 2) {
+      e.jp = Math.min(1, e.jp + dt / .85);
+      e.x = e.jx0 + (e.jx1 - e.jx0) * e.jp; e.y = e.jy0 + (e.jy1 - e.jy0) * e.jp;
+      if (e.jp >= 1) {
+        e.act = 3; e.stT = .7; sendBossFx('quake', e.x, e.y);
+        for (const p of ps) if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.4) < 46) damagePlayer(p.slot, p.x - e.x, p.y - e.y, 0, '', now);
+        ringShots(e, rage ? 12 : 8, 60);
+      }
+      return { stop: true, noContact: true };
+    }
+    if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.jp = 0; } return { stop: true }; }
+    if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.7 : 2.4; e.pat = ((e.pat || 0) + 1) % 3;
+      if (e.pat === 0) { const land = standableNear(tgt.x, tgt.y, 12); if (land) { e.act = 1; e.stT = .55; e.jx0 = e.x; e.jy0 = e.y; e.jx1 = land.x; e.jy1 = land.y; } }
+      else if (e.pat === 1) { const b = Math.atan2(uy, ux); e.act = 3; e.stT = .6; stream(e, rage ? 5 : 3, 70, b, 0, 230, 200); }   // the tongue
+      else { const b = Math.atan2(uy, ux); for (const da of [-.35, 0, .35]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 65, 220); riseAt(e, 26, rage ? 2 : 1, 6); }
+    }
+    return { vx: ux, vy: uy, spd: T.spd };
+  },
+  // 骨の竜（深淵24F）：骨の扇、ガイコツをよび起こす、呪いの息（うずをまく）
+  bonedragon(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.7 : 2.4; e.pat = ((e.pat || 0) + 1) % 3;
+      const b = Math.atan2(uy, ux);
+      if (e.pat === 0) for (const da of rage ? [-.6, -.4, -.2, 0, .2, .4, .6] : [-.45, -.22, 0, .22, .45]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 140, 250);
+      else if (e.pat === 1) riseAt(e, 2, rage ? 3 : 2, 7);
+      else { e.act = 3; e.stT = 1.2; for (let i = 0; i < (rage ? 16 : 12); i++) later(i * 75, () => { if (!enemies.has(e.id)) return; const a = i * .55; enemyShot(e, Math.cos(a), Math.sin(a), 90, 230); }); }   // a cursed spiral
+    }
+    return { vx: ux, vy: uy, spd: rage ? 28 : T.spd };
+  },
+  // 深淵の主（深淵30F・最後）：足もとから触手、闇のうず、ゾンビとコウモリをよぶ、近くに現れて闇の輪。体力1/2と1/5でバリア
+  abyss_lord(e, T, dt, now, tgt, best, ux, uy, ps, rage) {
+    lastBarrier(e, ps); stepBombs(e, ps, now);
+    if (e.act === 1) {
+      if (e.stT <= 0) {
+        const p = pickOne(ps);
+        if (p) { const a = Math.random() * Math.PI * 2; sendBossFx('tele', e.x, e.y); e.x = Math.max(30, Math.min(WORLD_W - 30, p.x + Math.cos(a) * 85)); e.y = Math.max(50, Math.min(WORLD_H - 10, p.y + Math.sin(a) * 60)); sendBossFx('tele', e.x, e.y); }
+        e.act = 0; ringShots(e, rage ? 16 : 12, 85);
+      }
+      return { stop: true, noContact: true };
+    }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.6 : 2.3; e.pat = ((e.pat || 0) + 1) % 4;
+      if (e.pat === 0) warnBombs(e, nearPlayers(ps, rage ? 5 : 4, 100), 900, 'tentacle', 22, 110);
+      else if (e.pat === 1) for (let i = 0; i < (rage ? 6 : 4); i++) later(i * 140, () => enemies.has(e.id) && ringShots(e, 8, 80, i * .37));
+      else if (e.pat === 2) { riseAt(e, 25, rage ? 2 : 1, 8); riseAt(e, 29, 2, 8); }
+      else { e.act = 1; e.stT = .6; }
+    }
+    return hover(best, ux, uy, 70, 130, T.spd);
+  },
+};
 // 親：魔物が倒れたとき（ゾンビは起き上がることがある・泥のスライムは2つに分かれる）
 function onEnemyDown(e) {
   const T = ENEMY_TYPES[e.type];
