@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/combat.js — 攻撃・ため攻撃・合体技・弾・ダメージ・落ちている物（ケーキ・メロンソーダ・対戦の秘宝）
 // attacks for every weapon, shots flying, hitting enemies / players, picking things up
-// (loaded 9/14: may use anything from the files loaded before it)
+// (loaded 10/17: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 攻撃 --------------------------------------------------------
@@ -21,6 +21,14 @@ function addShot(d, trusted) {
 // 秘宝が使えるモード（どのモードでも。ストーリーは記録と部屋の共有、協力・対戦は拾った秘宝）
 function relicMode() { return mode === 'pvp' || mode === 'story' || mode === 'coop'; }
 function pickedRelics() { return mode === 'pvp' || mode === 'coop'; }
+// みんな：自分の持っている（拾った）秘宝が変わった（協力・対戦。'prel'）
+function onPickedRelics(d) {
+  if (d.slot !== me.slot) return;
+  me.prel = new Set((d.rs || []).filter(k => RELICS[k]));
+  if (me.relic && !me.prel.has(me.relic)) setRelic('');
+  if (d.re && me.prel.has(d.re) && !me.relic) setRelic(String(d.re));   // came back into the room: the treasure you had on
+  if (mode === 'pvp' && (!d.rs || !d.rs.length)) toast('秘宝を落としてしまった！');
+}
 // 親：その人がその秘宝を持っているか（協力・対戦は拾った秘宝、ストーリーは記録と部屋の共有）
 function hasRelic(st, k) { return !!(st && RELICS[k]) && (pickedRelics() ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
 // 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
@@ -418,7 +426,7 @@ function stepPickups(now) {      // host
           st.prel = st.prel || new Set(); st.prel.add(k);
           pickups.delete(pk.id);
           const m = { t: 'pick', id: pk.id, slot: t.slot, w: pk.w }; broadcast(m); if (SC === curScene) onPick(m);
-          const m2 = { t: 'prel', slot: t.slot, rs: [...st.prel] }; if (!sendTo(t.slot, m2)) onPvpRelics(m2);
+          const m2 = { t: 'prel', slot: t.slot, rs: [...st.prel] }; if (!sendTo(t.slot, m2)) onPickedRelics(m2);
           break;
         }
         if (pk.w === 'food') { if (st.life >= lifeMaxOf(st)) continue; st.life++; }     // full life: leave the cake for someone else

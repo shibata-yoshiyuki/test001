@@ -2,7 +2,7 @@
 // js/story.js — ストーリーの進み方：場所ごとの戦い・会話・移動・案内の矢印
 // what happens in each place (waves / dungeon / boss room / tower), clears and wipe-outs, treasures, combos book,
 // the top chip and banners, dialogs, talking to people, walking between places, the guide arrow
-// (loaded 11/14: may use anything from the files loaded before it)
+// (loaded 13/17: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 場所ごとの進行（親だけが動かす） ----------------------------
@@ -224,72 +224,16 @@ function towerTop(sc, A, inside, now) {
   clearPlace(sc); A.phase = 'idle'; A.visitors = new Set(); A.queue = []; A.rage = 0;
 }
 // 塔・迷宮で1つの階をクリアした（自分のブラウザ：最高記録）
+const towerLabel = k => k === 'under' ? '深淵の迷宮 ' : '天空の塔 ';
 function onTowerFloor(d) {
   const k = d.k === 'under' ? 'under' : 'sky', f = d.f | 0;
-  if (mode === 'coop') {                                          // co-op: its own record (the tower and the labyrinth together)
-    if (d.dbg) { toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！（デバッグ中なので記録には残しません）'); return; }
-    const best = coopBest() < f; if (best) { try { localStorage.setItem(COOP_KEY, String(f)); } catch (e) {} }
-    toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= COOP_TOP ? ' 15階をのりこえた！' : best ? ' 協力の最高記録！' : ''));
-    return;
-  }
+  if (mode === 'coop') { onCoopFloor(k, f, !!d.dbg); return; }    // co-op: its own record (coop.js)
   save.tower = save.tower || {};
   const best = (save.tower[k] | 0) < f; if (best) { save.tower[k] = f; writeSave(); }
-  toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= TOWER_TOP ? ' 制覇！' : best ? ' 最高記録！' : ''));
+  toast(towerLabel(k) + f + '階クリア！' + (f >= TOWER_TOP ? ' 制覇！' : best ? ' 最高記録！' : ''));
 }
-// ---- 協力モード：塔・迷宮チャレンジ（15階） ------------------------
-// 部屋ごとに天空の塔か深淵の迷宮（ランダム）。全員でのぼり、15階のボスをたおすとクリア。全滅すると秘宝もなくなって1階から。
-// 秘宝は拾うもの：ボス（人数が多いと2〜4個）と大きな魔物（25%）が、みんなの持っていないものから落とす。記録はこのブラウザに（ストーリーとは別、塔と迷宮で1つ）
 // 合体技の威力に数える秘宝の数（炎・風・雷・水。ストーリーは記録、協力は拾ったもの）
 function relicPow(st) { return mode === 'coop' ? ['fire', 'wind', 'thunder', 'water'].filter(k => st.prel && st.prel.has(k)).length : relicCount(st.cleared); }
-function stepCoop(now) {               // host, co-op only (SC = coopSc)
-  const sc = coopSc, A = areaOf(sc), inside = [...stats.entries()];
-  if (!inside.length) return;
-  if (A.phase === 'over' || A.phase === 'win') { if (now >= A.until) coopRestart(sc, A, now); return; }
-  if (A.phase === 'idle') { A.startAt = now; A.result = ''; }
-  else if (!inside.some(([, st]) => !st.down)) { clearPlace(sc); A.phase = 'over'; A.until = now + 6000; A.rage = 0; return; }   // everyone is down: wiped out
-  stepTower(sc, A, inside, now);
-}
-function coopWin(A, now) {             // the boss of the 15th floor is down
-  A.phase = 'win'; A.until = now + 15000; A.rage = 0;
-  const secs = Math.round((now - (A.startAt || now)) / 1000);
-  const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + nameOf(st) + ' ' + st.ko + '体');
-  A.result = 'クリアタイム ' + Math.floor(secs / 60) + '分' + String(secs % 60).padStart(2, '0') + '秒 ／ 撃破数 ' + rows.join('・');
-}
-function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, treasures gone, the count of beaten monsters back to 0
-  clearPlace(sc); for (const pk of [...pickups.values()]) if (pk.sc === sc) pickups.delete(pk.id);
-  for (const [sl, st] of stats) {
-    st.ko = 0; st.life = lifeMaxOf(st); st.relic = '';
-    if (st.prel && st.prel.size) { st.prel.clear(); const m = { t: 'prel', slot: sl, rs: [] }; if (!sendTo(sl, m)) onPvpRelics(m); }
-    if (DEBUG.coopRelics) debugGiveRelics(sl);
-  }
-  reviveAll(now);
-  Object.assign(A, { phase: 'idle', floor: 1, rage: 0, bossName: '', left: 0 });
-}
-// 親：デバッグ（debug.html）で「秘宝を全部持って始める」とき、その人に6つ全部わたす
-function debugGiveRelics(sl) {
-  const st = stats.get(sl); if (!st) return;
-  st.prel = new Set(Object.keys(RELICS)); if (!st.relic) st.relic = 'fire';
-  const m = { t: 'prel', slot: sl, rs: [...st.prel], re: st.relic }; if (!sendTo(sl, m)) onPvpRelics(m);
-}
-// 親：協力で秘宝を落とす。だれも持っていない（少ない）ものから、ちがう種類を n 個。手の届く地面に
-function coopDropRelics(e) {
-  const A = areaOf(coopSc); if (e.boss && A.floor >= COOP_TOP) return [];   // the last boss: nothing more to climb
-  const n = e.boss ? Math.min(4, 1 + Math.floor(stats.size / 2)) : Math.random() < .25 ? 1 : 0;
-  const keys = Object.keys(RELICS), got = [];
-  const count = k => [...stats.values()].filter(st => st.prel && st.prel.has(k)).length + [...pickups.values()].filter(p => p.w === 'relic_' + k).length;
-  let at = { x: e.x, y: e.y };
-  if (!canStand(at.x, at.y)) {                                   // a flying boss over a tree or the water: drop it where people can walk
-    let found = null;
-    for (let r = 8; r <= 160 && !found; r += 8) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * .7; if (canStand(x, y)) { found = { x, y }; break; } }
-    const p = alivePlayers()[0]; at = found || (p ? { x: p.x, y: p.y + 10 } : at);
-  }
-  for (let i = 0; i < n; i++) {
-    const left = keys.filter(k => !got.includes(k)), lo = Math.min(...left.map(count)), k = pickOne(left.filter(k => count(k) === lo));
-    got.push(k); dropAt('relic_' + k, at.x + (i - (n - 1) / 2) * 16, at.y + 4);
-  }
-  if (got.length) { const text = (ENEMY_TYPES[e.type].boss ? BOSS_NAMES[e.type] || 'ボス' : ENEMY_TYPES[e.type].name) + 'が' + got.map(k => RELICS[k].name).join('・') + 'を落とした！ 拾うとため攻撃が使える'; for (const [sl] of stats) sendNote(sl, text); }
-  return got;
-}
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
   const fresh = ([, st]) => !hasCh(st.own === undefined ? st.cleared : st.own, ch);   // someone here has not beaten it in their own record
@@ -715,7 +659,7 @@ function onGear(slot, k) {
   syncFromStats();
 }
 
-// ---- 秘宝（新ストーリー） ------------------------------------------
+// ---- 秘宝（持っている秘宝・付けかえ） ------------------------------
 // 持っている秘宝（部屋で手に入れたもの。記録の印でわかる）
 function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); if (mode === 'coop') return Object.keys(RELICS).filter(k => me.prel && me.prel.has(k)); return Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)); }
 // 秘宝を武器に付ける（'' で外す）。親にも知らせる

@@ -66,7 +66,7 @@ async def main():
             code = await A.evaluate("roomCode")
             await B.evaluate(f"pickChar(8); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
             for pg in (A,B): await pg.evaluate("window.hasRelicLocal = k => mode==='pvp' ? hasRelic(stats.get(me.slot)||{prel:me.prel}, k) : false;")
-            if m == 'coop': await A.evaluate("for (const [sl, st] of stats) { st.prel = new Set(Object.keys(RELICS)); const msg = { t: 'prel', slot: sl, rs: [...st.prel] }; if (!sendTo(sl, msg)) onPvpRelics(msg); }"); await asyncio.sleep(.5)
+            if m == 'coop': await A.evaluate("for (const [sl, st] of stats) { st.prel = new Set(Object.keys(RELICS)); const msg = { t: 'prel', slot: sl, rs: [...st.prel] }; if (!sendTo(sl, msg)) onPickedRelics(msg); }"); await asyncio.sleep(.5)
             for pg in (A,B): await pg.evaluate(FUZZ)
             for i in range(6):
                 await asyncio.sleep(5)

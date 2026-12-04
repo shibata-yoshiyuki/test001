@@ -2,7 +2,7 @@
 // js/net.js — 通信：部屋の親（ホスト）と子のやりとり
 // the host decides everything (hits, enemies, items) and sends a snapshot to each player ~15 times a second;
 // players send their own position. In story mode each player only gets news of the place they are in
-// (loaded 8/14: may use anything from the files loaded before it)
+// (loaded 9/17: may use anything from the files loaded before it)
 // ================================================================================================
 // 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）と寄り道のごほうびを入れる
 function setupStat(st, c, gear) {   // gear: the detours' rewards (story only)

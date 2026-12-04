@@ -2,7 +2,7 @@
 // js/story2-data.js — ストーリー「四つの秘宝」のデータ（章・セリフ・場所・町の人・秘宝・合体技・塔）
 // the castle in the middle, four towns (north 風 / east 雷 / south 炎 / west 水), their dungeons and treasures,
 // the demon castle across the sea, and after the story: the sky island and the old city under the ground.
-// (loaded 5/14: may use anything from the files loaded before it)
+// (loaded 5/17: may use anything from the files loaded before it)
 // ================================================================================================
 const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {
@@ -267,12 +267,7 @@ const rageGap = f => Math.max(12000, 20000 - 900 * (f - 1));   // ms until the n
 const BOSS_EVERY = 3;
 const towerBossHp = k => 24 + 7 * (k - 1);   // the k-th boss of a tower (1人のとき): 24, 31, 38 … 87   // 3・6・9…30階がボスの階（10体のボスが1回ずつ）。ほかの階は雑魚の群れ
 // floors = ボスの間の雑魚の階の組み合わせ（2階ずつ。m = 雑魚、e = 強めの雑魚＝大きな魔物、各階に1〜2体）
-// 協力モード（塔・迷宮チャレンジ）：15階まで。ボスは coop の5体（3・6・9・12・15階）。強さは塔の2倍の階と同じ（1階＝1階、15階＝29階）
-const COOP_TOP = 15;
-const towerFe = f => mode === 'coop' ? 2 * f - 1 : f;
-// 協力の最高記録（このブラウザ。ストーリーとは別で、塔と迷宮で1つ）
-const COOP_KEY = 'dotwalk_coop_best';
-function coopBest() { try { return Math.max(0, parseInt(localStorage.getItem(COOP_KEY), 10) || 0); } catch (e) { return 0; } }
+// 協力モード（塔・迷宮チャレンジ）のボスは TOWERS の coop（5体）。15階まで・強さ・記録は coop.js
 const TOWERS = {
   // 天空の塔：空を飛ぶ魔物（19 天使兵・20 風の小鳥・21 雲の精・22 雷の妖精・23 大天使）。ボスの半分は塔のボス：12階 雷雲の王(32)・18階 天空の騎士(33)・24階 風の竜(34)・27階 熾天使(24)・30階 光の竜王(35)
   skyT:   { key: 'sky', name: '天空の塔', back: 'sky', info: 'light', bosses: [0, 1, 3, 32, 9, 33, 12, 34, 24, 35], coop: [0, 32, 33, 34, 35], mobs: [20, 19, 21],

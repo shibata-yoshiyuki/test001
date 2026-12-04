@@ -3,7 +3,7 @@
 // sfx(name) plays a short sound effect; bgm(name) switches the background music (same name = keep playing).
 // Phones only allow sound after a touch, so the audio starts on the first tap / key press.
 // 音の設定（右下の「音」）：全部 → 効果音だけ → なし（ブラウザに覚える）
-// (loaded 2/14: may use anything from the files loaded before it)
+// (loaded 2/17: may use anything from the files loaded before it)
 // ================================================================================================
 const SOUND_MODES = ['all', 'sfx', 'off'], SOUND_LABEL = { all: '音：あり', sfx: '音：効果音だけ', off: '音：なし' };
 let soundMode = (() => { try { const v = localStorage.getItem('dotwalk_sound'); return SOUND_MODES.includes(v) ? v : 'all'; } catch (e) { return 'all'; } })();

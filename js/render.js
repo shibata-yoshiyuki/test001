@@ -1,7 +1,7 @@
 // ================================================================================================
 // js/render.js — 画面に描く・毎フレームの処理
 // drawing helpers (enemies, characters, pickups, hearts) and frame(): move, update, draw — 60 times a second
-// (loaded 13/14: may use anything from the files loaded before it)
+// (loaded 16/17: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----

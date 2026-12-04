@@ -2,7 +2,7 @@
 // js/core.js — 基本の設定・共通の道具・みんなで使う状態
 // settings (sizes, network timings), $ / pickOne helpers, page guards (no zoom), version check,
 // shared game state (me, other players, shots, pickups, enemies...), toast / banner messages, the game canvas
-// (loaded 1/14: may use anything from the files loaded before it)
+// (loaded 1/17: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 設定 --------------------------------------------------------

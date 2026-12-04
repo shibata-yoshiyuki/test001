@@ -2,7 +2,7 @@
 // js/story-data.js — ストーリーの土台：クリアの記録の形・場所の表（つながり・種類・名前・町の人・マップ）・記録の読み書き
 // the save in localStorage, and the tables every place adds itself to (filled in by story2-data.js:
 // LINKS, AREA_KIND, FIELD_CH, FIELD_BACK, PLACE_NAME, NPC_DEFS, THEMES, SCENES). The island of co-op / battle is here.
-// (loaded 4/14: may use anything from the files loaded before it)
+// (loaded 4/17: may use anything from the files loaded before it)
 // ================================================================================================
 // クリアの記録 c（章ごとの印。順番は自由）に、章 ch のクリアが入っているか
 function hasCh(c, ch) { return !!((c | 0) & (1 << (ch - 1))); }
