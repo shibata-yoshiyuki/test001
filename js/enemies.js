@@ -37,6 +37,14 @@ function spawnEnemy(type, mult, boss, lv, at) {
   return e;
 }
 // 敵を動かす（木や岩をよける）
+// flying: over trees, rocks and water, but stays inside the map
+function flyEnemy(e, vx, vy, spd, dt) {
+  const n = Math.hypot(vx, vy); if (!n) return false;
+  const sp = spd * dt * Math.min(1, n), ox = e.x, oy = e.y;
+  e.x = Math.max(14, Math.min(WORLD_W - 14, e.x + vx / n * sp)); e.y = Math.max(28, Math.min(WORLD_H - 6, e.y + vy / n * sp));
+  if (Math.abs(vx) > .05) e.face = vx > 0 ? 1 : -1;
+  return Math.hypot(e.x - ox, e.y - oy) < sp * .3;
+}
 function moveEnemy(e, D, vx, vy, spd, dt, noDetour) {
   const n = Math.hypot(vx, vy);
   if (!n) return false;
@@ -111,7 +119,7 @@ function midStep(e, T, dt, now, tgt, best, ux, uy, ps) {
 function spawnMinion(type, near, lv) {
   for (let i = 0; i < 12; i++) {
     const a = Math.random() * Math.PI * 2, x = near.x + Math.cos(a) * 30, y = near.y + Math.sin(a) * 20;
-    if (canStandE(x, y, 4)) { const T = ENEMY_TYPES[type], e = { id: ++enemySeq, sc: SC, type, boss: false, lv, x, y, hp: T.hp, maxHp: T.hp, face: 1, cd: 1.5, wx: 0, wy: 0, wt: 0, pat: 0 }; enemies.set(e.id, e); return; }
+    if (canStandE(x, y, 4)) { const T = ENEMY_TYPES[type], e = { id: ++enemySeq, sc: SC, type, boss: false, lv, x, y, hp: T.hp, maxHp: T.hp, face: 1, cd: 1.5, wx: 0, wy: 0, wt: 0, pat: 0 }; enemies.set(e.id, e); return e; }
   }
 }
 // 円形に弾を撃つ
@@ -288,6 +296,51 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     }
     return { vx: ux, vy: uy, spd: rage ? 28 : 20 };
   }
+  if (T.key === 'seraph') {                      // 熾天使 (天空の塔 27F): pillars of light where you stand, a spiral of feathers, a warned dive
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    stepBombs(e, ps, now);
+    if (e.spiral > 0 && now >= (e.spiralT || 0)) { e.spiral--; e.spiralT = now + 140; ringShots(e, 8, 85, e.spiral * .37); }   // the spiral, one ring at a time
+    if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .6; } return { stop: true }; }
+    if (e.act === 2) { if (e.stT <= 0) { e.act = 3; e.stT = .6; } return { vx: e.dux, vy: e.duy, spd: 230, noDetour: true, dash: true }; }
+    if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.6 : 2.4; e.pat = ((e.pat || 0) + 1) % 3;
+      if (e.pat === 0) {                           // pillars of light: under everyone (and a few more around)
+        e.bombs = e.bombs || [];
+        for (const p of ps) for (let i = 0; i < (rage ? 3 : 2); i++) {
+          const x = p.x + (i ? (Math.random() - .5) * 90 : 0), y = p.y + (i ? (Math.random() - .5) * 60 : 0);
+          e.bombs.push({ x, y, t: now + 1100, k: 'pillar', r: 24 }); sendBossFx('mark', x, y);
+        }
+      } else if (e.pat === 1) { e.spiral = rage ? 6 : 4; e.spiralT = now; }
+      else { e.act = 1; e.stT = .75; e.dux = ux; e.duy = uy; e.ang = Math.atan2(uy, ux); }   // dive (red warning line)
+    }
+    return best < 90 ? { vx: -ux, vy: -uy, spd: 30 } : { vx: ux, vy: uy, spd: rage ? 34 : 26 };
+  }
+  if (T.key === 'zombie_king') {                 // 屍の大王 (深淵の迷宮 地下27F): zombies rise from the ground, hands burst up under you, a poison ring
+    if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
+    stepBombs(e, ps, now);
+    if (e.act === 1) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
+    e.cd -= dt;
+    if (tgt && e.cd <= 0) {
+      e.cd = rage ? 1.8 : 2.6; e.pat = ((e.pat || 0) + 1) % 3; e.act = 1; e.stT = .5;
+      if (e.pat === 0) {                           // the dead rise: a mark, then a zombie comes up there
+        const n = [...enemies.values()].filter(o => o.sc === SC && !o.boss).length;
+        for (let i = 0; i < (rage ? 3 : 2) && n + i < 8; i++) {
+          const p = pickOne(ps), a = Math.random() * Math.PI * 2, x = p.x + Math.cos(a) * 70, y = p.y + Math.sin(a) * 50;
+          if (!canStandE(x, y, 5)) continue;
+          sendBossFx('mark', x, y); later(900, () => { if (!enemies.has(e.id)) return; const z = spawnEnemy(25, 1 + .05 * (e.lv || 1), false, e.lv, { x, y }); if (z) sendBossFx('hands', x, y); });
+        }
+      } else if (e.pat === 1) {                    // hands burst up under everyone
+        e.bombs = e.bombs || [];
+        for (const p of ps) for (let i = 0; i < (rage ? 4 : 3); i++) {
+          const x = p.x + (i ? (Math.random() - .5) * 80 : 0), y = p.y + (i ? (Math.random() - .5) * 56 : 0);
+          e.bombs.push({ x, y, t: now + 900 + i * 120, k: 'hands', r: 22 }); sendBossFx('mark', x, y);
+        }
+      } else ringShots(e, rage ? 14 : 10, 70, Math.random());   // a ring of poison
+    }
+    return { vx: ux, vy: uy, spd: rage ? 26 : 18 };
+  }
   if (T.key === 'roc') {                         // 大怪鳥: a warned dive, slow tornadoes, a fan of feathers, a wing beat that blows you away
     if (rage && !e.rage) { e.rage = true; e.cd = Math.min(e.cd, .6); sendBossFx('rage', e.x, e.y); }
     if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .65; } return { stop: true }; }
@@ -379,8 +432,104 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
   if (tgt && e.cd <= 0) { e.cd = 3.2; e.pat = ((e.pat || 0) + 1) % 2; if (e.pat) ringShots(e, 10, 70); else { const b = Math.atan2(uy, ux); for (const da of [-.3, 0, .3]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 95, 240); } }
   return { vx: ux, vy: uy, spd: T.spd * .85 };
 }
+// ---- 塔・迷宮の魔物の動き（T.ai） -----------------------------------------
+// things that happen a little later (a zombie getting up again, a boss's helpers rising from the ground)
+let laterQ = [];
+function later(ms, fn) { laterQ.push({ sc: SC, t: performance.now() + ms, fn }); }
+function runLater(now) {
+  if (!laterQ.length) return;
+  const due = laterQ.filter(q => q.sc === SC && now >= q.t); if (!due.length) return;
+  laterQ = laterQ.filter(q => !due.includes(q));
+  for (const q of due) try { q.fn(); } catch (er) {}
+}
+function aiStep(e, T, dt, now, tgt, best, ux, uy, ps) {
+  e.cd = (e.cd || 0) - dt; e.stT = (e.stT || 0) - dt;
+  stepBombs(e, ps, now);
+  if (!tgt) return { stop: true };
+  const keep = (lo, hi, sp) => best < lo ? { vx: -ux, vy: -uy, spd: sp } : best > hi ? { vx: ux, vy: uy, spd: sp } : { vx: -uy * .7, vy: ux * .7, spd: sp * .8 };
+  switch (T.ai) {
+    case 'angel':                                   // 天使兵: stays a little away, shoots an arrow of light
+      if (e.cd <= 0 && best < 220) { e.cd = 2.2 + Math.random() * .6; enemyShot(e, ux, uy, 125, 240); }
+      return keep(80, 130, T.spd);
+    case 'swoop':                                   // 風の小鳥: circles you, stops for a moment, then dives straight at you
+      if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .45; e.dx_ = ux; e.dy_ = uy; } return { stop: true }; }
+      if (e.act === 2) { if (e.stT <= 0) { e.act = 0; e.cd = 2.2 + Math.random(); } return { vx: e.dx_, vy: e.dy_, spd: 185, dash: true }; }
+      if (e.cd <= 0 && best < 150) { e.act = 1; e.stT = .4; return { stop: true }; }
+      return { vx: -uy + ux * (best - 70) / 60, vy: ux + uy * (best - 70) / 60, spd: T.spd };
+    case 'rain':                                    // 雲の精: drifts to you, rains drops all around
+      if (e.cd <= 0 && best < 150) { e.cd = 3.2; ringShots(e, 6, 55, Math.random()); }
+      return { vx: ux, vy: uy, spd: T.spd };
+    case 'blink':                                   // 雷の妖精: blinks next to you, then lightning falls where you stood
+      if (e.cd <= 0 && best < 260) {
+        e.cd = 3.6 + Math.random();
+        sendBossFx('tele', e.x, e.y);
+        for (let i = 0; i < 8; i++) {
+          const a = Math.random() * Math.PI * 2, x = tgt.x + Math.cos(a) * 60, y = tgt.y + Math.sin(a) * 42;
+          if (x > 20 && y > 30 && x < WORLD_W - 20 && y < WORLD_H - 10) { e.x = x; e.y = y; break; }
+        }
+        sendBossFx('tele', e.x, e.y);
+        e.bombs = e.bombs || []; e.bombs.push({ x: tgt.x, y: tgt.y, t: now + 1000, k: 'zap', r: 22 }); sendBossFx('tmark', tgt.x, tgt.y);
+      }
+      return { vx: -uy + Math.sin(now / 300 + e.id), vy: ux + Math.cos(now / 260 + e.id), spd: T.spd * .7 };
+    case 'flutter':                                 // コウモリ: fast, never quite straight
+      return { vx: ux + Math.sin(now / 140 + e.id) * 1.1, vy: uy + Math.cos(now / 170 + e.id) * 1.1, spd: T.spd };
+    case 'zombie':                                  // ゾンビ: slow, but lunges when you get close
+      if (e.act === 2) { if (e.stT <= 0) { e.act = 0; e.cd = 2.4; } return { vx: e.dx_, vy: e.dy_, spd: 115, dash: true }; }
+      if (e.act === 1) { if (e.stT <= 0) { e.act = 2; e.stT = .35; e.dx_ = ux; e.dy_ = uy; } return { stop: true }; }
+      if (e.cd <= 0 && best < 52) { e.act = 1; e.stT = .35; return { stop: true }; }
+      return { vx: ux, vy: uy, spd: T.spd };
+    case 'burrow':                                  // 地中の亡者: under the ground (no hitting it) → stops under you → bursts up → stays up a while
+      if (e.ph === undefined) { e.ph = 0; e.under = true; e.stT = 1.5; }
+      if (e.ph === 0) {                             // crawling under the ground
+        if (best < 14 || e.stT <= -4) { e.ph = 1; e.stT = .7; sendBossFx('mark', e.x, e.y); }
+        return { vx: ux, vy: uy, spd: T.spd, noContact: true };
+      }
+      if (e.ph === 1) {                             // about to burst up (a red mark)
+        if (e.stT <= 0) {
+          e.ph = 2; e.under = false; e.stT = 2.4; sendBossFx('hands', e.x, e.y);
+          for (const p of ps) if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.4) < 24) damagePlayer(p.slot, p.x - e.x, p.y - e.y, 0, '', now);
+        }
+        return { stop: true, noContact: true };
+      }
+      if (e.stT <= 0) { e.ph = 0; e.under = true; e.stT = 0; }   // back under the ground
+      return { stop: true };
+    case 'archangel':                               // 大天使: a fan of light arrows, then a ring of feathers
+      if (e.act === 1) {
+        if (e.stT <= 0) {
+          e.act = 0; const b = Math.atan2(uy, ux);
+          if ((e.n_ = (e.n_ | 0) + 1) % 2) for (const da of [-.5, -.25, 0, .25, .5]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 110, 240);
+          else ringShots(e, 10, 70, Math.random());
+        }
+        return { stop: true };
+      }
+      if (e.cd <= 0 && best < 230) { e.act = 1; e.stT = .5; e.cd = 2.6; return { stop: true }; }
+      return keep(90, 140, T.spd);
+    case 'mudgolem':                                // 泥の巨人: slams the ground, and now and then a mud slime comes out of it
+      if (e.act === 1) {
+        if (e.stT <= 0) {
+          e.act = 0; sendBossFx('quake', e.x, e.y);
+          for (const p of ps) if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.4) < 46) damagePlayer(p.slot, p.x - e.x, p.y - e.y, 0, '', now);
+          if ((e.n_ = (e.n_ | 0) + 1) % 2 === 0 && [...enemies.values()].filter(o => o.sc === SC).length < 14) { sendBossFx('summon', e.x, e.y); spawnMinion(26, e, e.lv); }
+        }
+        return { stop: true };
+      }
+      if (e.cd <= 0 && best < 60) { e.act = 1; e.stT = .6; e.cd = 3; return { stop: true }; }
+      return { vx: ux, vy: uy, spd: T.spd };
+  }
+  return { vx: ux, vy: uy, spd: T.spd };
+}
+// 親：魔物が倒れたとき（ゾンビは起き上がることがある・泥のスライムは2つに分かれる）
+function onEnemyDown(e) {
+  const T = ENEMY_TYPES[e.type];
+  if (T.split) for (let i = 0; i < 2; i++) { const m = spawnMinion(T.split, e, e.lv); if (m) { m.hp = m.maxHp = ENEMY_TYPES[T.split].hp * Math.max(1, (e.maxHp / T.hp) * .5); } }
+  if (T.revive && !e.revived && Math.random() < T.revive) {
+    const x = e.x, y = e.y, type = e.type, hp = Math.max(1, Math.ceil(e.maxHp / 2)), lv = e.lv;
+    later(2200, () => { const z = spawnEnemy(type, 1, false, lv, { x, y }); if (z) { z.hp = z.maxHp = hp; z.revived = true; sendBossFx('summon', x, y); } });
+  }
+}
 // 親：今の場所の敵を全部動かす
 function stepEnemies(dt, now) {
+  runLater(now);
   const ps = alivePlayers(), list = [...enemies.values()].filter(e => e.sc === SC);
   for (const e of list) {
     if (!enemies.has(e.id)) continue;
@@ -400,6 +549,7 @@ function stepEnemies(dt, now) {
       mv = { vx: (e.pullX - e.x) / d, vy: (e.pullY - e.y) / d, spd: e.boss ? 45 : 110, pull: true, noContact: true };
     }
     else if (e.boss) mv = bossStep(e, T, dt * (e.haste || 1), now, tgt, best, ux, uy, ps);   // (haste: the tower's bosses attack more often)
+    else if (T.ai) mv = aiStep(e, T, dt, now, tgt, best, ux, uy, ps);   // the tower's / the maze's own monsters
     else if (T.mid) mv = midStep(e, T, dt, now, tgt, best, ux, uy, ps);
     else if (tgt) {
       if (T.shooter) {             // keep some distance and shoot
@@ -421,7 +571,7 @@ function stepEnemies(dt, now) {
         const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);
         if (d > 0 && d < 12) { vx += dx / d * .8; vy += dy / d * .8; }
       }
-      const blocked = moveEnemy(e, D, vx, vy, mv.spd, dt, mv.noDetour);
+      const blocked = T.fly ? flyEnemy(e, vx, vy, mv.spd, dt) : moveEnemy(e, D, vx, vy, mv.spd, dt, mv.noDetour);
       if (mv.dash && blocked) e.stT = 0;           // dash stops at a tree / rock / the sea
     }
     if (!mv.noContact) {           // touching a player hurts
@@ -567,12 +717,12 @@ function gameOut() {
   return { m: 'coop', w: game.wave, ph: game.phase, t: Math.max(0, Math.ceil((game.until - performance.now()) / 1000)), left: game.queue.length + enemies.size, bn: game.bossName || '', res: game.phase === 'win' ? game.result : '' };
 }
 // 敵の一覧を送る形に（その場所の分だけ）
-function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0]); }
+function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0, e.under ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies
   const next = new Map();
-  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, shield, stun, weak, burn] of list) {
+  for (const [id, type, x, y, hp, face, maxHp, boss, act, p, rage, jx1, jy1, shield, stun, weak, burn, under] of list) {
     const prev = enemies.get(id);
-    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, shield: shield | 0, stun: !!stun, weak: !!weak, burn: !!burn, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
+    next.set(id, { id, type, x, y, hp, face, maxHp, boss: !!boss, act: act | 0, jp: (p | 0) / 100, ang: (p | 0) / 100, rage: !!rage, jx1, jy1, shield: shield | 0, stun: !!stun, weak: !!weak, burn: !!burn, under: !!under, dx: prev ? prev.dx : x, dy: prev ? prev.dy : y, flash: prev ? prev.flash : 0 });
   }
   enemies = next;
 }

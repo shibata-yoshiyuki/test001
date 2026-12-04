@@ -274,6 +274,7 @@ function resolveSlam(att, W) {
 // 敵にダメージ（倒れたら撃破数・落とし物・対戦の大きな魔物は秘宝）
 function hitEnemy(e, by, dmg, shotId, keep, ch) {
   const T = ENEMY_TYPES[e.type];
+  if (e.under) return;                               // 地中の亡者 under the ground: nothing reaches it
   if (e.shield > 0) {                                // 魔王's dark barrier: only a charged attack (or a combo) takes it down
     if (shotId && !keep) shots.delete(shotId);
     const nowT = performance.now(); e.shieldHit = e.shieldHit || {};
@@ -294,6 +295,7 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   const st = stats.get(by);
   if (e.hp <= 0) {
     enemies.delete(e.id); if (st && mode !== 'pvp') st.ko++;   // (a battle counts players knocked out)
+    onEnemyDown(e);
     if (T.mid && mode === 'pvp') {        // battle: a bigger monster drops a treasure
       const k = pvpDropRelic(e.x, e.y);
       toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');

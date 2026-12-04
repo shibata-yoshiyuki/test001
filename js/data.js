@@ -82,6 +82,21 @@ const ENEMY_TYPES = [
   { key: 'maou',        name: '魔王',         hp: 60, spd: 22, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },   // 16: the demon lord of the new story
   { key: 'guard_light', name: '光の守護者',   hp: 60, spd: 20, fw: 32, fh: 36, sc: 2, hw: 20, hh: 52, boss: true },   // 17: 光の神殿 (after the story)
   { key: 'guard_dark',  name: '闇の守護者',   hp: 60, spd: 22, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },   // 18: 闇の神殿 (after the story)
+  // 天空の塔の魔物（fly = 空を飛ぶ：木や岩・水の上も行ける） / ai = 動き方（enemies.js の aiStep）
+  { key: 'angel',       name: '天使兵',       hp: 3,  spd: 30, fw: 16, fh: 23, sc: 1, hw: 6,  hh: 15, fly: true, ai: 'angel' },        // 19: hovers, arrows of light
+  { key: 'skybird',     name: '風の小鳥',     hp: 2,  spd: 50, fw: 16, fh: 16, sc: 1, hw: 6,  hh: 10, fly: true, ai: 'swoop' },        // 20: circles you, then swoops
+  { key: 'cloudling',   name: '雲の精',       hp: 3,  spd: 18, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 12, fly: true, ai: 'rain' },         // 21: rains all around
+  { key: 'pixie',       name: '雷の妖精',     hp: 2,  spd: 34, fw: 16, fh: 16, sc: 1, hw: 5,  hh: 11, fly: true, ai: 'blink' },        // 22: blinks next to you, lightning where you stand
+  { key: 'archangel',   name: '大天使',       hp: 14, spd: 22, fw: 32, fh: 36, sc: 1, hw: 10, hh: 26, fly: true, mid: true, ai: 'archangel' },   // 23: fans of light, rings of feathers
+  { key: 'seraph',      name: '熾天使',       hp: 50, spd: 26, fw: 32, fh: 36, sc: 2, hw: 20, hh: 52, fly: true, boss: true },            // 24: boss of 天空の塔 27F
+  // 深淵の迷宮の魔物（地の底からわいてくる）
+  { key: 'zombie',      name: 'ゾンビ',       hp: 4,  spd: 16, fw: 16, fh: 23, sc: 1, hw: 6,  hh: 15, ai: 'zombie', revive: .35 },        // 25: lunges; sometimes gets up again
+  { key: 'mudslime',    name: '泥のスライム', hp: 3,  spd: 22, fw: 16, fh: 16, sc: 1, hw: 7,  hh: 12, split: 27 },                     // 26: splits into two small ones
+  { key: 'mudlet',      name: '小さな泥',     hp: 1,  spd: 36, fw: 16, fh: 16, sc: .6, hw: 4, hh: 7 },                                 // 27
+  { key: 'burrower',    name: '地中の亡者',   hp: 3,  spd: 46, fw: 16, fh: 16, sc: 1, hw: 6,  hh: 11, ai: 'burrow' },                    // 28: crawls under the ground (can't be hit), bursts up under you
+  { key: 'bat',         name: 'コウモリ',     hp: 1,  spd: 62, fw: 16, fh: 16, sc: 1, hw: 6,  hh: 9,  fly: true, ai: 'flutter' },       // 29: fast and erratic
+  { key: 'mudgolem',    name: '泥の巨人',     hp: 16, spd: 16, fw: 32, fh: 36, sc: 1, hw: 10, hh: 26, mid: true, ai: 'mudgolem' },       // 30: slams, makes mud slimes
+  { key: 'zombie_king', name: '屍の大王',     hp: 50, spd: 18, fw: 32, fh: 36, sc: 2, hw: 22, hh: 56, boss: true },                      // 31: boss of 深淵の迷宮 地下27F
 ];
 const ENEMY_IMGS = ENEMY_TYPES.map(t => { const im = new Image(); im.src = 'assets/enemies/' + t.key + '.png'; return im; });
 const MAX_ALIVE = 24, ENEMY_BULLET = '#b45cff';
@@ -92,6 +107,7 @@ const BOSS_HP = [14, 16, 20, 16, 48];   // 協力の魔王 (index 4) is the toug
 BOSS_NAMES[9] = 'オーク隊長'; BOSS_HP[9] = 22;
 BOSS_NAMES[10] = '炎の魔人'; BOSS_HP[10] = 40;
 BOSS_NAMES[12] = '大怪鳥'; BOSS_HP[12] = 38; BOSS_NAMES[13] = 'からくり巨兵'; BOSS_HP[13] = 46; BOSS_NAMES[14] = '大海スライム'; BOSS_HP[14] = 42; BOSS_NAMES[16] = '魔王'; BOSS_HP[16] = 50; BOSS_NAMES[17] = '光の守護者'; BOSS_HP[17] = 60; BOSS_NAMES[18] = '闇の守護者'; BOSS_HP[18] = 60;
+BOSS_NAMES[24] = '熾天使'; BOSS_HP[24] = 50; BOSS_NAMES[31] = '屍の大王'; BOSS_HP[31] = 50;
 const WAVE_BOSS = [0, 1, 2, 4];   // wave 1..4 -> enemy type (wave 4 = 魔王, the last boss)
 // 協力モード：WAVEごとのボスの種類
 function bossTypeFor(w) { return WAVE_BOSS[(w - 1) % WAVE_BOSS.length]; }
