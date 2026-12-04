@@ -56,7 +56,7 @@ function fire(aimX, aimY, held) {
   if (mode === 'story' && safePlace() && !(me.relic && nearStand())) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages (only a charged attack at a shrine's stands)
   const now = performance.now();
   me.w = charWeapon(me.c);
-  if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdOf(me.c, me.w)) return;
+  if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdNow(me.c, me.w, me.fastUntil, now)) return;
   const charging = relicMode() && me.relic;   // a treasure on the weapon: hold to charge, no auto-fire
   if (held && charging) return;
   if (aimX !== undefined) {
@@ -87,7 +87,7 @@ function performAttack(a, fromPeer) {
   if (!st || st.down) return;
   const wk = charWeapon(st.c), W = WEAPONS[wk];     // every character has its own weapon, for good
   st.weapon = wk;
-  if (now - st.lastAtk < cdOf(st.c, wk) * 0.75) return;      // too fast: ignore
+  if (now - st.lastAtk < cdNow(st.c, wk, st.fastUntil, now) * 0.75) return;      // too fast: ignore (a melon soda makes it shorter)
   if (mode === 'pvp' && pvp.over) return;                    // the battle is over
   st.lastAtk = now;
   // a charged attack counts only with a treasure this player has and has put on, and not too often

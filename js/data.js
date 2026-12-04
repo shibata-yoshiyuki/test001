@@ -56,9 +56,11 @@ for (const k of ['arrow', 'throwing_axe', 'big_hammer']) { const im = new Image(
 // one food and one drink (from the おまけ set)
 const ITEMS = {
   food:  { name: 'ケーキ',       img: 'pickup_food',  text: 'ライフが1回復！' },
-  drink: { name: 'メロンソーダ', img: 'pickup_drink', text: '10秒間、足が速くなる！' },
+  drink: { name: 'メロンソーダ', img: 'pickup_drink', text: '10秒間、足と攻撃が速くなる！' },
 };
-const FAST_MS = 10000, FAST_MULT = 1.6;
+const FAST_MS = 10000, FAST_MULT = 1.6, FAST_ATK = .65;   // メロンソーダ：10秒間 足1.6倍・攻撃の間かく0.65倍（約1.5倍速く攻撃）
+// その人の今の攻撃の間かく（メロンソーダ中は短い）
+const cdNow = (c, w, fastUntil, now) => cdOf(c, w) * (now < (fastUntil || 0) ? FAST_ATK : 1);
 const ITEM_IMGS = {}; for (const k in ITEMS) { const im = new Image(); im.src = 'assets/items/' + ITEMS[k].img + '.png'; ITEM_IMGS[k] = im; }
 // enemies (assets: 0x72 DungeonTileset II, CC0) — sprites face right; feet at (x, y)
 const ENEMY_TYPES = [

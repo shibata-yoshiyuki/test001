@@ -528,7 +528,8 @@ function frame(now) {
     const inTown = mode === 'story' && safePlace() && !atStand;
     const relics = relicMode() ? ownedRelics() : [];
     const look = !!(talkTo && talkTo.door);
-    const wkey = me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
+    const fastSec = now < me.fastUntil ? Math.ceil((me.fastUntil - now) / 1000) : 0;   // melon soda: the attack button shows the seconds left
+    const wkey = fastSec + ':' + me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
       if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
@@ -536,8 +537,9 @@ function frame(now) {
       else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
-        $('atk-ammo').textContent = me.relic ? '長押し：ため' : '攻撃';
+        $('atk-ammo').textContent = fastSec ? 'はやい ' + fastSec + '秒' : me.relic ? '長押し：ため' : '攻撃';
       }
+      $('atk').classList.toggle('fast', !!fastSec && !dlgOpen && !inTown);
       $('swap').hidden = !(relics.length && (!inTown || SWITCHES.length));   // the treasure button (also in a town with a shrine's stands)
       $('cbook').hidden = !(mode === 'story' && save.gear.book);   // the combo book (found in 水の町)
       $('mapbtn').hidden = !(mode === 'story' && save.gear.map);    // the ancient map (found in 雷の町)
