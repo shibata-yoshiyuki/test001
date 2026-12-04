@@ -120,14 +120,36 @@ function stepPanels(A, now) {
   A.panels = A.panels.filter(q => now < q.t);
 }
 // ---- 天空の塔・深淵の迷宮（クリア後） ---------------------------------
-// 1階ごとにボス。倒すと次の階へ（上の階ほど強い）。全滅すると町に戻り、秘宝の神殿の封印がとける
+// 3階ごとにボス、ほかの階は雑魚の群れ。倒すと次の階へ（上の階ほど強い）。全滅すると町に戻り、秘宝の神殿の封印がとける
 function stepTower(sc, A, inside, now) {
   const T = TOWERS[sc];
   if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the 10th floor is beaten: back to the island
   if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
-  if (A.phase === 'intro' && now >= A.until) {
-    const f = A.floor, bt = T.bosses[(f - 1) % T.bosses.length];
-    const mult = (1 + .5 * (inside.length - 1)) * (1 + .1 * (f - 1));     // not so tough... (1st floor 1x, 10th 1.9x, 20th 2.9x, 30th 3.9x)
+  if (A.phase === 'intro' && now >= A.until && A.floor % BOSS_EVERY) {   // a floor of monsters: beat them all
+    const f = A.floor, k = Math.floor(f / BOSS_EVERY), set = T.floors[k % T.floors.length], n = inside.length;
+    const need = 8 + 2 * k + 2 * (n - 1), q = [];
+    for (let i = 0; i < need; i++) q.push(pickOne(set.m));
+    (set.e || []).forEach((t, i) => { q[Math.floor(need * (i + 1) / ((set.e.length) + 1))] = t; });   // the big ones come in the middle and near the end
+    A.mobQ = q; A.need = need; A.spawned = 0; A.nextMob = now; A.cap = 3 + n + Math.min(k, 5);
+    A.phase = 'mobs'; A.bossName = '';
+  } else if (A.phase === 'mobs') {
+    const alive = [...enemies.values()].filter(e => e.sc === sc).length;
+    A.left = A.mobQ.length + alive;
+    if (!A.mobQ.length && !alive) {                                          // all beaten: the floor is cleared
+      clearPlace(sc); reviveAll(now);
+      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
+      A.phase = 'clear'; A.until = now + 3000;
+      return;
+    }
+    if (A.mobQ.length && alive < A.cap && now >= A.nextMob) {
+      const t = A.mobQ.shift(), mid = ENEMY_TYPES[t].mid;
+      spawnEnemy(t, mid ? 1 + .05 * A.floor : 1 + .1 * A.floor);
+      A.nextMob = now + (A.spawned++ < A.cap ? 250 : 900);
+    }
+  } else if (A.phase === 'intro' && now >= A.until) {                    // a boss floor (3, 6, 9 … 30)
+    const f = A.floor, bt = T.bosses[(Math.floor(f / BOSS_EVERY) - 1) % T.bosses.length];
+    const k = Math.floor(f / BOSS_EVERY);                                  // the k-th boss of the tower (1..10)
+    const mult = (1 + .5 * (inside.length - 1)) * towerBossHp(k) / BOSS_HP[bt];   // the same toughness whatever the boss: an even climb
     const e = spawnEnemy(bt, mult, true, 6, bossSpot());
     if (e) { e.tower = true; e.baseHaste = 1 + .03 * f; e.haste = e.baseHaste; }   // ...but it gets angrier as time goes by
     A.rage = 0; A.rageNext = now + rageGap(f); A.darkCd = 0;
@@ -159,7 +181,7 @@ function towerTalk(key) {
   const R = RIVAL[key], b = (save.tower && save.tower[key]) | 0, at = R.at;
   if (b <= 0) return [R.me + 'は' + R.place + 'の' + at(R.best) + 'まで行ったことがあるんだ。あんたはまだ挑んでないのか？', 'この看板には、あんたがどこまで行ったかが書かれるぜ。'];
   if (b < 5) return [at(b) + 'か。まだまだ入り口だな。' + R.me + 'は' + at(R.best) + 'まで行ったぜ。', 'ボスは時間がたつほど怒る。闇の秘宝で怒りをしずめるのがコツだ。'];
-  if (b < 10) return [at(b) + '！ なかなかやるな。でも' + R.me + 'の' + at(R.best) + 'には、まだ遠いぜ。', '10階ごとに、魔王の影が待っているらしい……光の盾で守りながら戦うんだ。'];
+  if (b < 10) return [at(b) + '！ なかなかやるな。でも' + R.me + 'の' + at(R.best) + 'には、まだ遠いぜ。', '3階ごとにボスが待っている。いちばん上には魔王の影がいるらしい……光の盾で守りながら戦うんだ。'];
   if (b < R.best) return [at(b) + 'まで来たか……' + R.me + 'の' + at(R.best) + 'まで、あと' + (R.best - b) + '階じゃないか。', '雷で時間をかせいで、黄昏で怒りを消す。それができれば、もっと行けるはずだ。'];
   if (b === R.best) return [at(b) + '……' + R.me + 'と同じところまで来たか！ ここから先は、' + R.me + 'も知らない世界だ。'];
   if (b < 20) return [at(b) + 'だって!? ' + R.me + 'の' + at(R.best) + 'をこえちまったのか……くやしいが、あんたの勝ちだ。', R.me + 'も負けていられない。また挑むとしよう。'];
@@ -344,7 +366,7 @@ function onWarp(d) {
 }
 function gameOutFor(sc) {             // what one player needs to know about the place they are in
   if (mode !== 'story') return { ...gameOut(), sc: 'island' };
-  if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: 0, bn: A.bossName || '', rg: A.phase === 'boss' ? A.rage | 0 : -1 }; }
+  if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: A.phase === 'mobs' ? A.left | 0 : 0, bn: A.bossName || '', rg: A.phase === 'boss' ? A.rage | 0 : -1 }; }
   const ch = FIELD_CH[sc] || 0, A = ch ? areaOf(sc) : null;
   return { m: 'story', sc, ch, ph: A ? A.phase : AREA_KIND[sc] || 'safe', w: A ? A.waveIdx : 0, nw: ch ? CH_WAVES[ch].length : 0, left: A ? A.queue.length + mainLeft(sc) : 0, bn: A ? A.bossName : '',
     sw: SEALS[sc] ? [...(areaOf(sc).sw || [])] : undefined };   // a treasure detour: which stands are lit
@@ -358,7 +380,7 @@ function ensureScene(g) {           // co-op / battle: everybody is on the islan
 // 塔・迷宮の表示（何階か・ボス・自分の最高記録）
 function towerUI(g) {
   const T = TOWERS[g.sc], best = (save.tower || {})[T.key] | 0;
-  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'clear' ? '　クリア！' : g.ph === 'top' ? '　制覇！' : '') + '　（' + (best >= TOWER_TOP ? '制覇ずみ' : '最高 ' + best + '階') + '）';
+  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'mobs' ? '　のこり ' + g.left + '体' : g.ph === 'clear' ? '　クリア！' : g.ph === 'top' ? '　制覇！' : '') + '　（' + (best >= TOWER_TOP ? '制覇ずみ' : '最高 ' + best + '階') + '）';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph === 'clear' || g.ph === 'top' ? 'done' : g.ph;
   { const rg = g.rg | 0, txt = g.rg >= 0 ? '怒り ' + '●'.repeat(rg) + '○'.repeat(RAGE_MAX - rg) : '';   // the anger meter under the boss's life bar
@@ -367,7 +389,8 @@ function towerUI(g) {
   if (key === lastUI) return;
   const arrived = !lastUI.startsWith(g.sc + ':'); lastUI = key;
   if (arrived) { banner(T.name, 1800); toast(SCENES[g.sc].arriveMsg); }
-  if (g.ph === 'intro') banner(g.tw + '階<small>ボスがやってくる！</small>', 2200);
+  if (g.ph === 'intro') banner(g.tw + '階<small>' + (g.tw % BOSS_EVERY ? '魔物の群れが来る！' : 'ボスがやってくる！') + '</small>', 2200);
+  else if (g.ph === 'mobs') toast(g.tw + '階：魔物の群れを全部たおせ！（' + g.left + '体）');
   else if (g.ph === 'boss') bossBanner(g.bn);
   else if (g.ph === 'clear') { banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000); sfx('clear'); }
   else if (g.ph === 'over') { banner('力尽きた……', 3500); sfx('wipe'); }

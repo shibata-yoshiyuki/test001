@@ -232,7 +232,7 @@ function chLabel(ch) { return STORY_NEW.CH_LABELS[ch] || '第' + ch + '章'; }
 
 // ================================================================================================
 // クリア後のお楽しみ：空の島（天空の塔）と地下の古代都市（深淵の迷宮）
-// 魔王を倒した人だけ、城の広場のお城の左右の階段から行ける。塔・迷宮は1階ごとにボス。
+// 魔王を倒した人だけ、城の広場のお城の左右の階段から行ける。塔・迷宮は3階ごとにボス（ほかの階は雑魚の群れ）。
 // 塔・迷宮で1回やられると、町の人が秘宝のありかを教えてくれる（神殿の封印がとける）。
 // ================================================================================================
 Object.assign(STORY_NEW.CH, {
@@ -259,14 +259,21 @@ Object.assign(INFO_TEXT, {
   light: '光の神殿の封印がとけた！ 空の島の東のはずれ',
   dark: '闇の神殿の封印がとけた！ 地下都市の西のはずれ',
 });
-// 塔・迷宮：bosses = 1階ごとに出るボスの順番（くり返す）、mobs = お供、info = やられると聞ける秘宝の情報、back = 戻る町
+// 塔・迷宮：bosses = 3階ごとに出るボスの順番（10体を1回ずつ）、mobs = ボスのお供、info = やられると聞ける秘宝の情報、back = 戻る町
 // 塔・迷宮：30階で制覇。ボスは体力少なめで、時間がたつほど怒る（怒りの段階 0〜5）
 const TOWER_TOP = 30;
 const RAGE_MAX = 5;
 const rageGap = f => Math.max(12000, 20000 - 900 * (f - 1));   // ms until the next stage of anger (deeper floors: sooner)
+const BOSS_EVERY = 3;
+const towerBossHp = k => 24 + 7 * (k - 1);   // the k-th boss of a tower (1人のとき): 24, 31, 38 … 87   // 3・6・9…30階がボスの階（10体のボスが1回ずつ）。ほかの階は雑魚の群れ
+// floors = ボスの間の雑魚の階の組み合わせ（2階ずつ。m = 雑魚、e = 強めの雑魚＝大きな魔物、各階に1〜2体）
 const TOWERS = {
-  skyT:   { key: 'sky', name: '天空の塔', back: 'sky', info: 'light', bosses: [12, 0, 9, 10, 1, 13, 2, 14, 3, 16], mobs: [1, 2, 11, 15] },
-  underT: { key: 'under', name: '深淵の迷宮', back: 'under', info: 'dark', bosses: [2, 13, 1, 14, 9, 10, 0, 12, 3, 16], mobs: [2, 3, 14, 15] },
+  skyT:   { key: 'sky', name: '天空の塔', back: 'sky', info: 'light', bosses: [0, 1, 3, 2, 9, 12, 14, 10, 13, 16], mobs: [1, 2, 11, 15],
+            floors: [{ m: [0, 15] }, { m: [1, 11] }, { m: [2, 14] }, { m: [3, 1] }, { m: [9, 15], e: [5] },
+                     { m: [2, 3, 11], e: [6] }, { m: [9, 14, 3], e: [7] }, { m: [11, 14, 15], e: [8] }, { m: [9, 2, 3], e: [5, 6] }, { m: [9, 3, 15, 11], e: [7, 8] }] },
+  underT: { key: 'under', name: '深淵の迷宮', back: 'under', info: 'dark', bosses: [1, 0, 2, 9, 3, 14, 13, 12, 10, 16], mobs: [2, 3, 14, 15],
+            floors: [{ m: [0, 2] }, { m: [14, 1] }, { m: [3, 11] }, { m: [9, 0] }, { m: [2, 15], e: [7] },
+                     { m: [9, 3, 14], e: [8] }, { m: [11, 15, 1], e: [5] }, { m: [9, 2, 14], e: [6] }, { m: [3, 11, 15], e: [7, 8] }, { m: [9, 2, 3, 14], e: [5, 6] }] },
 };
 Object.assign(LINKS, {
   sky: [['n', 'skyT', 0], ['e', 'skyR', 0, .5, 'light']],        // (back down: the cloud stairs, SCENES.sky.doors)
@@ -289,8 +296,8 @@ Object.assign(SCENES, {
          doors: [{ t: [4, 9], to: 'k0', name: '雲の階段', look: 'skydown' }] },
   under: { village: true, w: 46, h: 30, seed: 622, theme: 'undercity', houses: TOWN_HOUSES, sealHidden: true, boards: [{ t: [19, 19], key: 'under' }],
            doors: [{ t: [4, 9], to: 'k0', name: '地上への階段', look: 'underup' }] },
-  skyT: { w: 44, h: 34, seed: 8101, oseed: 8102, theme: 'sky', fth: .78, pT: .02, pTl: .01, pR: .03, arriveMsg: '天空の塔だ！ 1階ごとにボスが待っている。どこまでのぼれるか！' },
-  underT: { w: 44, h: 34, seed: 8201, oseed: 8202, theme: 'undercity', fth: .78, pT: .02, pTl: .01, pR: .04, arriveMsg: '深淵の迷宮だ！ 1階ごとにボスが待っている。どこまでおりられるか！' },
+  skyT: { w: 44, h: 34, seed: 8101, oseed: 8102, theme: 'sky', fth: .78, pT: .02, pTl: .01, pR: .03, arriveMsg: '天空の塔だ！ 3階ごとにボス、ほかの階には魔物の群れ。どこまでのぼれるか！' },
+  underT: { w: 44, h: 34, seed: 8201, oseed: 8202, theme: 'undercity', fth: .78, pT: .02, pTl: .01, pR: .04, arriveMsg: '深淵の迷宮だ！ 3階ごとにボス、ほかの階には魔物の群れ。どこまでおりられるか！' },
   skyR: { w: 42, h: 32, seed: 8301, oseed: 8302, theme: 'sky', fth: .8, pT: .02, pTl: .01, pR: .02 },
   underR: { w: 42, h: 32, seed: 8401, oseed: 8402, theme: 'undercity', fth: .8, pT: .02, pTl: .01, pR: .02 },
 });
@@ -300,7 +307,7 @@ SCENES.k0.doors = [{ t: [24, 19], to: 'sky', name: '雲の階段', look: 'sky', 
 Object.assign(NPC_DEFS, {
   sky: [
     { k: 'dwarf_m', n: '塔の挑戦者', tx: 13, ty: 3, dyn: () => towerTalk('sky') },   // in front of the record sign
-    { k: 'doc', n: '雲の長老', tx: 8, ty: 8, lines: ['魔王がいなくなって、この空の島も目を覚ました。北の天空の塔では、1階ごとに強い番人が待っておる。'],
+    { k: 'doc', n: '雲の長老', tx: 8, ty: 8, lines: ['魔王がいなくなって、この空の島も目を覚ました。北の天空の塔では、3階ごとに強い番人が待っておる。'],
       afterInfo: 'light', after: ['塔に挑んだか……。その勇気に免じて教えよう。島の東の神殿に、光の秘宝がねむっておる。封印はもうとけたはずじゃ。'] },
     { k: 'elf_f', n: '空の住人', tx: 23, ty: 8, lines: ['天空の塔は、のぼるほど番人が強くなるの。てっぺんの30階まで行けるかな？'] },
     { k: 'knight_m', n: '塔の番兵', tx: 18, ty: 14, lines: ['塔でやられても、この島で目をさます。何度でも挑むがよい。', '塔は30階まで。番人は時がたつほど怒り狂う。光の盾と闇の力で、怒りをしずめながら戦うのだ。'] },
