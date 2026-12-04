@@ -6,9 +6,9 @@
 // ================================================================================================
 
 // ---- 設定 --------------------------------------------------------
-const SLOT_COLORS = ['#e8c547', '#e0644f', '#5aa9e6', '#9b6be0'];   // P1..P4 tags
+const SLOT_COLORS = ['#e8c547', '#e0644f', '#5aa9e6', '#9b6be0', '#5fd27a', '#ff9a3c', '#ff7fc4', '#4fd6d0', '#c8e04f', '#8a8aa0'];   // P1..P10 tags
 const FW = 20, FH = 32, ROWS = { down: 0, left: 1, right: 2, up: 3 };
-const TILE = 16, MAX = 4;
+const TILE = 16, MAX = 10;                    // up to 10 players in a room
 let MAP_W = 72, MAP_H = 54;                   // current map in tiles (changes with the scene)
 let WORLD_W = MAP_W * TILE, WORLD_H = MAP_H * TILE;
 const ID_PREFIX = 'dotwalk-shibata-test001-';
@@ -18,6 +18,8 @@ const SEND_MS = 66, TIMEOUT_MS = 15000, JOIN_TIMEOUT_MS = 25000;
 const LIFE_MAX = 3, INV_MS = 1000, DOWN_MS = 3000;   // lives, invincible time after a hit, battle respawn wait
 // その人のライフの上限（キャラごとにちがう）。p = 状態（lm を持つ）
 const lifeMaxOf = p => (p && p.lm) || LIFE_MAX;
+// 敵の強さを決めるときの人数：4人までは人数どおり、5人目からは1人を0.5人として数える（10人で7人分）
+const partyN = n => n <= 4 ? n : 4 + (n - 4) / 2;
 // 画面の部品をidで取る
 const $ = id => document.getElementById(id);
 const pickOne = a => a[Math.random() * a.length | 0];   // one item of an array, at random

@@ -219,6 +219,7 @@ button.chip { cursor: pointer; }
 .toast.fade { opacity: 0; }
 .plist li { cursor: pointer; }
 .plist.fold .pn, .plist.fold .px { display: none; }   /* folded list: just P1 ♥♥♥ */
+.plist.fold.many { grid-template-columns: repeat(2, auto); column-gap: 10px; }   /* 5+ players folded: two columns */
 @media (max-width: 640px) {                /* phones (portrait): smaller top bar and buttons */
   body { padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); padding-block: 14px 22px; }
   .box { padding: 14px; }
@@ -251,7 +252,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <div class="wrap">
   <div>
     <h1>ドット王国</h1>
-    <p class="sub">キャラを選んで部屋を作るか、部屋コードで入ると、最大4人で同じ画面を歩けます。</p>
+    <p class="sub">キャラを選んで部屋を作るか、部屋コードで入ると、最大10人で同じ画面を歩けます。</p>
   </div>
 
   <!-- 1. character select -->
@@ -341,7 +342,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04e';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04f';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

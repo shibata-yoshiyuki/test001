@@ -37,7 +37,7 @@ function stepAreas(now) {             // host, story
 // 次のWAVEを始める
 function startWaveA(A, ch, n, now) {
   const types = CH_WAVES[ch][A.waveIdx]; A.waveIdx++;
-  const count = Math.round((3 + ch + A.waveIdx * 2) * (1 + 0.5 * (n - 1)));
+  const count = Math.round((3 + ch + A.waveIdx * 2) * (1 + 0.5 * (partyN(n) - 1)));
   A.queue = []; for (let i = 0; i < count; i++) A.queue.push({ type: pickOne(types), mult: A.tier || 1 });
   A.phase = 'fight'; A.nextSpawn = now; A.rush = true;
 }
@@ -127,10 +127,10 @@ function stepTower(sc, A, inside, now) {
   if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
   if (A.phase === 'intro' && now >= A.until && A.floor % BOSS_EVERY) {   // a floor of monsters: beat them all
     const f = A.floor, k = Math.floor(f / BOSS_EVERY), set = T.floors[k % T.floors.length], n = inside.length;
-    const need = 8 + 2 * k + 2 * (n - 1), q = [];
+    const need = 8 + 2 * k + Math.round(2 * (partyN(n) - 1)), q = [];
     for (let i = 0; i < need; i++) q.push(pickOne(set.m));
     (set.e || []).forEach((t, i) => { q[Math.floor(need * (i + 1) / ((set.e.length) + 1))] = t; });   // the big ones come in the middle and near the end
-    A.mobQ = q; A.need = need; A.spawned = 0; A.nextMob = now; A.cap = 3 + n + Math.min(k, 5);
+    A.mobQ = q; A.need = need; A.spawned = 0; A.nextMob = now; A.cap = 3 + Math.round(partyN(n)) + Math.min(k, 5);
     A.phase = 'mobs'; A.bossName = '';
   } else if (A.phase === 'mobs') {
     const alive = [...enemies.values()].filter(e => e.sc === sc).length;
@@ -149,7 +149,7 @@ function stepTower(sc, A, inside, now) {
   } else if (A.phase === 'intro' && now >= A.until) {                    // a boss floor (3, 6, 9 … 30)
     const f = A.floor, bt = T.bosses[(Math.floor(f / BOSS_EVERY) - 1) % T.bosses.length];
     const k = Math.floor(f / BOSS_EVERY);                                  // the k-th boss of the tower (1..10)
-    const mult = (1 + .5 * (inside.length - 1)) * towerBossHp(k) / BOSS_HP[bt];   // the same toughness whatever the boss: an even climb
+    const mult = (1 + .5 * (partyN(inside.length) - 1)) * towerBossHp(k) / BOSS_HP[bt];   // the same toughness whatever the boss: an even climb
     const e = spawnEnemy(bt, mult, true, 6, bossSpot());
     if (e) { e.tower = true; e.baseHaste = 1 + .03 * f; e.haste = e.baseHaste; }   // ...but it gets angrier as time goes by
     A.rage = 0; A.rageNext = now + rageGap(f); A.darkCd = 0;
@@ -168,7 +168,7 @@ function stepTower(sc, A, inside, now) {
       A.nextMinion = now + Math.max(1800, 6000 - A.floor * 250 - A.rage * 600);
       const n = [...enemies.values()].filter(e => e.sc === sc && !e.boss).length;
       const fl = Math.min(A.floor, 18);                                   // (the helpers stop growing in number after 18F)
-      if (n < 2 + inside.length + Math.floor(fl / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(fl / 6) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .1 * A.floor);
+      if (n < 2 + Math.round(partyN(inside.length)) + Math.floor(fl / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(fl / 6) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .1 * A.floor);
     }
   } else if (A.phase === 'clear' && now >= A.until) { A.floor++; A.phase = 'intro'; A.until = now + 1500; }
 }
@@ -239,13 +239,13 @@ function stepArea(sc, A, ch, inside, now) {
     const types = SCENES[sc].mobs || [0, 1, 1];
     if (A.phase === 'idle') {
       A.phase = kind; A.inst++; A.nextSpawn = now + 1300;
-      for (let i = 0; i < 5 + 2 * inside.length; i++) {   // monsters are already there, around the middle of the map
+      for (let i = 0; i < 5 + 2 * partyN(inside.length); i++) {   // monsters are already there, around the middle of the map
         const at = middleSpot(); spawnEnemy(pickOne(types), tierOf(inside), false, 0, at);
       }
     }
     if (now >= A.nextSpawn) {
       A.nextSpawn = now + 1300;
-      if (mainLeft(sc) < 6 + 2 * inside.length) spawnEnemy(pickOne(types), tierOf(inside));
+      if (mainLeft(sc) < 6 + 2 * partyN(inside.length)) spawnEnemy(pickOne(types), tierOf(inside));
     }
     if (SCENES[sc].vents) stepVents(A, now);
     if (SCENES[sc].panels) stepPanels(A, now);
@@ -258,7 +258,7 @@ function stepArea(sc, A, ch, inside, now) {
     if (A.peaceful) A.phase = 'done'; else { A.phase = 'intro'; A.until = now + (kind === 'bossroom' ? 4000 : SCENES[sc].gateSpawn ? 2500 : 6000); }
   }
   if (A.phase === 'done' && A.peaceful && inside.some(fresh)) { A.peaceful = false; A.phase = 'intro'; A.until = now + 4000; }   // a newcomer: the enemies come back
-  const spawnBoss = () => { const bt = CH_BOSS[ch]; const e = spawnEnemy(bt, (1 + 0.5 * (inside.length - 1)) * tierOf(inside) * (ch >= 7 ? 1.3 : 1), true, ch, kind === 'bossroom' ? bossSpot() : null); if (e && ch >= 7) e.haste = 1.35; A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };   // (the guardians after the story: stronger and quicker)
+  const spawnBoss = () => { const bt = CH_BOSS[ch]; const e = spawnEnemy(bt, (1 + 0.5 * (partyN(inside.length) - 1)) * tierOf(inside) * (ch >= 7 ? 1.3 : 1), true, ch, kind === 'bossroom' ? bossSpot() : null); if (e && ch >= 7) e.haste = 1.35; A.phase = 'boss'; A.bossName = BOSS_NAMES[bt]; };   // (the guardians after the story: stronger and quicker)
   if (A.phase === 'intro' && now >= A.until) { if (kind === 'bossroom') spawnBoss(); else startWaveA(A, ch, inside.length, now); }
   else if (A.phase === 'fight') {
     if (A.queue.length && now >= A.nextSpawn && enemiesIn(sc) < MAX_ALIVE) {

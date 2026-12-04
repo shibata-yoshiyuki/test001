@@ -399,7 +399,7 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
   }
   if (T.key === 'maou' || T.key === 'guard_dark') {                        // 魔王 (new story): the four lands' powers and darkness; a dark barrier at 1/2 and 1/5 that only charged attacks break
     for (const [k, lim] of [[0, .5], [1, .2]]) if ((e.shields | 0) <= k && e.hp <= e.maxHp * lim) {
-      e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.cd = Math.min(e.cd, .8);
+      e.shields = k + 1; e.shield = Math.round(3 + 2 * partyN(ps.length)); e.cd = Math.min(e.cd, .8);
       sendBossFx('shield', e.x, e.y);
       if (k === 0 && !e.rage) { e.rage = true; sendBossFx('rage', e.x, e.y); }
     }
@@ -523,7 +523,7 @@ function aiStep(e, T, dt, now, tgt, best, ux, uy, ps) {
 // the last bosses: a barrier at 1/2 and 1/5 that only charged attacks (and combos) break, like 魔王
 function lastBarrier(e, ps) {
   for (const [k, lim] of [[0, .5], [1, .2]]) if ((e.shields | 0) <= k && e.hp <= e.maxHp * lim) {
-    e.shields = k + 1; e.shield = 3 + 2 * ps.length; e.cd = Math.min(e.cd, .8); sendBossFx('shield', e.x, e.y);
+    e.shields = k + 1; e.shield = Math.round(3 + 2 * partyN(ps.length)); e.cd = Math.min(e.cd, .8); sendBossFx('shield', e.x, e.y);
     if (k === 0 && !e.rage) { e.rage = true; sendBossFx('rage', e.x, e.y); }
   }
 }
@@ -755,7 +755,7 @@ function stepEnemies(dt, now) {
 // ---- 協力モードのWAVE ----------------------------------------
 // 協力モード：そのWAVEで出す敵のリスト
 function waveQueue(w, nPlayers) {
-  const mult = 1 + 0.5 * (nPlayers - 1), tier = 1 + Math.floor((w - 1) / 5) * 0.5;
+  const mult = 1 + 0.5 * (partyN(nPlayers) - 1), tier = 1 + Math.floor((w - 1) / 5) * 0.5;
   const q = [];
   const pool = [0]; if (w >= 2) pool.push(1); if (w >= 3) pool.push(2); if (w >= 4) pool.push(3);
   const count = Math.round((3 + w * 2) * mult);
@@ -783,11 +783,11 @@ function stepPvp(now) {
   const list = [...enemies.values()].filter(e => e.sc === SC), n = Math.max(1, stats.size);
   if (now >= pvp.nextMob) {
     pvp.nextMob = now + 3000;
-    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + n) spawnEnemy(pickOne(PVP_MOBS), 1, false);
+    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + Math.round(partyN(n))) spawnEnemy(pickOne(PVP_MOBS), 1, false);
   }
   if (list.some(e => ENEMY_TYPES[e.type].mid)) pvp.nextBig = now + 30000;
   else if (now >= pvp.nextBig) {
-    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (n - 1), false); pvp.nextBig = now + 30000;
+    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (partyN(n) - 1), false); pvp.nextBig = now + 30000;
     sendBossFx('pvpbig', e.x, e.y, { c: ENEMY_TYPES[e.type].name });
   }
 }
@@ -852,7 +852,7 @@ function stepWaves(now) {        // host, co-op only
       for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
     } else if (game.phase === 'fight' && !game.queue.length && !enemies.size) {
       // all normal enemies gone: the boss comes out alone
-      const mult = 1 + 0.5 * (nPlayers - 1), tier = 1 + Math.floor((game.wave - 1) / 5) * 0.5, bt = bossTypeFor(game.wave);
+      const mult = 1 + 0.5 * (partyN(nPlayers) - 1), tier = 1 + Math.floor((game.wave - 1) / 5) * 0.5, bt = bossTypeFor(game.wave);
       spawnEnemy(bt, mult * tier, true, game.wave);
       game.phase = 'boss'; game.bossName = BOSS_NAMES[bt];
     } else if (game.phase === 'boss' && !enemies.size && game.wave >= LAST_WAVE) {

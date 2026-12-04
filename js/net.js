@@ -79,6 +79,8 @@ function applyAll(ps) {
 }
 // 自分の位置など（子→親に送る）
 function myState() { return { slot: me.slot, c: me.c, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, m: me.m, sc: curScene, ...(isHost ? statOut(me.slot) : {}) }; }
+// 親：ちがう場所にいる人は描かないので、一覧に出す分（ライフ・倒した数・武器・場所）と位置だけ
+function farOut(p) { return { slot: p.slot, c: p.c, x: Math.round(p.x), y: Math.round(p.y), dir: 'down', m: false, sc: p.sc, life: p.life, lm: p.lm, down: p.down, ko: p.ko, w: p.w }; }
 // 親：1人分のライフ・武器などを送る形に
 function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
 // story: news only goes to players in the same place as the action (SC)
@@ -165,11 +167,17 @@ function netTick() {
     const places = new Set([...stats.values()].map(st => st.sc || 'island'));
     for (const sc of places) withMap(sc, () => stepPickups(now));
     const ps = [myState(), ...[...others.values()].map(o => ({ slot: o.slot, c: o.c, x: o.x, y: o.y, dir: o.dir, m: o.m, sc: o.sc, ...statOut(o.slot) }))];
+    // 10人まで遊べるので、送る量をへらす：場所ごとの中身は1回だけ作り、ほかの場所にいる人は一覧に要る分だけ送る
+    const byPlace = new Map();
+    const packFor = sc => {
+      if (!byPlace.has(sc)) byPlace.set(sc, { t: 'all', ps: ps.map(p => (p.sc || 'island') === sc ? p : farOut(p)), g: gameOutFor(sc), en: enemiesOut(sc),
+        pk: [...pickups.values()].filter(p => p.sc === sc).map(p => [p.id, p.w, Math.round(p.x), Math.round(p.y)]) });
+      return byPlace.get(sc);
+    };
     for (const [pid, rec] of conns) {          // everyone gets the news of their own place
       if (!rec.conn.open) continue;
       const o = others.get(pid), sc = (o && o.sc) || 'island';
-      rec.conn.send({ t: 'all', ps, g: gameOutFor(sc), en: enemiesOut(sc),
-        pk: [...pickups.values()].filter(p => p.sc === sc).map(p => [p.id, p.w, Math.round(p.x), Math.round(p.y)]) });
+      rec.conn.send(packFor(sc));
     }
     updateGameUI(gameOutFor(curScene));
   } else if (hostConn) {

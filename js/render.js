@@ -431,9 +431,11 @@ function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
   const tx = dx + 5, ty = dy - 1;
   ctx.fillStyle = '#111'; ctx.fillRect(tx - 1, ty - 1, 11, 7);
   ctx.fillStyle = SLOT_COLORS[slot - 1]; ctx.fillRect(tx, ty, 9, 5);
-  drawDigit(slot, tx + 3, ty, isMe);
+  if (slot >= 10) { drawDigit(1, tx, ty, isMe); drawDigit(slot % 10, tx + 5, ty, isMe); }   // P10: two digits
+  else drawDigit(slot, tx + 3, ty, isMe);
 }
-const DIGITS = { 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'], 4: ['101', '101', '111', '001', '001'] };
+const DIGITS = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'], 4: ['101', '101', '111', '001', '001'],
+  5: ['111', '100', '110', '001', '110'], 6: ['011', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '110'] };
 // 小さな数字を描く
 function drawDigit(n, x, y, isMe) {
   ctx.fillStyle = isMe ? '#fff' : '#111';

@@ -149,7 +149,7 @@ function joinRoom() {
     conn.on('open', () => lobbyMsg('部屋の親とつながりました。準備中…'));
     conn.on('data', d => {
       if (d.sc && hostConn === conn && ['shot', 'atk', 'pick', 'ehit', 'hit', 'bfx', 'respawn', 'heal'].includes(d.t) && d.sc !== curScene) return;   // news from another place
-      if (d.t === 'full') { clearTimeout(giveUp); clearTimeout(slowMsg); p.destroy(); busy(false); lobbyMsg('この部屋は満員です（最大4人）。', true); return; }
+      if (d.t === 'full') { clearTimeout(giveUp); clearTimeout(slowMsg); p.destroy(); busy(false); lobbyMsg('この部屋は満員です（最大10人）。', true); return; }
       if (d.t === 'version') {
         clearTimeout(giveUp); clearTimeout(slowMsg); p.destroy(); busy(false);
         lobbyMsg('部屋の親とページの版が違います（親：' + d.v + '／あなた：' + VERSION + '）。親もあなたも、ページを再読み込みしてから入り直してください。', true); return;
@@ -251,6 +251,12 @@ $('copy').addEventListener('click', () => {
 function renderList() {
   const all = [{ slot: me.slot, c: me.c, you: true, life: me.life, lm: me.lm, down: me.down, ko: me.ko }, ...[...others.values()]].sort((a, b) => a.slot - b.slot);
   $('count').textContent = all.length + ' / ' + MAX;
+  const pl = $('plist'), many = all.length >= 5;
+  pl.classList.toggle('many', many);
+  if (many && !pl.dataset.autoFold && innerWidth < 760) {   // a big room on a phone: start folded (only if the player never chose)
+    pl.dataset.autoFold = '1'; let saved = null; try { saved = localStorage.getItem('dotwalk_plist_fold'); } catch (e) {}
+    if (saved === null) pl.classList.add('fold');
+  }
   $('plist').replaceChildren(...all.map(p => {
     const li = document.createElement('li');
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = SLOT_COLORS[p.slot - 1];
