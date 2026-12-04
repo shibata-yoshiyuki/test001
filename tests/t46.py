@@ -1,0 +1,65 @@
+import asyncio, subprocess, sys, os
+from playwright.async_api import async_playwright
+import os as _os
+HERE = _os.path.dirname(_os.path.abspath(__file__))
+ROOT = _os.path.dirname(HERE)                                  # the game (repository root)
+OUT = _os.environ.get('OUT') or _os.path.join(HERE, 'out')    # screenshots and other output
+_os.makedirs(OUT, exist_ok=True)
+PORT = _os.environ.get('PORT', '8765')
+CHROME = _os.environ.get('CHROME', '/usr/bin/google-chrome')
+AUTO = "setInterval(()=>{ try { if (screen==='wait' && isHost) startGame(); } catch(e){} }, 200)"   # press 入室 right away (the waiting room has its own test, t63)
+
+STUB=open(_os.path.join(HERE, 'stub_bc.js')).read()
+OUT=OUT+'/shots'; os.makedirs(OUT, exist_ok=True)
+SIZES = {'p375': (375,667), 'p390': (390,844), 'l667': (667,375), 'l844': (844,390)}
+ONLY = sys.argv[1:] or list(SIZES)
+async def mk(ctx, errs, tag):
+    pg = await ctx.new_page(); await pg.add_init_script(AUTO); pg.on('pageerror', lambda e: errs.append(tag+':'+str(e)))
+    await pg.route('**/peerjs.min.js', lambda r: r.fulfill(body=STUB, content_type='text/javascript'))
+    await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
+    await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1); return pg
+async def shot(pg, name): await pg.screenshot(path=f'{OUT}/{name}.png')
+async def main():
+    srv = subprocess.Popen([sys.executable,'-m','http.server',PORT],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    await asyncio.sleep(1)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        for key in ONLY:
+            w,h = SIZES[key]
+            errs=[]; ctx = await b.new_context(viewport={'width':w,'height':h}, device_scale_factor=2, is_mobile=True, has_touch=True)
+            A = await mk(ctx, errs, 'A')
+            await shot(A, f'{key}_1select')
+            await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true,info:['fire','wind','thunder','water'],tower:{sky:3,under:2},combos:['fire+wind','thunder+water'],gear:{heart:true,shoes:true,map:true,book:true}}))")
+            await A.evaluate("document.querySelector('#pick-0').click()"); await asyncio.sleep(.5)
+            await shot(A, f'{key}_2lobby')
+            await A.evaluate("document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+            code = await A.evaluate("roomCode")
+            B = await mk(ctx, errs, 'B')
+            await B.evaluate("localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:0}))")
+            await B.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
+            await A.bring_to_front()
+            await A.evaluate("goTo('tv','k0')"); await asyncio.sleep(2.5)
+            await A.evaluate("dlgQueue=[]; for(let i=0;i<20&&dlgOpen;i++) nextLine(); setRelic('fire')"); await asyncio.sleep(.5)
+            await shot(A, f'{key}_3town')
+            await A.evaluate("say([{n:'雷の町の少年', t:'町の南東のすみに古い祠があるよ。燭台と風車に、炎と風の秘宝の力を当てると開くんだって！'}])"); await asyncio.sleep(1.2)
+            await shot(A, f'{key}_4dialog')
+            await A.evaluate("dlgQueue=[]; for(let i=0;i<20&&dlgOpen;i++) nextLine();")
+            await A.evaluate("openComboBook(true)"); await asyncio.sleep(.5)
+            await shot(A, f'{key}_5book')
+            await A.evaluate("$('cbook-panel').hidden=true")
+            await A.evaluate("goTo('fdb','fd')"); await asyncio.sleep(4.5)
+            await A.evaluate("dlgQueue=[]; for(let i=0;i<20&&dlgOpen;i++) nextLine();")
+            await shot(A, f'{key}_6boss')
+            await A.evaluate("banner('合体技「火炎旋風」！炎の竜巻がまわりを焼きつくす<small>（秘宝の力で威力2倍）</small>', 4000)"); await asyncio.sleep(.3)
+            await shot(A, f'{key}_7banner')
+            await A.evaluate("showTheEnd && showTheEnd()"); await asyncio.sleep(5.5)
+            await shot(A, f'{key}_8end')
+            print(key, 'end scroll', await A.evaluate("(()=>{const t=$('theend'); t.scrollTop=9999; const r=$('te-close').getBoundingClientRect(); return [t.scrollHeight>t.clientHeight, Math.round(r.bottom), innerHeight]})()"))
+            await shot(A, f'{key}_9endscrolled')
+            print(key, 'touch', await A.evaluate("[getComputedStyle($('te-close')).touchAction, getComputedStyle(document.querySelector('.cb-list')).touchAction]"))
+            print(key, 'vars', await A.evaluate("[$('play').style.getPropertyValue('--hudT'), $('play').style.getPropertyValue('--hudB')]"))
+            print(key, 'errors', errs[:5])
+            await ctx.close()
+        await b.close()
+    srv.terminate()
+asyncio.run(main())

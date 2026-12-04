@@ -1,0 +1,77 @@
+import asyncio, subprocess, sys, base64
+from playwright.async_api import async_playwright
+import os as _os
+HERE = _os.path.dirname(_os.path.abspath(__file__))
+ROOT = _os.path.dirname(HERE)                                  # the game (repository root)
+OUT = _os.environ.get('OUT') or _os.path.join(HERE, 'out')    # screenshots and other output
+_os.makedirs(OUT, exist_ok=True)
+PORT = _os.environ.get('PORT', '8765')
+CHROME = _os.environ.get('CHROME', '/usr/bin/google-chrome')
+AUTO = "setInterval(()=>{ try { if (screen==='wait' && isHost) startGame(); } catch(e){} }, 200)"   # press 入室 right away (the waiting room has its own test, t63)
+
+STUB=open(_os.path.join(HERE, 'stub_bc.js')).read()
+async def mk(ctx, errs, tag):
+    pg = await ctx.new_page(); await pg.add_init_script(AUTO)
+    pg.on('pageerror', lambda e: errs.append(tag+':'+str(e)))
+    await pg.route('**/peerjs.min.js', lambda r: r.fulfill(body=STUB, content_type='text/javascript'))
+    await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
+    await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
+    return pg
+async def closedlg(pg): await pg.evaluate("dlgQueue=[]; for(let i=0;i<4&&dlgOpen;i++) nextLine();")
+async def main():
+    srv = subprocess.Popen([sys.executable,'-m','http.server',PORT],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    await asyncio.sleep(1)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width':1000,'height':700}); errs=[]
+        A = await mk(ctx, errs, 'A')
+        await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1,talked:true,weapons:[],chests:[],hearts:0}))")
+        Bp = await mk(ctx, errs, 'B')
+        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        code = await A.evaluate("roomCode")
+        await Bp.evaluate(f"document.querySelector('#pick-2').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        # A goes to the fire town
+        await A.evaluate("goTo('fv','k0')"); await asyncio.sleep(1); await closedlg(A)
+        print('hidden exit', await A.evaluate("[EXITS.map(e=>e.to+':'+(e.hid||'')).join(), infoKnown('fire')]"))
+        await A.screenshot(path=OUT+'/f_town_before.png')
+        await A.evaluate("const n=NPCS.find(n=>n.info); me.x=n.x+14; me.y=n.y+4"); await asyncio.sleep(.3)
+        await A.keyboard.press('Space'); await asyncio.sleep(.3)
+        for i in range(4): await A.evaluate("nextLine(); nextLine();"); await asyncio.sleep(.2)
+        await asyncio.sleep(.5)
+        print('A info', await A.evaluate("[infoKnown('fire'), save.info, $('play-msg').textContent]"))
+        print('B info', await Bp.evaluate("[infoKnown('fire'), JSON.parse(localStorage.getItem('dotwalk_story_new_v1')||'{}').info]"))
+        ex = await A.evaluate("const e=EXITS.find(e=>e.hid); [e.ent.x, e.ent.y]")
+        await A.evaluate(f"me.x={ex[0]}; me.y={ex[1]}-40"); await asyncio.sleep(.5); await A.screenshot(path=OUT+'/f_town_after.png')
+        await A.keyboard.down('ArrowDown'); await asyncio.sleep(1.3); await A.keyboard.up('ArrowDown')
+        print('A in', await A.evaluate("curScene"))
+        data = await A.evaluate("world.toDataURL()"); open(OUT+'/fd_map.png','wb').write(base64.b64decode(data.split(',')[1]))
+        await A.evaluate("stats.get(1).invUntil=performance.now()+1e9"); await asyncio.sleep(5)
+        print('fd', await A.evaluate("[areaOf('fd').phase, enemiesIn('fd'), [...enemies.values()].filter(e=>e.sc==='fd').map(e=>ENEMY_TYPES[e.type].key).join(), bossFx.map(b=>b.k).join()]"))
+        await A.screenshot(path=OUT+'/f_cave.png')
+        # boss room
+        await A.evaluate("goTo('fdb','fd')"); await asyncio.sleep(6); await closedlg(A)
+        await A.evaluate("stats.get(1).invUntil=performance.now()+1e9"); await asyncio.sleep(4)
+        print('boss', await A.evaluate("[areaOf('fdb').phase, [...enemies.values()].filter(e=>e.sc==='fdb').map(e=>ENEMY_TYPES[e.type].key+':'+e.hp+'/'+e.maxHp+':pat'+e.pat).join(), $('mode-chip').textContent]"))
+        await A.screenshot(path=OUT+'/f_boss.png')
+        await A.evaluate("for (const e of [...enemies.values()]) if (e.boss) withMap(e.sc,()=>hitEnemy(e,1,e.hp-1,'',true))"); await asyncio.sleep(1.5)
+        await A.screenshot(path=OUT+'/f_boss_rage.png')
+        await A.evaluate("for (const e of [...enemies.values()]) withMap(e.sc,()=>hitEnemy(e,1,999,'',true))"); await asyncio.sleep(2)
+        print('clear A', await A.evaluate("[areaOf('fdb').phase, save.cleared, me.relic, stats.get(1).relic, $('swap').hidden, $('swap').textContent]"))
+        print('clear B (castle)', await Bp.evaluate("[curScene, save.cleared, me.relic]"), await A.evaluate("[stats.get(2).cleared, stats.get(2).relic]"))
+        # charged attack by B (ヤミ, green staff) in fdb? go B to fd and charge
+        await closedlg(A)
+        await Bp.evaluate("goTo('fd','fv')"); await asyncio.sleep(3)
+        await Bp.keyboard.down('Space'); await asyncio.sleep(1.0)
+        print('B charging', await Bp.evaluate("me.chargeAt>0"))
+        await Bp.screenshot(path=OUT+'/f_charge.png')
+        await Bp.keyboard.up('Space'); await asyncio.sleep(.15)
+        print('B charged shots', await Bp.evaluate("[...shots.values()].filter(s=>s.ch).map(s=>s.ch+':'+s.dmg).join()"), await A.evaluate("[...shots.values()].filter(s=>s.ch).map(s=>s.ch+':'+s.dmg).join()"))
+        await Bp.screenshot(path=OUT+'/f_charge2.png')
+        # cheating guest: charged without relic
+        await Bp.evaluate("me.relic='';"); await A.evaluate("stats.get(2).relic=''")
+        await Bp.evaluate("me.relic='fire'; me.lastShot=0; fireCharged(); me.relic=''"); await asyncio.sleep(.2)
+        print('no-relic charged accepted on host?', await A.evaluate("[...shots.values()].filter(s=>s.ch && s.slot===2).length"))
+        print('errors', errs)
+        await b.close()
+    srv.kill()
+asyncio.run(main())

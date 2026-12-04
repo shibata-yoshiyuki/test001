@@ -460,7 +460,8 @@ function pickBgm() {
 }
 let sndLife = 0, sndDown = true;     // to hear a heal (your life went up while you were up)
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  now = Math.max(now, performance.now());   // (the frame's time stamp can be a little older than an attack made just now: never draw a moment "before" it)
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   bgm(pickBgm());
   if (screen === 'play') { if (!me.down && !sndDown && me.life > sndLife) sfx('heal'); sndLife = me.life; sndDown = me.down; }
   if (screen === 'select') {
@@ -729,7 +730,7 @@ function frame(now) {
     fx = fx.filter(f => now - f.t < (f.kind === 'slam' ? WEAPONS[f.w].delay + 260 : 170));
     for (const f of fx) {
       if (f.sc && f.sc !== curScene) continue;
-      const W = WEAPONS[f.w], k = (now - f.t);
+      const W = WEAPONS[f.w], k = Math.max(0, now - f.t);
       const o = f.slot === me.slot ? me : otherBySlot(f.slot);
       const follow = f.kind === 'slam' && o;
       const cx = follow ? (o === me ? me.x : o.dx) : f.x, cy = (follow ? (o === me ? me.y : o.dy) : f.y) - 12;

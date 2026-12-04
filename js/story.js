@@ -533,6 +533,7 @@ function doInteract() {
   if (interact !== 'talk' || !talkTo) return;
   if (talkTo && talkTo.door && talkTo.door.shrine) {   // a town's shrine: open when both stands are lit
     const d = talkTo.door;
+    if (!SEALS[curScene] || !DOORS.includes(d)) return;   // (just walked to another place: this shrine is not here any more)
     if (!sealOpen()) say([{ n: '', t: SEALS[curScene].hint }]);
     else if (save.gear[d.gear]) say([{ n: '', t: d.name + 'の中の台は、もう空っぽだ。' }]);
     else say([{ n: '', t: d.name + 'の扉が開いている。中の台に、何かがしまってある……' }], () => claimGear(d.gear, d.x, d.y - 10));
@@ -650,7 +651,7 @@ function checkExits(px, py, now) {
       return;
     }
     if (ex.seal && !sealOpen()) {                      // a treasure detour: the door opens when both stands are lit
-      me.x = px; me.y = py; if (now > lockMsgAt) { lockMsgAt = now + 3000; toast(SEALS[curScene].hint); }
+      me.x = px; me.y = py; if (now > lockMsgAt) { lockMsgAt = now + 3000; toast((SEALS[curScene] || {}).hint || '扉は閉まっている……'); }
       return;
     }
     if (ex.need && !hasCh(prog(), ex.need)) {          // the fence: beat this chapter's boss first
