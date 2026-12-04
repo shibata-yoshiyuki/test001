@@ -27,6 +27,7 @@ function show(name) {
   screen = name;
   $('select').hidden = name !== 'select';
   $('lobby').hidden = name !== 'lobby';
+  $('wait').hidden = name !== 'wait';
   $('play').hidden = name !== 'play';
 }
 // ロビーのお知らせ文
@@ -118,8 +119,7 @@ function createRoom(tries, m) {
     setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
     p.on('connection', onHostConnection);
-    enterPlay();
-    applyDebug(m);
+    roomStarted = false; enterWait();     // everybody gathers in the waiting room first; 入室 starts the game
   });
   p.on('error', err => {
     if (err.type === 'unavailable-id' && tries < 8) { p.destroy(); createRoom(tries + 1, m); return; }
@@ -164,9 +164,12 @@ function joinRoom() {
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
-        enterPlay();
+        if (d.wait) { waitPs = d.ps || []; enterWait(); } else enterPlay();   // the game has not started yet: the waiting room
         return;
       }
+      if (d.t === 'ping') { lastHostMsg = performance.now(); return; }   // the waiting room: the host is still here
+      if (d.t === 'room') { lastHostMsg = performance.now(); waitPs = d.ps || []; if (screen === 'wait') renderWait(); return; }   // who is in the waiting room
+      if (d.t === 'start') { lastHostMsg = performance.now(); if (screen === 'wait') { enterPlay(); toast('ゲームが始まりました！'); sfx('clear'); } return; }
       if (d.t === 'all') { lastHostMsg = performance.now(); applyAll(d.ps); if (d.en) applyEnemies(d.en); if (d.g) updateGameUI(d.g); if (d.pk) applyPickups(d.pk); }
       else if (d.t === 'shot') addShot(d, true);
       else if (d.t === 'atk') attackFx(d);
@@ -193,13 +196,65 @@ function joinRoom() {
   });
 }
 
+// ---- 待機部屋 ------------------------------------------------------
+// 部屋を作ったら（入ったら）まず待機部屋。親が「入室」を押すと全員のゲームが始まる。始まったあとに入った人は待機部屋を通らずにゲームへ
+let roomStarted = false, waitPs = [];
+const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）：' + (PLACE_NAME[coopSc] || '') : '対戦（先に' + PVP_WIN + '回倒したら勝ち）';
+// 親：待機部屋にいる人の一覧 [P番号, キャラ]
+function waitRoster() { return [[me.slot, me.c], ...[...conns.values()].map(r => [r.slot, (stats.get(r.slot) || {}).c | 0])].sort((a, b) => a[0] - b[0]); }
+// 親：待機部屋の一覧をみんなに配る（だれかが入った・出たとき）
+function sendRoom() {
+  if (!isHost || roomStarted) return;
+  waitPs = waitRoster(); renderWait();
+  for (const rec of conns.values()) if (rec.conn.open) rec.conn.send({ t: 'room', ps: waitPs });
+}
+function enterWait() {
+  busy(false);
+  if (isHost) waitPs = waitRoster();
+  $('wait-code').textContent = roomCode;
+  $('wait-mode').textContent = 'モード：' + MODE_LABEL();
+  $('wait-start').hidden = !isHost;
+  $('wait-msg').textContent = isHost
+    ? '仲間に部屋コードか招待リンクを送り、そろったら「入室」を押してください。ゲームが始まってからも、あとから入れます。（親はこの画面を開いたままにしてください。別のアプリに切りかえると、みんながつながれなくなります）'
+    : '親が「入室」を押すとゲームが始まります。少し待ってください。';
+  history.replaceState(null, '', '?room=' + roomCode);
+  renderWait();
+  show('wait');
+}
+// 待機部屋の一覧を描く（キャラの絵は render.js の frame で動かす）
+let waitCtx = [];
+function renderWait() {
+  const ul = $('wait-list'); waitCtx = [];
+  $('wait-count').textContent = '参加者 ' + waitPs.length + ' / ' + MAX + '人';
+  ul.replaceChildren(...waitPs.map(([sl, c]) => {
+    const li = document.createElement('li'); if (sl === me.slot) li.className = 'you';
+    const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, c | 0]);
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = SLOT_COLORS[sl - 1];
+    const t = document.createElement('span'); t.textContent = 'P' + sl + '　' + (NAMES[c] || '？') + (sl === me.slot ? '（あなた）' : '') + (sl === 1 ? '・親' : '');
+    li.append(cv, dot, t); return li;
+  }));
+}
+// 親：「入室」＝ゲームを始める（待っている全員も）
+function startGame() {
+  if (!isHost || roomStarted || screen !== 'wait') return;
+  roomStarted = true;
+  const now = performance.now();
+  resetGame();
+  for (const rec of conns.values()) { rec.last = now; if (rec.conn.open) rec.conn.send({ t: 'start' }); }   // (the 15-second timeout starts counting from now)
+  enterPlay();
+  applyDebug(mode);
+}
+$('wait-start').addEventListener('click', startGame);
+$('wait-leave').addEventListener('click', () => endRoom(''));
+$('wait-copy').addEventListener('click', copyInvite);
 // ---- ゲームを始める・やめる --------------------------------------
 // ゲーム画面に切りかえる
 function enterPlay() {
   busy(false);
   $('room-code').textContent = roomCode;
   $('copy-msg').textContent = '';
-  toast(isHost ? 'この部屋コードか招待リンクを、一緒に遊ぶ人に送ってください。（スマホの親は、送ったらすぐこの画面に戻ってください）' : '部屋に入りました。');
+  toast(isHost ? 'あとから入る人には、この部屋コードか招待リンクを送ってください。（スマホの親は、送ったらすぐこの画面に戻ってください）' : '部屋に入りました。');
   if (isHost || mode !== 'story') updateGameUI(isHost ? gameOutFor(curScene) : { m: mode, w: 1, ph: 'rest', t: 0, left: 0 });
   history.replaceState(null, '', '?room=' + roomCode);
   renderList();
@@ -209,7 +264,7 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
-  DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set();
+  DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = [];
   $('theend').hidden = true; delete $('theend').dataset.pvp;
   const p = peer;
   peer = null; hostConn = null; isHost = false;
@@ -230,7 +285,7 @@ function endRoom(msg) {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (screen === 'play' && peer && Date.now() - hiddenAt > 3000)
+  if ((screen === 'play' || screen === 'wait') && peer && Date.now() - hiddenAt > 3000)
     toast(isHost ? '部屋の親が別の画面に切り替えると、全員の通信が止まります。親はこの画面を開いたままにしてください。' : '別の画面に切り替えている間、通信が止まっていました。');
 });
 const fsBtn = $('fs');
@@ -245,12 +300,15 @@ $('leave').addEventListener('click', () => endRoom(''));
 { const b = $('snd'), show = () => { b.textContent = SOUND_LABEL[soundMode]; };
   show(); b.addEventListener('click', () => { setSoundMode(SOUND_MODES[(SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length]); show(); sfx('swap'); }); }
 addEventListener('pagehide', () => { if (peer) try { peer.destroy(); } catch (e) {} });
-$('copy').addEventListener('click', () => {
+// 招待リンクをコピー（ゲーム中の上の表示と、待機部屋のボタン）
+function copyInvite() {
   const url = location.origin + location.pathname + '?room=' + roomCode;
-  const done = () => { $('copy-msg').textContent = ''; toast('招待リンクをコピーしました'); };
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => toast(url));
-  else toast(url);
-});
+  const say = t => { if (screen === 'wait') $('wait-msg').textContent = t; else toast(t); };
+  const done = () => { $('copy-msg').textContent = ''; say('招待リンクをコピーしました：' + url); };
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => say(url));
+  else say(url);
+}
+$('copy').addEventListener('click', copyInvite);
 // 左上の参加者一覧（ライフ・撃破数・居場所）
 function renderList() {
   const all = [{ slot: me.slot, c: me.c, you: true, life: me.life, lm: me.lm, down: me.down, ko: me.ko }, ...[...others.values()]].sort((a, b) => a.slot - b.slot);

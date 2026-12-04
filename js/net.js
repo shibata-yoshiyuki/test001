@@ -31,14 +31,14 @@ function onHostConnection(conn) {
     stt.sc = startSc;
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
-    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc });
+    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc, wait: !roomStarted, ps: roomStarted ? undefined : waitRoster() });
     if (mode === 'story') {
       for (const k of roomInfo) conn.send({ t: 'info', k });                                      // hidden ways someone here has heard about
       for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && mode === 'story') shareInfo(k);
       shareRelics();                                                                               // the treasures (and the prologue) are shared by the whole room
     }
     toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
-    renderList();
+    renderList(); sendRoom();
   });
   conn.on('data', d => {
     const rec = conns.get(conn.peer); if (!rec) return;
@@ -50,6 +50,7 @@ function onHostConnection(conn) {
     if (d.t === 'gear') { if (mode === 'story' && GEAR[d.k]) onGear(rec.slot, String(d.k)); return; }   // found a detour's reward
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
+    if (d.t === 'ping') { rec.last = performance.now(); return; }   // waiting room: still here
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);
@@ -58,7 +59,7 @@ function onHostConnection(conn) {
     const st = stats.get(rec.slot);
     if (st && !(st.scLock > performance.now() && nsc !== st.sc)) { st.sc = nsc; if (o) o.sc = nsc; } else if (st && o) o.sc = st.sc;   // just warped: ignore old news
   });
-  const drop = () => { const rec = conns.get(conn.peer); if (conns.delete(conn.peer)) { others.delete(conn.peer); if (rec) { stats.delete(rec.slot); toast('P' + rec.slot + 'が部屋から出ました'); } renderList(); } };
+  const drop = () => { const rec = conns.get(conn.peer); if (conns.delete(conn.peer)) { others.delete(conn.peer); if (rec) { stats.delete(rec.slot); toast('P' + rec.slot + 'が部屋から出ました'); } renderList(); sendRoom(); } };
   conn.on('close', drop);
   conn.on('error', drop);
 }
@@ -137,8 +138,24 @@ function stepAuras(now) {
     });
   }
 }
+// 待機部屋：1秒ごとに「まだいるよ」を送り合う。15秒届かない人は部屋から外す（親が消えたら子はロビーへ）
+let waitPing = 0;
+function waitTick(now) {
+  if (now < waitPing) return;
+  waitPing = now + 1000;
+  if (isHost) {
+    for (const [id, rec] of [...conns]) {
+      if (now - rec.last > TIMEOUT_MS) { try { rec.conn.close(); } catch (e) {} conns.delete(id); others.delete(id); stats.delete(rec.slot); sendRoom(); continue; }
+      if (rec.conn.open) rec.conn.send({ t: 'ping' });
+    }
+  } else if (hostConn) {
+    if (now - lastHostMsg > TIMEOUT_MS) { endRoom('親との通信が途切れたため、部屋から出ました。'); return; }
+    if (hostConn.open) hostConn.send({ t: 'ping' });
+  }
+}
 // 1秒に約15回：親は全員の状態を計算して送る／子は自分の位置を送る
 function netTick() {
+  if (screen === 'wait' && peer) { waitTick(performance.now()); return; }
   if (screen !== 'play' || !peer) return;
   const now = performance.now();
   if (isHost) {

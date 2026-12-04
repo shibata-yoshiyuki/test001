@@ -467,6 +467,10 @@ function frame(now) {
     const f = Math.floor(now / 125) % 4;
     cardCtx.forEach((c, i) => { c.clearRect(0, 0, FW, FH); if (imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
   }
+  if (screen === 'wait') {           // the waiting room: everyone's character walks on the spot
+    const f = Math.floor(now / 125) % 4;
+    waitCtx.forEach(([c, i]) => { c.clearRect(0, 0, FW, FH); if (imgs[i] && imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
+  }
   if (screen === 'play') {
     const run = $('run').checked, fast = now < me.fastUntil, speed = (run ? 96 : 48) * (fast ? FAST_MULT : 1) * SPD_MULT[charStat(me.c).spd] * (mode === 'story' && save.gear.shoes ? SHOES_MULT : 1);   // each character walks at its own speed
     // input priority: keys / pad  >  stick
