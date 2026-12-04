@@ -24,11 +24,11 @@ async def main():
         cA = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(cA, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:0,talked:false}))")
         Bp = await mk(cA, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         
         code = await A.evaluate("roomCode")
         await Bp.evaluate("localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:63,talked:true}))")
-        await Bp.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
+        await Bp.evaluate(f"pickChar(4); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
         print('A', await A.evaluate("[save.cleared, prog(), stats.get(1).own, stats.get(1).cleared, stats.get(2).own, stats.get(2).cleared, me.relic, bridgeOpen()]"))
         print('B', await Bp.evaluate("[save.cleared, prog(), me.relic, ownedRelics(), bridgeOpen(), JSON.parse(localStorage.getItem('dotwalk_story_new_v1')).cleared]"))
         await asyncio.sleep(1); print('during talk A:', await A.evaluate("[dlgOpen, $('banner').textContent]")); await A.evaluate("dlgQueue=[]; for(let i=0;i<12&&dlgOpen;i++) nextLine();"); await asyncio.sleep(1.5); print('banner A:', await A.evaluate("$('banner').textContent"), '/ B:', await Bp.evaluate("$('banner').textContent"), '/ toastB:', await Bp.evaluate("$('play-msg').textContent")); await Bp.screenshot(path=OUT+'/rshare_B.png')

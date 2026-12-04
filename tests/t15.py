@@ -20,7 +20,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1.5)
         await pg.screenshot(path=OUT+'/select2.png', full_page=True)
-        await pg.evaluate("document.querySelector('#pick-1').click(); document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(1); document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
         print(await pg.evaluate("[stats.get(1).weapon, stats.get(1).lm, me.lm]"), errs)
         await b.close()
     srv.kill()

@@ -20,7 +20,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await pg.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
-        await pg.evaluate("document.querySelector('#pick-4').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(4); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         await pg.evaluate("goTo('adb','ad')"); await asyncio.sleep(9); await pg.evaluate("dlgQueue=[]; while(dlgOpen) nextLine(); stats.get(1).invUntil=performance.now()+1e9; banner('')")
         await pg.evaluate("const e=[...enemies.values()].find(e=>e.boss); withMap(e.sc,()=>hitEnemy(e,1,e.maxHp*.4,'',true))")
         for i in range(30):

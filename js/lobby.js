@@ -3,50 +3,40 @@
 // character select, create / join a room, entering and leaving play, fullscreen, the player list
 // (loaded 7/14: may use anything from the files loaded before it)
 // ================================================================================================
-(() => {
-  const box = document.querySelector('#select .cards');
-  CHARS.forEach((c, i) => {
-    const b = document.createElement('button');
-    b.className = 'card'; b.id = 'pick-' + i; b.dataset.i = String(i);
-    const cv = document.createElement('canvas'); cv.width = 20; cv.height = 32;
-    const sp = document.createElement('span'); sp.textContent = c[1];
-    const S = charStat(i), dl = document.createElement('dl'); dl.className = 'cstats';
-    for (const [k, v] of [['武器', WEAPONS[S.w].name], ['ライフ', '♥'.repeat(S.life)], ['歩く速度', LEVEL_NAMES[S.spd]], ['攻撃速度', LEVEL_NAMES[S.atk]]]) {
-      const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v;
-      if (k === 'ライフ') dd.className = 'hearts';
-      dl.append(dt, dd);
-    }
-    const note = document.createElement('small'); note.className = 'cnote'; note.textContent = S.note;
-    b.append(cv, sp, dl, note); box.append(b);
-  });
-})();
 
 // ---- 画面の切りかえとキャラ選び ----------------------------------
-// 画面の切りかえ（キャラ選び／ロビー／ゲーム）
+// 画面の切りかえ（ロビー／待機部屋／ゲーム）
 function show(name) {
   screen = name;
-  $('select').hidden = name !== 'select';
   $('lobby').hidden = name !== 'lobby';
   $('wait').hidden = name !== 'wait';
   $('play').hidden = name !== 'play';
 }
 // ロビーのお知らせ文
 function lobbyMsg(text, err) { const el = $('lobby-msg'); el.textContent = text; el.classList.toggle('err', !!err); }
-const cardCtx = CHARS.map((_, i) => { const c = document.querySelector('#pick-' + i + ' canvas').getContext('2d'); c.imageSmoothingEnabled = false; return c; });
-try { const s = localStorage.getItem('chara'); if (s !== null) $('pick-' + s)?.classList.add('last'); } catch (e) {}
-document.querySelectorAll('.card').forEach(b => b.addEventListener('click', () => {
-  me.c = Math.min(CHARS.length - 1, Math.max(0, +b.dataset.i | 0));
+// キャラ：前に使ったキャラ（はじめてならランダム）。待機部屋で選び直す
+function pickChar(i) {
+  me.c = Math.min(CHARS.length - 1, Math.max(0, i | 0)); me.w = charWeapon(me.c);
   try { localStorage.setItem('chara', String(me.c)); } catch (e) {}
-  show('lobby'); lobbyMsg('');
-  const q = new URLSearchParams(location.search).get('room');
-  if (q) { $('code-in').value = q.replace(/\D/g, '').slice(0, 4); $('join').focus(); }
-}));
-$('back').addEventListener('click', () => show('select'));
-// ニックネーム（ブラウザに覚える。空ならキャラの名前）
-try { me.nm = cleanName(localStorage.getItem(NAME_KEY)); } catch (e) { me.nm = ''; }
-$('nick').value = me.nm;
-$('nick').addEventListener('input', () => { me.nm = cleanName($('nick').value); try { localStorage.setItem(NAME_KEY, me.nm); } catch (e) {} });
+}
+{ let c = null; try { c = localStorage.getItem('chara'); } catch (e) {} pickChar(c !== null && CHARS[+c] ? +c : Math.floor(Math.random() * CHARS.length)); }
+// なまえ：ブラウザに覚える（8文字まで）。はじめてならランダムな名前。待機部屋で変える
+const NAME_A = ['げんきな', 'しずかな', 'まじめな', 'ねむい', 'はやい', 'つよい', 'ちいさな', 'ふしぎな', 'のんきな', 'かしこい', 'ゆうかんな', 'あかるい'];
+const NAME_B = ['ネコ', 'イヌ', 'タヌキ', 'キツネ', 'ウサギ', 'クマ', 'リス', 'ペンギン', 'カメ', 'トリ', 'カエル', 'パンダ'];
+function randomName() { for (;;) { const n = pickOne(NAME_A) + pickOne(NAME_B); if ([...n].length <= NAME_MAX && n !== me.nm) return n; } }
+function setName(n) {
+  me.nm = cleanName(n);
+  try { localStorage.setItem(NAME_KEY, me.nm); } catch (e) {}
+  if (screen !== 'wait' || roomStarted) return;
+  if (isHost) { const st = stats.get(1); if (st) st.nm = me.nm; sendRoom(); }
+  else if (hostConn && hostConn.open) { const mine = waitPs.find(p => p[0] === me.slot); if (mine) mine[2] = me.nm; hostConn.send({ t: 'wname', nm: me.nm }); renderWait(); }
+}
+{ let n = ''; try { n = localStorage.getItem(NAME_KEY); } catch (e) {} if (n === null || n === undefined) setName(randomName()); else me.nm = cleanName(n); }
+$('nick').addEventListener('input', () => setName($('nick').value));
 $('nick').addEventListener('change', () => { $('nick').value = me.nm; });
+$('nick-dice').addEventListener('click', () => { setName(randomName()); $('nick').value = me.nm; });
+// 招待リンク（?room=1234）で開いたときは、部屋コードを入れておく
+{ const q = new URLSearchParams(location.search).get('room'); if (q) { $('code-in').value = q.replace(/\D/g, '').slice(0, 4); setTimeout(() => $('join').focus(), 0); } }
 
 // ---- 部屋を作る・入る --------------------------------------------
 // 4けたの部屋番号
@@ -103,9 +93,9 @@ function renderSaveInfo() {
   const c = v ? v.cleared | 0 : 0;
   const line = document.createElement('span'); line.style.display = 'block';
   const cb = coopBest(), cl = document.createElement('span'); cl.style.display = 'block';
-  cl.append('協力（塔・迷宮チャレンジ）の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'まだ挑戦していません'));
+  cl.append('協力の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'なし'));
   if (cb) cl.append('　', eraseButton(() => { try { localStorage.removeItem(COOP_KEY); } catch (e) {} }));
-  line.append('ストーリー（四つの秘宝）の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
+  line.append('ストーリーの記録：' + (!v || (!c && !v.talked) ? 'なし' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
   if (v) line.append(eraseButton(() => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save = loadSave(); }));
   el.append(line, cl);
 }
@@ -264,9 +254,10 @@ function enterWait() {
   $('wait-code').textContent = roomCode;
   $('wait-mode').textContent = 'モード：' + MODE_LABEL();
   $('wait-start').hidden = !isHost; $('wait-ready').hidden = isHost;
-  $('wait-chars').hidden = true; $('wait-char').setAttribute('aria-expanded', 'false'); disarmStart();
+  $('wait-chars').hidden = false; $('wait-char').setAttribute('aria-expanded', 'true'); disarmStart();   // (choose your character here: open at first)
+  $('nick').value = me.nm;
   $('wait-msg').textContent = isHost
-    ? '仲間に部屋コードか招待リンクを送り、そろったら「入室」を押してください。ゲームが始まってからも、あとから入れます。（親はこの画面を開いたままにしてください。別のアプリに切りかえると、みんながつながれなくなります）'
+    ? '部屋コードか招待リンクを仲間に送り、そろったら「入室」。親はこの画面を開いたままにしてください。'
     : '親が「入室」を押すとゲームが始まります。少し待ってください。';
   history.replaceState(null, '', '?room=' + roomCode);
   renderWait();
@@ -292,6 +283,7 @@ function renderWait() {
   const mine = waitPs.find(p => p[0] === me.slot);
   if (!isHost) { const on = !!(mine && mine[3]); $('wait-ready').setAttribute('aria-pressed', String(on)); $('wait-ready').textContent = on ? '準備OK ✓' : '準備OK'; }
   if (isHost && !startArmed) { const n = waitPs.length - 1, ok = n - notReady().length; $('wait-start').textContent = '入室（ゲームを始める）' + (n ? '　準備OK ' + ok + '/' + n : ''); }
+  const mg = $('wait-me-cv').getContext('2d'); mg.imageSmoothingEnabled = false; waitCtx.push([mg, me.c]);   // you, next to the name
   renderWaitChars();
 }
 // 待機部屋でキャラを選び直す（「キャラを変える」で出る一覧）
@@ -299,6 +291,7 @@ function renderWaitChars() {
   const box = $('wait-chars'); if (box.hidden) { box.replaceChildren(); return; }
   box.replaceChildren(...CHARS.map((ch, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.i = String(i); if (i === me.c) b.className = 'on';
+    const S = charStat(i); b.title = ch[1] + '：' + WEAPONS[S.w].name + '・ライフ ' + S.life + '・歩く速度 ' + LEVEL_NAMES[S.spd] + '・攻撃速度 ' + LEVEL_NAMES[S.atk] + (S.note ? '。' + S.note : '');
     const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, i]);
     const t = document.createElement('span'); t.textContent = ch[1];
@@ -311,9 +304,7 @@ function chooseWaitChar(i) {
   $('wait-chars').hidden = true; $('wait-char').setAttribute('aria-expanded', 'false');
   i = Math.min(CHARS.length - 1, Math.max(0, i | 0));
   const changed = i !== me.c;
-  me.c = i; me.w = charWeapon(i);
-  try { localStorage.setItem('chara', String(i)); } catch (e) {}
-  document.querySelectorAll('.card.last').forEach(b => b.classList.remove('last')); $('pick-' + i)?.classList.add('last');
+  pickChar(i);
   if (isHost) { const st = stats.get(1); if (st) setupStat(st, i, save.gear); sendRoom(); }
   else if (hostConn && hostConn.open) {
     if (changed) { const mine = waitPs.find(p => p[0] === me.slot); if (mine) { mine[1] = i; mine[3] = 0; } }   // (shown at once; the host's list follows)

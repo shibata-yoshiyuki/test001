@@ -26,7 +26,7 @@ async def main():
         A = await mk(ctx, errs, 'A')
         # A: 4 treasures, the demon lord not beaten yet
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:31,talked:true}))")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(2)
         await A.evaluate(CLOSE)
         print('castle2', await A.evaluate("[curScene, SWITCHES.length, DOORS.map(d=>[d.look,d.x,d.y,d.lock])]"))
         rd = await A.evaluate("(({x,y})=>({x,y}))(DOORS.find(d=>d.look==='royal'))")
@@ -41,7 +41,7 @@ async def main():
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B')
         await B.evaluate("localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
-        await B.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3.5)
+        await B.evaluate(f"pickChar(4); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3.5)
         await A.bring_to_front(); await A.evaluate(CLOSE); await asyncio.sleep(.3)
         print('A relics', await A.evaluate("ownedRelics()"))
         await A.evaluate(f"me.x={rd['x']}; me.y={rd['y']+14}"); await asyncio.sleep(.4)

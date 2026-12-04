@@ -41,7 +41,7 @@ if (typeof fetch === 'function') fetch(location.pathname + '?v=' + Date.now(), {
     const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = '新しい版があります。ここを押して再読み込み';
     b.addEventListener('click', () => location.replace(location.pathname + '?v=' + Date.now() + (new URLSearchParams(location.search).get('room') ? '&room=' + new URLSearchParams(location.search).get('room') : '')));
     $('ver').append(b);
-    if ($('lobby').hidden && $('select').hidden) toast('新しい版のページがあります。退出してから再読み込みしてください。');
+    if (screen === 'play') toast('新しい版のページがあります。退出してから再読み込みしてください。');
   }
 }).catch(() => {});
 
@@ -64,7 +64,7 @@ const game = { wave: 0, phase: 'wait', until: 0, queue: [], nextSpawn: 0, banner
 let lastUI = '', lastWeaponKey = '', lastBossKey = '';
 // 部屋の親が持つ、プレイヤー1人分の状態（ライフ・武器・クリア記録など）の初期値
 const freshStat = () => ({ life: LIFE_MAX, invUntil: performance.now() + 1500, down: false, downUntil: 0, ko: 0, weapon: 'knife', lastAtk: -1e9, fastUntil: 0, cleared: 0 });
-let screen = 'select';
+let screen = 'lobby';
 let peer = null, isHost = false, roomCode = '';
 let hostConn = null;               // client side: connection to host
 const conns = new Map();           // host side: peerId -> {conn, slot, last}

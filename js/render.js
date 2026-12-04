@@ -473,10 +473,6 @@ function frame(now) {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
   bgm(pickBgm());
   if (screen === 'play') { if (!me.down && !sndDown && me.life > sndLife) sfx('heal'); sndLife = me.life; sndDown = me.down; }
-  if (screen === 'select') {
-    const f = Math.floor(now / 125) % 4;
-    cardCtx.forEach((c, i) => { c.clearRect(0, 0, FW, FH); if (imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });
-  }
   if (screen === 'wait') {           // the waiting room: everyone's character walks on the spot
     const f = Math.floor(now / 125) % 4;
     waitCtx.forEach(([c, i]) => { c.clearRect(0, 0, FW, FH); if (imgs[i] && imgs[i].complete) c.drawImage(imgs[i], f * FW, 0, FW, FH, 0, 0, FW, FH); });

@@ -20,7 +20,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await pg.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:31,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
-        await pg.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         await pg.evaluate("goTo('k0','castle2'); dlgQueue=[]; while(dlgOpen) nextLine();"); await asyncio.sleep(.5)
         # from the shore: walk right along the bridge, then up into the gate
         await pg.evaluate("const by=Math.round(MAP_H*.16+2); let x=Math.round(MAP_W*.72); while(x>0 && !canStand(x*TILE+8, by*TILE+12)) x--; me.x=x*TILE+8; me.y=by*TILE+12; $('run').checked=false;")

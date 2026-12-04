@@ -24,7 +24,7 @@ async def main():
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1.5)
         await pg.screenshot(path=OUT+'/select.png', full_page=True)
         for ci, mode in [(3,'coop'),(4,'story'),(8,'pvp')]:
-            await pg.evaluate(f"document.querySelector('#pick-{ci}').click()")
+            await pg.evaluate(f"pickChar({ci})")
             await pg.evaluate(f"document.querySelector('#{ {'coop':'create-coop','story':'create-story','pvp':'create'}[mode] }').click()")
             await asyncio.sleep(1.2)
             r = await pg.evaluate("""(()=>{ const st=stats.get(1); const x0=me.x; return {mode, c:me.c, w:st.weapon, lm:st.lm, life:st.life, mew:me.w, melm:me.lm, cd:cdOf(me.c, me.w)} })()""")
@@ -40,7 +40,7 @@ async def main():
             await pg.screenshot(path=f'{OUT}/play_{mode}.png')
             await pg.evaluate("endRoom('')"); await pg.evaluate("show('select')"); await asyncio.sleep(.3)
         # healer aura: life drop then wait
-        await pg.evaluate("document.querySelector('#pick-4').click()"); await pg.evaluate("document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(4)"); await pg.evaluate("document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
         await pg.evaluate("stats.get(1).life=1; stats.get(1).auraAt=performance.now()+500"); await asyncio.sleep(1.5)
         print('aura life', await pg.evaluate("stats.get(1).life"), await pg.evaluate("$('play-msg').textContent"))
         print('errors', errs)

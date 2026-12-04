@@ -24,7 +24,7 @@ async def main():
         await A.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await A.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:63,talked:true}))")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
         await A.evaluate("DEBUG.god=true; goTo('skyT','sky')"); await asyncio.sleep(5); await A.evaluate(CLOSE)
         async def play_floor(label):
             st = await A.evaluate(ST); print(label, 'start', st, 'bossHP', await A.evaluate("[...enemies.values()].filter(e=>e.boss&&e.sc===curScene).map(e=>e.maxHp)"))

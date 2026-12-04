@@ -24,9 +24,9 @@ async def main():
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
         Bp = await mk(ctx, errs, 'B')
         await A.screenshot(path=OUT+'/w_select.png', full_page=True)
-        await A.evaluate("document.querySelector('#pick-6').click(); document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(6); document.querySelector('#create-coop').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-8').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        await Bp.evaluate(f"pickChar(8); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         print('weapons', await A.evaluate("[...stats.entries()].map(([s,st])=>s+':'+st.weapon).join()"))
         # place test dummies: 3 skeletons in a cluster, freeze them
         await A.evaluate("enemies.clear(); game.phase='wait'; stats.forEach(st=>st.invUntil=performance.now()+1e9)")
@@ -49,7 +49,7 @@ async def main():
         print('rocket at range end: fx on B', await Bp.evaluate("bossFx.length"), 'shots', await Bp.evaluate("shots.size"))
         # pvp
         await A.evaluate("endRoom('')"); await asyncio.sleep(.5)
-        await A.evaluate("document.querySelector('#pick-8').click(); document.querySelector('#create').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(8); document.querySelector('#create').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
         await Bp.evaluate(f"show('lobby'); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         await A.evaluate("const o=[...others.values()][0]; stats.get(o.slot).invUntil=0; me.x=o.x-80; me.y=o.y"); await asyncio.sleep(.4)

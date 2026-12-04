@@ -34,12 +34,12 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs = []; ctx = await b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True)
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("$('name-in') && ($('name-in').value='おやだよ'); document.querySelector('#pick-0').click(); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("$('name-in') && ($('name-in').value='おやだよ'); pickChar(0); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         pages = [A]
         for i in range(1, 10):
             P = await mk(ctx, errs, 'P%d' % (i + 1))
-            await P.evaluate(f"document.querySelector('#pick-{i % 9}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()")
+            await P.evaluate(f"pickChar({i % 9}); $('code-in').value='{code}'; document.querySelector('#join').click()")
             pages.append(P); await asyncio.sleep(.4)
         await asyncio.sleep(3)
         print('count', await A.evaluate("$('wait-count').textContent"))

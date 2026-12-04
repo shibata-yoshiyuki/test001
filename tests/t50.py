@@ -28,7 +28,7 @@ async def main():
         print('songs', await A.evaluate("Object.entries(SONG_DATA).map(([k,D])=>[k, D.m.length, D.b.length, D.m.filter(x=>x&&x.n===null).length + D.b.filter(x=>x&&x.n===null).length])"))
         print('before tap', await A.evaluate("[!!actx, bgmWant]"))
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1|2|4|8,talked:true}))")
-        await A.click('#pick-0'); await A.click('#create-story'); await asyncio.sleep(2)
+        await A.evaluate('pickChar(0)'); await A.click('#create-story'); await asyncio.sleep(2)
         await A.evaluate(REC); await A.evaluate("DEBUG.god=true")
         print('after tap', await A.evaluate("[actx && actx.state, bgmWant, bgmNow, $('snd').textContent]"))
         s0 = await A.evaluate("bgmStep"); await asyncio.sleep(1.5); print('music runs', s0, '->', await A.evaluate("bgmStep"))

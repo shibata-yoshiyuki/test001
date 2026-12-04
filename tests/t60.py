@@ -26,12 +26,12 @@ async def main():
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear()")
         btn = {'story':'#create-story','coop':'#create-coop','pvp':'#create'}[mode]
-        await A.evaluate(f"document.querySelector('#pick-0').click(); document.querySelector('{btn}').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate(f"pickChar(0); document.querySelector('{btn}').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
         code = await A.evaluate("roomCode")
         G = []
         for i in range(1, 11):
             pg = await mk(ctx, errs, 'G%d' % i)
-            await pg.evaluate(f"document.querySelector('#pick-{i % 7}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()")
+            await pg.evaluate(f"pickChar({i % 7}); $('code-in').value='{code}'; document.querySelector('#join').click()")
             await asyncio.sleep(2.5)
             G.append(pg)
         print('host count', await A.evaluate("$('count').textContent"), 'slots', await A.evaluate("[...conns.values()].map(r=>r.slot).sort((a,b)=>a-b).join(',')"))
@@ -59,7 +59,7 @@ async def main():
         # one leaves, a new one takes the free slot
         await G[3].close(); await asyncio.sleep(17)
         N = await mk(ctx, errs, 'N')
-        await N.evaluate(f"document.querySelector('#pick-2').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+        await N.evaluate(f"pickChar(2); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
         print('rejoin slot', await N.evaluate("me.slot"), 'host count', await A.evaluate("$('count').textContent"))
         print('errors', errs[:8], len(errs)); await b.close()
     srv.kill()

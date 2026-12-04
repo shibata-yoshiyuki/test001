@@ -14,8 +14,8 @@ async def mk(ctx, errs, tag):
     await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     await pg.goto('http://localhost:' + PORT + '/index.html'); await asyncio.sleep(.8); return pg
 async def nick(pg, text):
-    await pg.evaluate("document.querySelector('#pick-0').click()")   # (to the lobby, where the name box is)
-    await pg.evaluate("show('lobby')"); await pg.fill('#nick', text); await pg.evaluate("$('nick').dispatchEvent(new Event('change'))")
+    await pg.evaluate("pickChar(0)")
+    await pg.evaluate("t => { setName(t); $('nick').value = me.nm; }", text)   # (the name box is in the waiting room: set it before making / joining the room)
 async def main():
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', PORT], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     await asyncio.sleep(1)
@@ -28,9 +28,9 @@ async def main():
         await A.evaluate("document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B'); await nick(B, ' <b>ゆう&"\\n ')
-        await B.evaluate(f"document.querySelector('#pick-3').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+        await B.evaluate(f"pickChar(3); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
         C = await mk(ctx, errs, 'C'); await nick(C, '')
-        await C.evaluate(f"document.querySelector('#pick-5').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+        await C.evaluate(f"pickChar(5); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
         print('wait list (C)', await C.evaluate("[...document.querySelectorAll('#wait-list li')].map(l => l.textContent).join(' | ')"))
         await A.evaluate("$('wait-start').click()"); await asyncio.sleep(2)
         print('play list (A)', await A.evaluate("[...document.querySelectorAll('#plist li')].map(l => l.textContent.replace(/\\s+/g, ' ')).join(' | ')"))

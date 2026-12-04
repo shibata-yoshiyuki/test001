@@ -20,7 +20,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await pg.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:31,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
-        await pg.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         await pg.evaluate("goTo('fv','k0'); dlgQueue=[]; while(dlgOpen) nextLine();"); await asyncio.sleep(.3)
         await pg.evaluate("goTo('fd','fv'); dlgQueue=[]; while(dlgOpen) nextLine(); stats.get(1).invUntil=performance.now()+1e9"); await asyncio.sleep(.4)
         box = await pg.evaluate("(()=>{const r=$('swap').getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2]})()")

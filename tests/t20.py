@@ -23,9 +23,9 @@ async def main():
         ctx = await b.new_context(viewport={'width':1000,'height':700}); errs=[]
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        await Bp.evaluate(f"pickChar(4); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         print('A', await A.evaluate("[curScene, Math.round(me.x/TILE*10)/10, Math.round(me.y/TILE*10)/10, me.dir, Math.round(KING.y/TILE), canStand(me.x,me.y)]"))
         print('B', await Bp.evaluate("[curScene, Math.round(me.x/TILE*10)/10, Math.round(me.y/TILE*10)/10, me.dir, canStand(me.x,me.y)]"))
         await asyncio.sleep(.3); await A.screenshot(path=OUT+'/start.png')

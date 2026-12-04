@@ -21,7 +21,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1.2)
         await pg.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1,talked:true,weapons:[],chests:[],hearts:0}))")
-        await pg.evaluate("document.querySelector('#pick-4').click()"); await asyncio.sleep(.3)
+        await pg.evaluate("pickChar(4)"); await asyncio.sleep(.3)
         await pg.evaluate("document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         await pg.evaluate("goTo('k0','castle2')"); await asyncio.sleep(1.5)
         print('k0 peaceful', await pg.evaluate("[areaOf('k0').phase, enemiesIn('k0'), $('mode-chip').textContent]"))

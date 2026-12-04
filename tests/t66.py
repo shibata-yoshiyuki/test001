@@ -16,7 +16,7 @@ async def mk(ctx, errs, tag):
     await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     await pg.goto('http://localhost:' + PORT + '/index.html'); await asyncio.sleep(.8); return pg
 async def join(pg, code, c):
-    await pg.evaluate(f"document.querySelector('#pick-{c}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+    await pg.evaluate(f"pickChar({c}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
 STATE = "(()=>{ const st = stats.get(2) || {}; return [st.ko, [...(st.prel||[])].join(','), st.life, st.relic, Math.round((others.get([...conns.keys()].find(k => conns.get(k).slot === 2)) || {}).x || 0)] })()"
 async def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else 'coop'
@@ -26,7 +26,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs = []; ctx = await b.new_context(viewport={'width': 900, 'height': 640})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B'); await join(B, code, 2)       # ヤミさん (2 lives)
         await A.evaluate("DEBUG.god = true")

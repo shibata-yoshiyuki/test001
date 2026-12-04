@@ -19,10 +19,10 @@ async def mk(ctx, errs, tag):
     await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     await pg.goto('http://localhost:' + PORT + '/index.html'); await asyncio.sleep(.6); return pg
 async def join(pg, code, c):
-    await pg.evaluate(f"document.querySelector('#pick-{c}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
+    await pg.evaluate(f"pickChar({c}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
 LIST = "[...document.querySelectorAll('#wait-list li')].map(l => l.textContent).join(' | ')"
 async def pick(pg, i):
-    await pg.evaluate("$('wait-char').click()"); await asyncio.sleep(.2)
+    await pg.evaluate("if ($('wait-chars').hidden) $('wait-char').click()"); await asyncio.sleep(.2)
     await pg.evaluate(f"document.querySelector('#wait-chars button[data-i=\"{i}\"]').click()"); await asyncio.sleep(.6)
 async def main():
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', PORT], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -35,7 +35,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs = []; ctx = await b.new_context(viewport={'width': 900, 'height': 700})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-coop').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B'); await join(B, code, 1)
         C = await mk(ctx, errs, 'C'); await join(C, code, 2)
@@ -49,7 +49,7 @@ async def main():
         check(st2[0] == 4 and st2[1] == await A.evaluate("charWeapon(4)") and st2[2] == await A.evaluate("charLife(4)"), 'host record follows the guest\'s new character')
         check(await C.evaluate("waitPs.map(p => p[1]).join()") == '7,4,2', 'everyone sees the new characters')
         check(await A.evaluate("stats.get(1).c") == 7 and await A.evaluate("localStorage.getItem('chara')") == '7', 'host\'s own change kept (and remembered)')
-        await B.evaluate("$('wait-char').click()"); await asyncio.sleep(.3)
+        await B.evaluate("if ($('wait-chars').hidden) $('wait-char').click()"); await asyncio.sleep(.3)
         await B.screenshot(path=f'{OUT}/t71_picker.png')
         await B.set_viewport_size({'width': 844, 'height': 390}); await asyncio.sleep(.3); await B.screenshot(path=f'{OUT}/t71_picker_land.png')
         check(await B.evaluate("document.querySelector('#wait-ready').getBoundingClientRect().bottom <= innerHeight"), 'landscape: buttons on screen with the picker open')
@@ -84,7 +84,7 @@ async def main():
         # 5) a room where nobody pressed 準備OK: two presses start it
         for pg in (A, B, C): await pg.evaluate("endRoom('')")
         await asyncio.sleep(.5)
-        await A.evaluate("show('select'); document.querySelector('#pick-0').click(); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode"); await join(B, code, 3)
         await A.evaluate("$('wait-start').click()"); await asyncio.sleep(.5)
         check(await A.evaluate("screen") == 'wait', 'pvp: first press waits')

@@ -24,9 +24,9 @@ async def main():
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-4').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(4); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-0').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        await Bp.evaluate(f"pickChar(0); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         # both in the castle hall, both hurt; the healer's aura fires
         await Bp.evaluate("me.x = 13*TILE+20; me.y = 12*TILE"); await A.evaluate("me.x = 13*TILE-10; me.y = 12*TILE"); await asyncio.sleep(.5)
         await A.evaluate("stats.forEach(st=>st.life=1); stats.get(1).auraAt=performance.now()+300"); await asyncio.sleep(.75)

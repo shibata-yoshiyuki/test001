@@ -30,7 +30,7 @@ async def main():
         for ice in ['ok', 'fail', 'hang']:
             errs = []; ctx = await b.new_context(viewport={'width': 900, 'height': 640})
             A = await mk(ctx, errs, 'A', ice)
-            await A.evaluate("document.querySelector('#pick-0').click()"); await asyncio.sleep(.3)
+            await A.evaluate("pickChar(0)"); await asyncio.sleep(.3)
             relay = await A.evaluate("$('relay').textContent")
             t0 = await A.evaluate("performance.now()")
             await A.evaluate("document.querySelector('#create-coop').click()")
@@ -40,7 +40,7 @@ async def main():
             took = round((await A.evaluate("performance.now()") - t0) / 1000, 1)
             code = await A.evaluate("roomCode")
             B = await mk(ctx, errs, 'B', ice)
-            await B.evaluate(f"document.querySelector('#pick-3').click(); $('code-in').value='{code}'; document.querySelector('#join').click()")
+            await B.evaluate(f"pickChar(3); $('code-in').value='{code}'; document.querySelector('#join').click()")
             await asyncio.sleep(5 if ice == 'hang' else 2.5)
             optsA = await A.evaluate("JSON.stringify(window.__peerOpts.map(o => o && o.config && o.config.iceServers.map(s => s.credential || 'stun')))")
             optsB = await B.evaluate("JSON.stringify(window.__peerOpts.map(o => o && o.config && o.config.iceServers.map(s => s.credential || 'stun')))")

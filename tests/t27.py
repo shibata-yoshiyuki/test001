@@ -24,9 +24,9 @@ async def main():
         ctx = await b.new_context(viewport={'width':1000,'height':700}); errs=[]
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:63,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        await Bp.evaluate(f"pickChar(4); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         for pg in (A, Bp): await pg.evaluate("goTo('underT','under')"); 
         await asyncio.sleep(4.5)
         await A.evaluate("for (const [sl,st] of stats) { st.down=true; st.downUntil=performance.now()+1e9; }")

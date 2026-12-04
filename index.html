@@ -34,21 +34,13 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 1.6rem; margin: 0
 h2 { font-family: var(--display); font-weight: 400; font-size: 1.15rem; margin: 0 0 12px; }
 .sub { margin: 0; color: var(--muted); font-size: .9rem; }
 .box { border: 3px solid var(--ink); background: var(--panel); padding: 20px; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
-.card {
-  display: grid; justify-items: center; gap: 8px; cursor: pointer;
-  background: var(--key); border: 2px solid var(--line); padding: 14px 22px 12px;
-  font: 700 .9rem var(--body); color: var(--ink); padding: 10px 6px 8px;
-}
-.card:hover, .card.last { border-color: var(--accent); }
-.card canvas { width: 60px; height: 96px; image-rendering: pixelated; background: #46663f; }
-.cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.cstats { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; margin: 0; font-weight: 400; font-size: .78rem; text-align: left; width: 100%; }
-.cstats dt { color: var(--muted); }
-.cstats dd { margin: 0; }
-.cstats .hearts { color: #e5484d; letter-spacing: .05em; }
-.cnote { width: 100%; font-weight: 400; font-size: .72rem; color: var(--muted); line-height: 1.4; text-align: left; }
 .lobby { display: grid; gap: 18px; }
+.lobby .foot { display: grid; gap: 2px; border-top: 1px solid var(--line); padding-top: 10px; }
+.lobby .foot .sub { font-size: .78rem; }
+.wait-me { gap: 8px; margin: 4px 0 8px; }
+.wait-me canvas { width: 30px; height: 48px; image-rendering: pixelated; }
+#nick { font: 1rem var(--body); letter-spacing: 0; width: 9em; padding: 6px 8px; }
+#nick-dice { padding: 5px 9px; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .btn {
   font: 700 .95rem var(--body); color: var(--ink); background: var(--key);
@@ -243,9 +235,6 @@ button.chip { cursor: pointer; }
 @media (max-width: 640px) {                /* phones (portrait): smaller top bar and buttons */
   body { padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); padding-block: 14px 22px; }
   .box { padding: 14px; }
-  .cards { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .card { padding: 8px 6px; gap: 5px; }
-  .card canvas { width: 45px; height: 72px; }
   .hud-top, .hud-bottom { gap: 4px; }
   .chip { padding: 3px 7px; font-size: .74rem; gap: 4px; }
   .code { font-size: .95rem; letter-spacing: .08em; }
@@ -280,6 +269,10 @@ button.chip { cursor: pointer; }
   #wait-msg { min-height: 0; font-size: .8rem; }
   .wait-act { position: sticky; bottom: 0; background: var(--panel); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
   #wait-start, #wait-ready, #wait-char { padding: 6px 12px; }
+  .wait-me { margin: 2px 0 4px; gap: 6px; }
+  .wait-me canvas { width: 20px; height: 32px; }
+  #nick { padding: 3px 6px; font-size: .9rem; }
+  #wait-char, #nick-dice { padding: 3px 9px; font-size: .85rem; }
   .wait-chars { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px; padding: 4px; margin-bottom: 4px; }
   .wait-chars button { padding: 1px 4px; font-size: .72rem; }
 }
@@ -290,34 +283,18 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <div class="wrap">
   <div>
     <h1>ドット王国</h1>
-    <p class="sub">キャラを選んで部屋を作るか、部屋コードで入ると、最大10人で同じ画面を歩けます。</p>
   </div>
 
-  <!-- 1. character select -->
-  <section id="select" class="box">
-    <h2>使うキャラを選んでください</h2>
-    <div class="cards">
-      <!-- cards are built from CHARS in the script -->
-    </div>
-  </section>
-
-  <!-- 2. lobby -->
-  <section id="lobby" class="box" hidden>
+  <!-- 1. lobby: make a room or go into one (the character and the name are chosen in the waiting room) -->
+  <section id="lobby" class="box">
     <div class="lobby">
-      <div class="row">
-        <label for="nick" class="label">なまえ</label>
-        <input type="text" id="nick" maxlength="16" autocomplete="nickname" placeholder="キャラの名前">
-        <span class="sub">8文字まで。仲間の画面に出ます（空ならキャラの名前）</span>
-      </div>
       <div>
         <h2>部屋を作る</h2>
         <div class="row">
-          <button class="btn primary" id="create-story">ストーリー（四つの秘宝）で作る</button>
-          <button class="btn primary" id="create-coop">協力（塔・迷宮チャレンジ）で作る</button>
-          <button class="btn primary" id="create">対戦モードで作る</button>
+          <button class="btn primary" id="create-story">ストーリー</button>
+          <button class="btn primary" id="create-coop">協力</button>
+          <button class="btn primary" id="create">対戦モード</button>
         </div>
-        <p class="sub">ストーリー：魔王の手下からお城を守り、東西南北の町の近くにある4つの秘宝を集めて、海の向こうの魔王の城を目指します（クリア後は「空の島」と「地下の古代都市」でやり込み）。みんな別々の場所にいてOK。進み具合はこのブラウザに保存されます。協力：天空の塔か深淵の迷宮（どちらかはランダム）を、みんなで15階までのぼります。3階ごとにボス。秘宝はボスや大きな魔物が落とします。対戦：プレイヤー同士で戦い、先に5回倒した人の勝ち。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
-        <p class="sub" id="story-save"></p>
       </div>
       <div>
         <h2>部屋に入る</h2>
@@ -328,10 +305,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
         </div>
       </div>
       <p class="msg" id="lobby-msg" role="status"></p>
-      <button class="link" id="back">キャラを選び直す</button>
-      <a class="link" href="items.html">アイテム素材一覧</a>
-      <p class="sub" id="ver"></p>
-      <p class="sub" id="relay"></p>
+      <div class="foot">
+        <p class="sub" id="story-save"></p>
+        <p class="sub" id="ver"></p>
+        <p class="sub" id="relay"></p>
+      </div>
     </div>
   </section>
 
@@ -343,14 +321,20 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
       <span class="label">部屋コード</span><b class="wait-code" id="wait-code"></b>
       <button class="btn" id="wait-copy">招待リンクをコピー</button>
     </div>
+    <div class="row wait-me">
+      <canvas id="wait-me-cv" width="20" height="32" aria-hidden="true"></canvas>
+      <label for="nick" class="label">なまえ</label>
+      <input type="text" id="nick" maxlength="16" autocomplete="nickname">
+      <button class="btn" id="nick-dice" title="ランダムな名前にする" aria-label="ランダムな名前にする">🎲</button>
+      <button class="btn" id="wait-char" aria-expanded="true">キャラを変える</button>
+    </div>
+    <div class="wait-chars" id="wait-chars" aria-label="キャラを選ぶ"></div>
     <h3 class="wait-h" id="wait-count">参加者</h3>
     <ul class="wait-list" id="wait-list" aria-label="待機部屋の参加者"></ul>
-    <div class="wait-chars" id="wait-chars" hidden aria-label="キャラを選び直す"></div>
     <p class="msg" id="wait-msg" role="status"></p>
     <div class="row wait-act">
       <button class="btn primary" id="wait-start">入室（ゲームを始める）</button>
       <button class="btn ready" id="wait-ready" aria-pressed="false">準備OK</button>
-      <button class="btn" id="wait-char" aria-expanded="false">キャラを変える</button>
       <button class="link" id="wait-leave">部屋を出る</button>
     </div>
   </section>
@@ -406,7 +390,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04s';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04t';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

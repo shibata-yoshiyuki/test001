@@ -25,7 +25,7 @@ async def main():
             errs=[]; ctx = await b.new_context(viewport={'width':w,'height':h}, device_scale_factor=2, is_mobile=True, has_touch=True)
             A = await mk(ctx, errs, 'A')
             await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1|8|16|32,talked:true,gear:{map:true,book:true}}))")
-            await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+            await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
             await A.evaluate("DEBUG.god=true; goTo('fdb','fd')"); await asyncio.sleep(6)
             await A.evaluate("dlgQueue=[]; for(let i=0;i<20&&dlgOpen;i++) nextLine(); toast('炎の魔人のまわりに火の玉が出た！ 離れて！')"); await asyncio.sleep(.4)
             r = await A.evaluate("(()=>{const b=$('bossbar').getBoundingClientRect(), t=$('play-msg').getBoundingClientRect(), top=document.querySelector('.hud-top').getBoundingClientRect(); return [$('bossbar').hidden, Math.round(top.bottom), Math.round(b.top), Math.round(b.bottom), Math.round(t.top)]})()")

@@ -27,7 +27,7 @@ async def main():
         await A.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await A.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
-        await A.evaluate("document.querySelector('#pick-3').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate("pickChar(3); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
         await A.evaluate(SETUP)
         print('order sky', await A.evaluate("TOWERS.skyT.bosses.map((t,i)=>((i+1)*3)+':'+BOSS_NAMES[t]).join(' ')"))
         print('order under', await A.evaluate("TOWERS.underT.bosses.map((t,i)=>((i+1)*3)+':'+BOSS_NAMES[t]).join(' ')"))

@@ -25,7 +25,7 @@ async def main():
         errs=[]; ctx = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true,gear:{heart:true}}))")
-        await A.click('#pick-3'); await A.click('#create-story'); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate('pickChar(3)'); await A.click('#create-story'); await asyncio.sleep(2); await A.evaluate(CLOSE)
         await A.evaluate("goTo('skyT','sky')"); await asyncio.sleep(1.2); await A.evaluate("(()=>{ const A=areaOf('skyT'); for (const e of [...enemies.values()]) if (e.sc==='skyT') enemies.delete(e.id); A.floor=3; A.phase='intro'; A.until=0; })()"); await asyncio.sleep(1.5); await A.evaluate(CLOSE)
         print('floor1 boss', await A.evaluate(f"(()=>{{const e={BOSS}; return [e.type, e.maxHp, BOSS_HP[e.type], e.haste, areaOf('skyT').rage, $('boss-rage').textContent]}})()"))
         # anger grows

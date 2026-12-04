@@ -22,7 +22,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs=[]; ctx = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1|2|4|8,talked:true,combos:['fire+wind']}))")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         print('book btn before', await A.evaluate("$('cbook').hidden"), 'map btn', await A.evaluate("$('mapbtn').hidden"))
         for sc, gear, a, b2 in [('tv','map','fire','wind'),('av','book','fire','thunder')]:
             await A.evaluate(f"goTo('{sc}','k0')"); await asyncio.sleep(1.5)

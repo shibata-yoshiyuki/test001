@@ -23,9 +23,9 @@ async def main():
         ctx = await b.new_context(viewport={'width':1000,'height':700}); errs=[]
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:31,talked:true,weapons:[],chests:[],hearts:0,info:[]}))")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-6').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
+        await Bp.evaluate(f"pickChar(6); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(1.5)
         await A.evaluate("dlgQueue=[]; while(dlgOpen) nextLine(); goTo('dcb','dc'); stats.forEach(s=>s.invUntil=performance.now()+1e9)"); await Bp.evaluate("dlgQueue=[]; while(dlgOpen) nextLine(); goTo('dcb','dc')")
         for i in range(120):
             await A.evaluate("dlgQueue=[]; while(dlgOpen) nextLine()"); await Bp.evaluate("dlgQueue=[]; while(dlgOpen) nextLine()")

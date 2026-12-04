@@ -22,10 +22,10 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs=[]; ctx = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(ctx, errs, 'A')
-        await A.click('#pick-0'); await A.click('#create'); await asyncio.sleep(2)
+        await A.evaluate('pickChar(0)'); await A.click('#create'); await asyncio.sleep(2)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B')
-        await B.evaluate(f"document.querySelector('#pick-5').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
+        await B.evaluate(f"pickChar(5); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
         await A.bring_to_front()
         # place them: B 200px left of A, facing A; no monsters
         await A.evaluate("for (const e of [...enemies.values()]) enemies.delete(e.id); pvp.nextBig = performance.now()+1e9; stats.get(1).prel = new Set(['wind']); me.prel = new Set(['wind']); setRelic('wind')")

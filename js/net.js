@@ -96,6 +96,13 @@ function onHostConnection(conn) {
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t === 'ping') { rec.last = performance.now(); return; }   // waiting room: still here
     if (d.t === 'ready') { if (!roomStarted) { rec.ready = !!d.r; rec.last = performance.now(); sendRoom(); } return; }   // waiting room: 準備OK
+    if (d.t === 'wname') {                      // waiting room: a new name
+      if (roomStarted) return;
+      const nm = cleanName(d.nm), st = stats.get(rec.slot), o = others.get(conn.peer);
+      if (st) st.nm = nm;
+      if (o) o.nm = nm;
+      rec.last = performance.now(); sendRoom(); return;
+    }
     if (d.t === 'wchar') {                      // waiting room: chose another character (and is no longer ready)
       if (roomStarted) return;
       const c = Math.min(CHARS.length - 1, Math.max(0, d.c | 0)), st = stats.get(rec.slot), o = others.get(conn.peer);

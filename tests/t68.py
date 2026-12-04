@@ -23,12 +23,12 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs = []; ctx = await b.new_context(viewport={'width': 900, 'height': 640})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         G = []
         for i in range(1, 5):
             pg = await mk(ctx, errs, 'G%d' % i)
-            await pg.evaluate(f"document.querySelector('#pick-{i}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
+            await pg.evaluate(f"pickChar({i}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
             G.append(pg)
         B = G[0]
         await B.evaluate("window.__notes = []; const _t = toast; toast = t => { window.__notes.push(String(t)); _t(t); }; 0")

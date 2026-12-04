@@ -22,7 +22,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs=[]; ctx = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:1|2,talked:true,gear:{book:true}}))")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         print('btn', await A.evaluate("$('cbook').hidden"))
         print('king', await A.evaluate("kingLines(prog()).map(l=>l.t).join(' / ')"))
         # second treasure -> hint

@@ -29,7 +29,7 @@ async def main():
         errs=[]; ctx = await b.new_context(viewport={'width':900,'height':640})
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:63,talked:true}))")
-        await A.evaluate("document.querySelector('#pick-3').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate("pickChar(3); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
         await A.evaluate(SETUP)
         for tw, types in [('skyT', [19, 20, 21, 22, 23, 24]), ('underT', [25, 26, 28, 29, 30, 31])]:
             await A.evaluate(f"goTo('{tw}', '{tw[:-1] if tw=='skyT' else 'under'}')"); await asyncio.sleep(1.2); await A.evaluate(CLOSE)

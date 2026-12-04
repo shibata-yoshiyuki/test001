@@ -19,7 +19,7 @@ async def main():
         await pg.route('**/peerjs.min.js', lambda r: r.fulfill(body=STUB, content_type='text/javascript'))
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1); await pg.evaluate("localStorage.clear()")
-        await pg.evaluate("document.querySelector('#pick-1').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
+        await pg.evaluate("pickChar(1); document.querySelector('#create-story').click()"); await asyncio.sleep(1)
         await pg.evaluate("dlgQueue=[]; for(let i=0;i<12&&dlgOpen;i++) nextLine(); save.talked=true; goTo('k0','castle2')"); await asyncio.sleep(8)
         print('story k0', await pg.evaluate("[curScene, areaOf('k0').phase, enemiesIn('k0')]"))
         await pg.evaluate("save.cleared=1; goTo('fd','fv')"); await asyncio.sleep(3)

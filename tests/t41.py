@@ -25,9 +25,9 @@ async def main():
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:31,talked:true,info:['fire','wind','thunder','water','light','dark']}))")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-6').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
+        await Bp.evaluate(f"pickChar(6); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
         # demon lord clear -> ending
         await A.evaluate("save.cleared=31; roomBits=31; for (const st of stats.values()) { st.own = 31; st.cleared = 31; } goTo('dcb','dc')"); await asyncio.sleep(5.5)
         await A.evaluate("withMap('dcb', () => { for (const e of [...enemies.values()].filter(e=>e.sc==='dcb' && e.boss)) { e.shield=0; hitEnemy(e, 1, 9999, '', true, 'fire'); } })"); await asyncio.sleep(3)

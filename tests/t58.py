@@ -24,11 +24,11 @@ async def main():
         errs=[]; ctx = await b.new_context(viewport={'width':760,'height':560})
         A = await mk(ctx, errs, 'A')
         await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
-        await A.evaluate("document.querySelector('#pick-3').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
+        await A.evaluate("pickChar(3); document.querySelector('#create-story').click()"); await asyncio.sleep(2); await A.evaluate(CLOSE)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B')
         await B.evaluate("localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
-        await B.evaluate(f"document.querySelector('#pick-6').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
+        await B.evaluate(f"pickChar(6); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(3)
         await A.evaluate("DEBUG.god=true")
         for tw, back, floor, tag in [('skyT','sky',13,'sky13'), ('skyT','sky',27,'sky27'), ('underT','under',13,'under13'), ('underT','under',27,'under27')]:
             for pg in (A, B): await pg.evaluate(f"goTo('{tw}','{back}')")

@@ -28,7 +28,7 @@ async def main():
         print('new', await D.evaluate("localStorage.getItem('dotwalk_story_new_v1')"))
         print('ss', await D.evaluate("sessionStorage.getItem('dotwalk_debug')"))
         await D.click('#s-go'); await asyncio.sleep(1.5)
-        await D.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(2.5)
+        await D.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(2.5)
         print('scene', await D.evaluate("[curScene, save.cleared, save.tower, DEBUG]"))
         await D.evaluate("const st=stats.get(me.slot); st.life=0; st.down=true"); await asyncio.sleep(.5)
         print('god', await D.evaluate("const st=stats.get(me.slot); [st.down, st.life]"))

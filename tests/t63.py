@@ -15,7 +15,7 @@ async def mk(ctx, errs, tag):
     await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
     await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(.8); return pg
 async def join(pg, code, c):
-    await pg.evaluate(f"document.querySelector('#pick-{c}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+    await pg.evaluate(f"pickChar({c}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
 async def main():
     m = sys.argv[1] if len(sys.argv) > 1 else 'story'
     srv = subprocess.Popen([sys.executable,'-m','http.server',PORT],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -25,7 +25,7 @@ async def main():
         errs=[]; ctx = await b.new_context(viewport={'width':900,'height':640})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
         btn = {'story':'#create-story','coop':'#create-coop','pvp':'#create'}[m]
-        await A.evaluate(f"document.querySelector('#pick-0').click(); document.querySelector('{btn}').click()"); await asyncio.sleep(1.5)
+        await A.evaluate(f"pickChar(0); document.querySelector('{btn}').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         print('host', await A.evaluate("[screen, $('wait-mode').textContent, $('wait-count').textContent, $('wait-start').hidden, enemies.size]"))
         B = await mk(ctx, errs, 'B'); await join(B, code, 3)

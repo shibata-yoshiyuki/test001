@@ -26,9 +26,9 @@ async def main():
         errs=[]; ctx = await b.new_context(viewport={'width':1000,'height':700})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear(); localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
         Bp = await mk(ctx, errs, 'B')
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
-        await Bp.evaluate(f"document.querySelector('#pick-4').click(); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
+        await Bp.evaluate(f"pickChar(4); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
         await A.evaluate("goTo('fd','fv')"); await Bp.evaluate("goTo('fd','fv')"); await asyncio.sleep(2)
         await Bp.evaluate("me.x = (await0 = 0, 0) || me.x")
         for key in ['fire+light','light+wind','light+thunder','light+water','dark+fire','dark+wind','dark+thunder','dark+water','dark+light']:

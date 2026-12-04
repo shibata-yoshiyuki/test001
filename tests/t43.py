@@ -19,7 +19,7 @@ async def main():
         await pg.route('**/peerjs.min.js', lambda r: r.fulfill(body=STUB, content_type='text/javascript'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await pg.evaluate("localStorage.setItem('dotwalk_story_new_v1', JSON.stringify({v:2,cleared:255,talked:true}))")
-        await pg.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
+        await pg.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.5)
         for sc, back in [('fdx','fd'),('wdx','wd')]:
             await pg.evaluate(f"goTo('{sc}','{back}')"); await asyncio.sleep(.2)
             print(sc, await pg.evaluate(f"[ENTS['{back}'], canStand(ENTS['{back}'].x, ENTS['{back}'].y), Math.round(me.x), Math.round(me.y), REWARD, save.gear]"))

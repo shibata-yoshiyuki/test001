@@ -22,10 +22,10 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs=[]; ctx = await b.new_context(viewport={'width':760,'height':560})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         B = await mk(ctx, errs, 'B')
-        await B.evaluate(f"document.querySelector('#pick-0').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
+        await B.evaluate(f"pickChar(0); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.5)
         await A.evaluate("window.__n=0; const _pa=performAttack; performAttack=function(a,f){ const st=stats.get(a.slot), before=st&&st.lastAtk; const r=_pa(a,f); if (a.slot===2 && st && st.lastAtk!==before) window.__n++; return r; }; 0")
         await A.evaluate("setInterval(()=>{ for (const st of stats.values()) st.invUntil = performance.now()+5000; }, 200); 0")
         async def hold(sec):

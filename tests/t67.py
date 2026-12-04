@@ -16,7 +16,7 @@ async def mk(ctx, errs, tag):
     await pg.goto('http://localhost:' + PORT + '/index.html'); await asyncio.sleep(.8); return pg
 async def join(ctx, errs, code, i):
     pg = await mk(ctx, errs, 'G%d' % i)
-    await pg.evaluate(f"document.querySelector('#pick-{i % 9}').click(); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
+    await pg.evaluate(f"pickChar({i % 9}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(2.2)
     return pg
 async def main():
     srv = subprocess.Popen([sys.executable, '-m', 'http.server', PORT], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -25,7 +25,7 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
         errs = []; ctx = await b.new_context(viewport={'width': 900, 'height': 640})
         A = await mk(ctx, errs, 'A'); await A.evaluate("localStorage.clear()")
-        await A.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
+        await A.evaluate("pickChar(0); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         code = await A.evaluate("roomCode")
         print('goal table', await A.evaluate("[1,2,3,4,5,6,7,8,9,10].map(pvpGoal).join(' ')"))
         G = []
@@ -49,7 +49,7 @@ async def main():
         print('win', await A.evaluate("[pvp.over, stats.get(2).ko]"), '| guest result', await G[1].evaluate("$('te-title').textContent"))
         # a small room: 3 players -> 5
         ctx2 = await b.new_context(); H = await mk(ctx2, errs, 'H')
-        await H.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
+        await H.evaluate("pickChar(0); document.querySelector('#create').click()"); await asyncio.sleep(1.5)
         c2 = await H.evaluate("roomCode")
         for i in range(1, 3): await join(ctx2, errs, c2, i)
         await H.evaluate("$('wait-start').click()"); await asyncio.sleep(1.5)

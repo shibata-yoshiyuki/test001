@@ -29,7 +29,7 @@ async def main():
         await pg.route('**/fonts.googleapis.com/**', lambda r: r.fulfill(body='', content_type='text/css'))
         await pg.goto('http://localhost:'+PORT+'/index.html'); await asyncio.sleep(1)
         await pg.evaluate("localStorage.clear()")
-        await pg.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.2)
+        await pg.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.2)
         await lines(pg, '[はじめてお城に入ったとき]', OUT+'/i_opening.png')
         await asyncio.sleep(.3)
         print('talked', await pg.evaluate("save.talked"), '/ chip:', await pg.evaluate("$('mode-chip').textContent"), '/ toast:', await pg.evaluate("$('play-msg').textContent"))
@@ -47,7 +47,7 @@ async def main():
         print('chip:', await pg.evaluate("$('mode-chip').textContent"), '/ toast:', await pg.evaluate("$('play-msg').textContent"), '/ cleared', await pg.evaluate("save.cleared"))
         # a second visit: no opening again
         await pg.evaluate("endRoom(''); show('select')"); await asyncio.sleep(.3)
-        await pg.evaluate("document.querySelector('#pick-0').click(); document.querySelector('#create-story').click()"); await asyncio.sleep(1.2)
+        await pg.evaluate("pickChar(0); document.querySelector('#create-story').click()"); await asyncio.sleep(1.2)
         print('2回目 dialog?', await pg.evaluate("dlgOpen"))
         print('errors', errs)
         await b.close()
