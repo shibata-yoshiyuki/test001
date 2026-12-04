@@ -179,7 +179,7 @@
 | ガイコツ | WAVE 3〜 | 3 | 追ってくる |
 | まじない師 | WAVE 4〜 | 2 | 距離を取って紫の弾を撃つ |
 
-敵と武器の画像は [0x72 DungeonTileset II](https://0x72.itch.io/dungeontileset-ii)（CC0）を使っています（`assets/enemies/LICENSE.txt`、`assets/weapons/LICENSE.txt`）。武器の画像は、飛んでいく矢・投げ斧と、振り上げたハンマーの3つだけを使っています（刀や鞭の攻撃は弧の線、杖の弾は丸で描きます）。ストーリーの敵のうち、色変えした敵と大怪鳥は `tools/gen_enemies.py` で作っています。
+敵と武器の画像は [0x72 DungeonTileset II](https://0x72.itch.io/dungeontileset-ii)（CC0）を使っています（`assets/enemies/LICENSE.txt`、`assets/weapons/LICENSE.txt`）。塔と迷宮の魔物（天使兵〜屍の大王）は、このゲームのために `tools/gen_tower_enemies.py` で描いたドット絵です。武器の画像は、飛んでいく矢・投げ斧と、振り上げたハンマーの3つだけを使っています（刀や鞭の攻撃は弧の線、杖の弾は丸で描きます）。ストーリーの敵のうち、色変えした敵と大怪鳥は `tools/gen_enemies.py` で作っています。
 
 ### 対戦モード
 - プレイヤー同士で戦います。ライフはキャラごと（2〜4）、どの武器でも1回当たると1減ります
