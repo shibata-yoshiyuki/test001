@@ -16,6 +16,7 @@ const CODE_CHARS = '0123456789';
 const SEND_MS = 66, TIMEOUT_MS = 15000, JOIN_TIMEOUT_MS = 25000;
 // battle
 const LIFE_MAX = 3, INV_MS = 1000, DOWN_MS = 3000;   // lives, invincible time after a hit, battle respawn wait
+const SPAWN_INV_MS = 1500, PVP_SPAWN_INV_MS = 3000;  // invincible after coming back (battle: longer, but your own attack ends it)
 // その人のライフの上限（キャラごとにちがう）。p = 状態（lm を持つ）
 const lifeMaxOf = p => (p && p.lm) || LIFE_MAX;
 // 敵の強さを決めるときの人数：4人までは人数どおり、5人目からは1人を0.5人として数える（10人で7人分）

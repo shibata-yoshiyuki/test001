@@ -89,6 +89,7 @@ function performAttack(a, fromPeer) {
   st.weapon = wk;
   if (now - st.lastAtk < cdNow(st.c, wk, st.fastUntil, now) * 0.75) return;      // too fast: ignore (a melon soda makes it shorter)
   if (mode === 'pvp' && pvp.over) return;                    // the battle is over
+  if (st.spawnProt) { st.spawnProt = false; if (st.invUntil > now) st.invUntil = now; }   // battle: attacking ends the safety after coming back
   st.lastAtk = now;
   // a charged attack counts only with a treasure this player has and has put on, and not too often
   const R = a.ch && typeof RELICS !== 'undefined' && RELICS[a.ch];
@@ -516,7 +517,7 @@ function onHit(d) {
 function onRespawn(d) {
   if (d.slot === me.slot) {
     me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me); 
-    toast('復活しました'); sfx('revive');
+    toast(d.pv ? '復活しました（' + Math.round(d.pv / 1000) + '秒間は無敵。自分が攻撃すると解けます）' : '復活しました'); sfx('revive');
   } else {
     const o = otherBySlot(d.slot);
     if (o) { o.x = o.dx = d.x; o.y = o.dy = d.y; o.down = false; o.life = d.lm || lifeMaxOf(o); }

@@ -180,6 +180,16 @@ function stepAuras(now) {
     });
   }
 }
+// 親：対戦で復活する場所。島の歩ける所を20か所ためして、ほかの人（と大きな魔物）からいちばん遠い所
+function farSpot(slot) {
+  const foes = [...alivePlayers().filter(q => q.slot !== slot), ...[...enemies.values()].filter(e => e.sc === SC && ENEMY_TYPES[e.type].mid)];
+  let best = null, bestD = -1;
+  for (let i = 0; i < 20; i++) {
+    const p = randomLandSpot(), d = foes.length ? Math.min(...foes.map(q => Math.hypot(q.x - p.x, q.y - p.y))) : 0;
+    if (d > bestD) { best = p; bestD = d; }
+  }
+  return best || randomLandSpot();
+}
 // 待機部屋：1秒ごとに「まだいるよ」を送り合う。15秒届かない人は部屋から外す（親が消えたら子はロビーへ）
 let waitPing = 0;
 function waitTick(now) {
@@ -206,14 +216,15 @@ function netTick() {
     for (const [slot, st] of stats) {            // revive downed players (near a living friend in the same place)
       if (!(st.down && now >= st.downUntil)) continue;
       withMap(st.sc || 'island', () => {
-        st.down = false; st.life = lifeMaxOf(st); st.invUntil = now + 1500;
-        let p = randomLandSpot();
+        st.down = false; st.life = lifeMaxOf(st);
+        st.invUntil = now + (mode === 'pvp' ? PVP_SPAWN_INV_MS : SPAWN_INV_MS); st.spawnProt = mode === 'pvp';
+        let p = mode === 'pvp' ? farSpot(slot) : randomLandSpot();
         if (mode !== 'pvp') {
           const mates = alivePlayers().filter(q => q.slot !== slot);
           const m = pickOne(mates);
           if (m) for (let i = 0; i < 20; i++) { const x = m.x + (Math.random() - .5) * 60, y = m.y + (Math.random() - .5) * 40; if (canStand(x, y)) { p = { x, y }; break; } }
         }
-        const msg = { t: 'respawn', slot, x: p.x, y: p.y, lm: lifeMaxOf(st) };
+        const msg = { t: 'respawn', slot, x: p.x, y: p.y, lm: lifeMaxOf(st), pv: mode === 'pvp' ? PVP_SPAWN_INV_MS : 0 };
         broadcast(msg); onRespawn(msg);
       });
     }
