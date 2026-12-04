@@ -66,6 +66,7 @@ input[type=text] {
 .wait-list canvas { width: 30px; height: 48px; image-rendering: pixelated; flex: none; }
 .wait-list .dot { width: 10px; height: 10px; flex: none; border: 1px solid #111; }
 #wait-start[hidden] { display: none; }
+.link.warn, .chip.warn { color: #fff; background: var(--warn); border-color: var(--warn); text-decoration: none; padding: 2px 8px; }
 .wait-list .wt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
 .wait-list .rdy { font-size: .7rem; line-height: 1.35; font-weight: 700; padding: 0 5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .wait-list .rdy.ok { background: #2f9e5b; border-color: #2f9e5b; color: #fff; }
@@ -390,7 +391,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04t';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04u';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

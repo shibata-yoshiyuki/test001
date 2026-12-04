@@ -206,6 +206,7 @@ function joinRoom() {
         return;
       }
       if (d.t === 'ping') { lastHostMsg = performance.now(); return; }   // the waiting room: the host is still here
+      if (d.t === 'bye') { endRoom('親が部屋を終えたため、部屋が終了しました。', true); return; }
       if (d.t === 'room') { lastHostMsg = performance.now(); waitPs = d.ps || []; if (screen === 'wait') renderWait(); return; }   // who is in the waiting room
       if (d.t === 'start') { lastHostMsg = performance.now(); if (screen === 'wait') { enterPlay(); toast('ゲームが始まりました！'); sfx('clear'); } return; }
       if (d.t === 'all') { lastHostMsg = performance.now(); applyAll(d.ps); if (d.en) applyEnemies(d.en); if (d.g) updateGameUI(d.g); if (d.pk) applyPickups(d.pk); }
@@ -255,7 +256,7 @@ function enterWait() {
   $('wait-mode').textContent = 'モード：' + MODE_LABEL();
   $('wait-start').hidden = !isHost; $('wait-ready').hidden = isHost;
   $('wait-chars').hidden = false; $('wait-char').setAttribute('aria-expanded', 'true'); disarmStart();   // (choose your character here: open at first)
-  $('nick').value = me.nm;
+  $('nick').value = me.nm; leaveDisarm.forEach(f => f());
   $('wait-msg').textContent = isHost
     ? '部屋コードか招待リンクを仲間に送り、そろったら「入室」。親はこの画面を開いたままにしてください。'
     : '親が「入室」を押すとゲームが始まります。少し待ってください。';
@@ -344,7 +345,6 @@ function startGame() {
   applyDebug(mode);
 }
 $('wait-start').addEventListener('click', onStartClick);
-$('wait-leave').addEventListener('click', () => endRoom(''));
 $('wait-copy').addEventListener('click', copyInvite);
 // ---- ゲームを始める・やめる --------------------------------------
 // ゲーム画面に切りかえる
@@ -361,9 +361,10 @@ function enterPlay() {
   resize();
 }
 // 部屋を出る（ロビーに戻る）
-function endRoom(msg) {
+function endRoom(msg, over) {        // over: the host closed the room (no going back in)
   const wasGuest = !!peer && !isHost && roomCode;   // (a guest who lost the room: offer to go back in)
-  if (msg && wasGuest) { $('code-in').value = roomCode; msg += ' 部屋が続いていれば、「入る」を押すと5分以内なら前の続きから遊べます。'; }
+  if (isHost) for (const rec of conns.values()) if (rec.conn.open) try { rec.conn.send({ t: 'bye' }); } catch (e) {}   // tell everyone at once
+  if (msg && wasGuest && !over) { $('code-in').value = roomCode; msg += ' 部屋が続いていれば、「入る」を押すと5分以内なら前の続きから遊べます。'; }
   DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = []; gone.clear();
   $('theend').hidden = true; delete $('theend').dataset.pvp;
   const p = peer;
@@ -375,7 +376,7 @@ function endRoom(msg) {
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true; $('cbook').hidden = true; $('cbook-panel').hidden = true; $('mapbtn').hidden = true; $('mini').hidden = true;
   storyPh = ''; roomInfo.clear(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
-  if (p) try { p.destroy(); } catch (e) {}
+  if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300);   // (a moment for 'bye' to go out)
   history.replaceState(null, '', location.pathname);
   document.body.style.overflow = '';
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -395,7 +396,27 @@ fsBtn.addEventListener('click', () => {
   else document.documentElement.requestFullscreen().catch(() => toast('このブラウザでは全画面にできません。'));
 });
 document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面'; setTimeout(resize, 50); });
-$('leave').addEventListener('click', () => endRoom(''));
+// 部屋を出る（ゲーム中の「退出」・待機部屋の「部屋を出る」）。親が出ると部屋が終わるので、仲間がいるときは4秒以内にもう一度押したときだけ
+const LEAVE_WARN = '親が抜けると部屋が終わり、仲間は全員ロビーにもどります。';
+function leaveButton(id) {
+  const b = $(id), label = b.textContent;
+  let armed = 0;
+  const disarm = () => { clearTimeout(armed); armed = 0; b.textContent = label; b.classList.remove('warn'); };
+  b.addEventListener('click', () => {
+    if (isHost && conns.size && !armed) {
+      armed = setTimeout(disarm, 4000);
+      b.textContent = 'もう一度押すと終了'; b.classList.add('warn');
+      if (screen === 'play') toast(LEAVE_WARN + '（4秒以内にもう一度「退出」で終わります）');
+      else $('wait-msg').textContent = LEAVE_WARN + '（4秒以内にもう一度押すと終わります）';
+      sfx('swap'); return;
+    }
+    disarm(); endRoom('');
+  });
+  return disarm;
+}
+const leaveDisarm = [leaveButton('leave'), leaveButton('wait-leave')];
+// 親が仲間のいる部屋のページを閉じる・再読み込みするときは、ブラウザの確認を出す
+addEventListener('beforeunload', e => { if (isHost && peer && conns.size) { e.preventDefault(); e.returnValue = ''; } });
 // 右下の「音」：あり → 効果音だけ → なし（ブラウザに覚える）
 { const b = $('snd'), show = () => { b.textContent = SOUND_LABEL[soundMode]; };
   show(); b.addEventListener('click', () => { setSoundMode(SOUND_MODES[(SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length]); show(); sfx('swap'); }); }
