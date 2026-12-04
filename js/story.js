@@ -124,7 +124,8 @@ function stepPanels(A, now) {
 function stepTower(sc, A, inside, now) {
   const T = TOWERS[sc];
   if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the 10th floor is beaten: back to the island
-  if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
+  if (A.phase === 'idle') { A.inst++; A.floor = Math.max(1, A.startFloor | 0); A.phase = 'intro';   // (startFloor: debug.html, co-op only)
+    A.until = now + 3000; A.bossName = ''; A.rage = 0; }
   const fe = towerFe(A.floor || 1);                                      // how strong this floor is (co-op: 2 floors of the tower per floor)
   if (A.phase === 'intro' && now >= A.until && A.floor % BOSS_EVERY) {   // a floor of monsters: beat them all
     const f = fe, k = Math.floor(f / BOSS_EVERY), set = T.floors[k % T.floors.length], n = inside.length;
@@ -138,7 +139,7 @@ function stepTower(sc, A, inside, now) {
     A.left = A.mobQ.length + alive;
     if (!A.mobQ.length && !alive) {                                          // all beaten: the floor is cleared
       clearPlace(sc); reviveAll(now);
-      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
+      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor, dbg: A.debug ? 1 : 0 }; if (!sendTo(sl, m)) onTowerFloor(m); }
       A.phase = 'clear'; A.until = now + 3000;
       return;
     }
@@ -159,7 +160,7 @@ function stepTower(sc, A, inside, now) {
     const boss = [...enemies.values()].find(e => e.sc === sc && e.boss);
     if (!boss) {                                                            // the boss of this floor is down (no healing: heal yourselves)
       clearPlace(sc); reviveAll(now); A.rage = 0;
-      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
+      for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor, dbg: A.debug ? 1 : 0 }; if (!sendTo(sl, m)) onTowerFloor(m); }
       if (mode === 'coop' && A.floor >= COOP_TOP) coopWin(A, now);         // co-op: the 15th floor is beaten
       else if (A.floor >= TOWER_TOP) { A.phase = 'top'; A.until = now + 7000; }   // the top: conquered
       else { A.phase = 'clear'; A.until = now + 3500; }
@@ -226,6 +227,7 @@ function towerTop(sc, A, inside, now) {
 function onTowerFloor(d) {
   const k = d.k === 'under' ? 'under' : 'sky', f = d.f | 0;
   if (mode === 'coop') {                                          // co-op: its own record (the tower and the labyrinth together)
+    if (d.dbg) { toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！（デバッグ中なので記録には残しません）'); return; }
     const best = coopBest() < f; if (best) { try { localStorage.setItem(COOP_KEY, String(f)); } catch (e) {} }
     toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= COOP_TOP ? ' 15階をのりこえた！' : best ? ' 協力の最高記録！' : ''));
     return;
@@ -258,9 +260,16 @@ function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, tre
   for (const [sl, st] of stats) {
     st.ko = 0; st.life = lifeMaxOf(st); st.relic = '';
     if (st.prel && st.prel.size) { st.prel.clear(); const m = { t: 'prel', slot: sl, rs: [] }; if (!sendTo(sl, m)) onPvpRelics(m); }
+    if (DEBUG.coopRelics) debugGiveRelics(sl);
   }
   reviveAll(now);
   Object.assign(A, { phase: 'idle', floor: 1, rage: 0, bossName: '', left: 0 });
+}
+// 親：デバッグ（debug.html）で「秘宝を全部持って始める」とき、その人に6つ全部わたす
+function debugGiveRelics(sl) {
+  const st = stats.get(sl); if (!st) return;
+  st.prel = new Set(Object.keys(RELICS)); if (!st.relic) st.relic = 'fire';
+  const m = { t: 'prel', slot: sl, rs: [...st.prel], re: st.relic }; if (!sendTo(sl, m)) onPvpRelics(m);
 }
 // 親：協力で秘宝を落とす。だれも持っていない（少ない）ものから、ちがう種類を n 個。手の届く地面に
 function coopDropRelics(e) {

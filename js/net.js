@@ -80,6 +80,7 @@ function onHostConnection(conn) {
     }
     toast('P' + slot + '（' + nameOf(st) + '）が' + (back ? 'もどってきました' : '入りました'));
     if (mode === 'pvp') pvpSetGoal(roomStarted);   // battle: more players, more knock-outs to win
+    if (mode === 'coop' && DEBUG.coopRelics && !back) debugGiveRelics(slot);   // debug.html: everyone starts with every treasure
     renderList(); sendRoom();
   });
   conn.on('data', d => {

@@ -103,20 +103,21 @@ function renderSaveInfo() {
   const c = v ? v.cleared | 0 : 0;
   const line = document.createElement('span'); line.style.display = 'block';
   const cb = coopBest(), cl = document.createElement('span'); cl.style.display = 'block';
-  cl.textContent = '協力（塔・迷宮チャレンジ）の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'まだ挑戦していません');
+  cl.append('協力（塔・迷宮チャレンジ）の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'まだ挑戦していません'));
+  if (cb) cl.append('　', eraseButton(() => { try { localStorage.removeItem(COOP_KEY); } catch (e) {} }));
   line.append('ストーリー（四つの秘宝）の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
-  if (v) {
-    const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
-    let armed = 0;
-    b.addEventListener('click', () => {
-      if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
-      clearTimeout(armed); try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-      save = loadSave();
-      renderSaveInfo();
-    });
-    line.append(b);
-  }
+  if (v) line.append(eraseButton(() => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save = loadSave(); }));
   el.append(line, cl);
+}
+// 「記録を消す」ボタン（まちがえて消さないよう、4秒以内にもう一度押したら消す）
+function eraseButton(erase) {
+  const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
+  let armed = 0;
+  b.addEventListener('click', () => {
+    if (!armed) { armed = setTimeout(() => { armed = 0; b.textContent = '記録を消す'; }, 4000); b.textContent = '本当に消す？（もう一度押す）'; return; }
+    clearTimeout(armed); erase(); renderSaveInfo();
+  });
+  return b;
 }
 // ---- デバッグページ（debug.html）からの指定 ---------------------------
 // sessionStorage の dotwalk_debug：{ start: 始める場所, god: 無敵 }。このタブで部屋を作ったときだけ使う
@@ -125,6 +126,13 @@ let DEBUG = {};                         // what debug.html asked for, read when 
 function applyDebug(m) {
   const D = DEBUG = debugOpts();
   if (D.god) toast('デバッグ：無敵');
+  if (m === 'coop') {                   // co-op: start from a floor / with every treasure
+    const A = areaOf(coopSc), f = Math.max(1, Math.min(COOP_TOP, D.coopFloor | 0));
+    A.startFloor = f; A.debug = f > 1 || !!D.coopRelics;
+    if (D.coopRelics) for (const [sl] of stats) debugGiveRelics(sl);
+    if (A.debug) toast('デバッグ：' + (PLACE_NAME[coopSc] || coopSc) + ' ' + f + '階から' + (D.coopRelics ? '・秘宝を全部持って' : '') + '（記録には残しません）');
+    return;
+  }
   if (m !== 'story' || !D.start || !SCENES[D.start] || D.start === curScene) return;
   setTimeout(() => {
     dlgQueue = []; for (let i = 0; i < 12 && dlgOpen; i++) nextLine();
@@ -145,7 +153,7 @@ function createRoom(tries, m) {
     mode = m;
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
-    if (m === 'coop') coopSc = pickOne(['skyT', 'underT']);   // co-op: the tower or the labyrinth, at random
+    if (m === 'coop') { const D = debugOpts(); coopSc = TOWERS[D.coopTower] ? D.coopTower : pickOne(['skyT', 'underT']); }   // co-op: the tower or the labyrinth, at random (debug.html may choose)
     loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
