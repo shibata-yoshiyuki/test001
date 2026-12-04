@@ -199,7 +199,7 @@ function joinRoom() {
 // ---- 待機部屋 ------------------------------------------------------
 // 部屋を作ったら（入ったら）まず待機部屋。親が「入室」を押すと全員のゲームが始まる。始まったあとに入った人は待機部屋を通らずにゲームへ
 let roomStarted = false, waitPs = [];
-const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）：' + (PLACE_NAME[coopSc] || '') : '対戦（先に' + PVP_WIN + '回倒したら勝ち）';
+const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）' : '対戦（先に' + PVP_WIN + '回倒したら勝ち）';
 // 親：待機部屋にいる人の一覧 [P番号, キャラ]
 function waitRoster() { return [[me.slot, me.c], ...[...conns.values()].map(r => [r.slot, (stats.get(r.slot) || {}).c | 0])].sort((a, b) => a[0] - b[0]); }
 // 親：待機部屋の一覧をみんなに配る（だれかが入った・出たとき）
