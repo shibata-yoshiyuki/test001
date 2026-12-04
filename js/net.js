@@ -69,7 +69,7 @@ function onHostConnection(conn) {
     }
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
-    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc, wait: !roomStarted, ps: roomStarted ? undefined : waitRoster() });
+    conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc, wait: !roomStarted, ps: roomStarted ? undefined : waitRoster(), isl: mode === 'pvp' ? isleNow() : undefined });
     if (mode === 'story') {
       for (const k of roomInfo) conn.send({ t: 'info', k });                                      // hidden ways someone here has heard about
       for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && mode === 'story') shareInfo(k);

@@ -107,8 +107,12 @@ function startGame() {
   if (!isHost || roomStarted || screen !== 'wait') return;
   roomStarted = true; disarmStart();
   const now = performance.now();
+  if (mode === 'pvp') pvpStartIsle();   // battle: the island's size by the number of players now (pvp.js)
   resetGame();
-  for (const rec of conns.values()) { rec.last = now; if (rec.conn.open) rec.conn.send({ t: 'start' }); }   // (the 15-second timeout starts counting from now)
+  for (const rec of conns.values()) {   // (the 15-second timeout starts counting from now)
+    rec.last = now;
+    if (rec.conn.open) rec.conn.send(mode === 'pvp' && rec.sp ? { t: 'start', isl: isleNow(), x: rec.sp.x, y: rec.sp.y } : { t: 'start' });
+  }
   enterPlay();
   applyDebug(mode);
 }

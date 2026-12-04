@@ -40,5 +40,5 @@ const THEMES = {
   castle: { deep: '#221d2b', wave: null, shadow: 'rgba(0, 0, 0, .3)' },
 };
 const SCENES = {
-  island: { w: 72, h: 54, seed: 20261106, oseed: 4242, theme: 'grass', fth: .64, pT: .3, pTl: .035, pR: .025 },   // co-op / battle
+  island: { w: 84, h: 63, seed: 20261106, oseed: 4242, theme: 'grass', fth: .64, pT: .3, pTl: .035, pR: .025 },   // battle (the size changes with the number of players: pvp.js ISLE_SIZES)
 };

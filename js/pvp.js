@@ -4,6 +4,28 @@
 // (loaded 12/17: may use anything from the files loaded before it)
 // ================================================================================================
 
+// ---- 島の広さ ------------------------------------------------------
+// 始めたときの人数で決める（2〜4人 84×63、5〜7人 96×72、8〜10人 108×81 マス。前は人数によらず 72×54）。
+// あとから人が入っても変えない（マップが変わってしまうため）。親が 'start' と 'welcome' の isl で子に伝える
+const ISLE_SIZES = [[84, 63], [96, 72], [108, 81]];
+const isleSizeFor = n => ISLE_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
+function setIsle(wh) {                 // returns true when the island changed (MAPS.island is made again)
+  const ok = Array.isArray(wh) && ISLE_SIZES.some(([w, h]) => w === wh[0] && h === wh[1]);
+  const [w, h] = ok ? wh : ISLE_SIZES[0], S = SCENES.island;
+  if (S.w === w && S.h === h) return false;
+  S.w = w; S.h = h; delete MAPS.island; return true;
+}
+const isleNow = () => [SCENES.island.w, SCENES.island.h];
+// 親：ゲームを始めるとき、人数で島を作り直し、みんなを島のまん中に並べる（子の場所は 'start' で送る）
+function pvpStartIsle() {
+  setIsle(isleSizeFor(conns.size + 1)); loadScene('island');
+  const p = spawnPoint(me.slot); me.x = p.x; me.y = p.y;
+  for (const rec of conns.values()) {
+    const sp = spawnPoint(rec.slot), o = others.get(rec.conn.peer); rec.sp = sp;
+    if (o) { o.x = o.dx = sp.x; o.y = o.dy = sp.y; }
+  }
+}
+
 // ---- 勝ちの回数・雑魚と大きめの魔物・秘宝（親） ------------------------
 // 勝ちに必要な倒した回数：人数が多いと相手も多くてすぐ終わるので、2〜4人で5回・5〜6人で6回・7〜8人で7回・9〜10人で8回
 const pvpGoal = n => n <= 4 ? 5 : n <= 6 ? 6 : n <= 8 ? 7 : 8;

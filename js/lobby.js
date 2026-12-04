@@ -138,6 +138,7 @@ function createRoom(tries, m) {
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
     if (m === 'coop') coopSc = coopPickTower();   // co-op: the tower or the labyrinth, at random (coop.js)
+    if (m === 'pvp') setIsle(ISLE_SIZES[0]);   // (made again for the number of players when the game starts)
     loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
@@ -193,6 +194,7 @@ function joinRoom() {
         clearTimeout(giveUp); clearTimeout(slowMsg);
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
         if (mode === 'coop' && TOWERS[d.sc]) coopSc = d.sc;
+        if (mode === 'pvp') setIsle(d.isl);   // (the battle island's size)
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
@@ -202,7 +204,14 @@ function joinRoom() {
       if (d.t === 'ping') { lastHostMsg = performance.now(); return; }   // the waiting room: the host is still here
       if (d.t === 'bye') { endRoom('親が部屋を終えたため、部屋が終了しました。', true); return; }
       if (d.t === 'room') { lastHostMsg = performance.now(); waitPs = d.ps || []; if (screen === 'wait') renderWait(); return; }   // who is in the waiting room
-      if (d.t === 'start') { lastHostMsg = performance.now(); if (screen === 'wait') { enterPlay(); toast('ゲームが始まりました！'); sfx('clear'); } return; }
+      if (d.t === 'start') {
+        lastHostMsg = performance.now();
+        if (screen === 'wait') {
+          if (mode === 'pvp' && d.isl) { setIsle(d.isl); loadScene('island'); me.x = +d.x || me.x; me.y = +d.y || me.y; }   // battle: the island made for the number of players
+          enterPlay(); toast('ゲームが始まりました！'); sfx('clear');
+        }
+        return;
+      }
       if (d.t === 'all') { lastHostMsg = performance.now(); applyAll(d.ps); if (d.en) applyEnemies(d.en); if (d.g) updateGameUI(d.g); if (d.pk) applyPickups(d.pk); }
       else if (d.t === 'shot') addShot(d, true);
       else if (d.t === 'atk') attackFx(d);
