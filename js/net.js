@@ -11,7 +11,33 @@ function setupStat(st, c, gear) {   // gear: the detours' rewards (story only)
   st.heart = !!g.heart; st.shoes = !!g.shoes; st.might = !!g.might;
   st.lm = charLife(c) + (st.heart ? 1 : 0); st.life = st.lm;
 }
-function freeSlot() { const used = new Set([1, ...[...conns.values()].map(v => v.slot)]); for (let s = 1; s <= MAX; s++) if (!used.has(s)) return s; return 0; }
+// ---- 入り直し：抜けた人の番号・ライフ・撃破数・拾った秘宝・居場所を5分おぼえておき、同じタブから入り直したら元にもどす ----
+// (the guest's tab sends its own id, pid: sessionStorage, so a reload of the same tab counts, another tab of the same browser does not)
+const GONE_MS = 5 * 60 * 1000;
+const gone = new Map();      // pid -> { slot, c, nm, sc, x, y, st (a copy of the stats), at }
+function forgetOld(now) { for (const [k, g] of gone) if (now - g.at > GONE_MS) gone.delete(k); }
+// 親：だれかが抜けた（自分で出た・通信が切れた・時間切れ）。ゲーム中なら、入り直しのためにおぼえておく
+function dropPeer(id, why) {
+  const rec = conns.get(id); if (!rec) return;
+  try { rec.conn.close(); } catch (e) {}
+  conns.delete(id);
+  const o = others.get(id), st = stats.get(rec.slot);
+  if (rec.pid && roomStarted && st) gone.set(rec.pid, { slot: rec.slot, c: st.c, nm: st.nm, sc: st.sc || (o && o.sc), x: o ? o.x : 0, y: o ? o.y : 0, at: performance.now(),
+    st: { life: st.life, lm: st.lm, ko: st.ko, down: st.down, downUntil: st.downUntil, prel: new Set(st.prel || []), relic: st.relic } });
+  others.delete(id); stats.delete(rec.slot);
+  if (screen === 'play') toast('P' + rec.slot + (why === 'timeout' ? 'との通信が途切れました' : 'が部屋から出ました') + (rec.pid && roomStarted ? '（5分以内に入り直せば、続きから遊べます）' : ''));
+  renderList(); sendRoom();
+}
+// あいている番号（入り直した人には前の番号。ほかの人は、入り直しを待っている番号をなるべく使わない）
+function freeSlot(pid) {
+  forgetOld(performance.now());
+  const used = new Set([1, ...[...conns.values()].map(v => v.slot)]), back = pid && gone.get(pid);
+  if (back && !used.has(back.slot)) return back.slot;
+  const held = new Set([...gone.values()].map(g => g.slot));
+  for (let s = 2; s <= MAX; s++) if (!used.has(s) && !held.has(s)) return s;
+  for (let s = 2; s <= MAX; s++) if (!used.has(s)) return s;   // only the places kept for someone are left
+  return 0;
+}
 // 親：子が入ってきたとき（P番号を決める・記録を受け取る・子からのメッセージを受け取る）
 function onHostConnection(conn) {
   conn.on('open', () => {
@@ -19,17 +45,27 @@ function onHostConnection(conn) {
       conn.send({ t: 'version', v: VERSION }); setTimeout(() => conn.close(), 500);
       toast('違う版のページから入ろうとした人がいます。全員ページを再読み込みしてください。'); return;
     }
-    const slot = freeSlot();
+    const pid = String(conn.metadata.pid || '').slice(0, 32);
+    if (pid) for (const [id, r] of [...conns]) if (r.pid === pid) dropPeer(id, 'timeout');   // the same tab again (its old line has not timed out yet)
+    forgetOld(performance.now());
+    const back = pid && roomStarted ? gone.get(pid) : null;
+    const slot = freeSlot(pid);
     if (!slot) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
-    const startSc = mode === 'story' ? START_SC : mode === 'coop' ? coopSc : 'island';
-    const sp = withMap(startSc, () => spawnPoint(slot));
+    let startSc = mode === 'story' ? START_SC : mode === 'coop' ? coopSc : 'island';
+    if (back && back.sc && (mode === 'story' ? SCENES[back.sc] : back.sc === startSc)) startSc = back.sc;   // back where you were
+    const sp = back && back.sc === startSc && back.x ? { x: back.x, y: back.y } : withMap(startSc, () => spawnPoint(slot));
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), nm: cleanName(conn.metadata && conn.metadata.nm), x: sp.x, y: sp.y, dir: 'down', m: false };
-    conns.set(conn.peer, { conn, slot, last: performance.now() });
+    conns.set(conn.peer, { conn, slot, last: performance.now(), pid });
     const stt = freshStat(), sv = conn.metadata.sv || {};   // the guest's record of the story
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
     setupStat(stt, st.c, sv.g);           // the character decides the weapon and the lives (+ the detours' rewards)
     stt.nm = st.nm;
     stt.sc = startSc;
+    if (back) {                           // came back: the knock-outs and the picked-up treasures (and, with the same character, the lives) as they were
+      const b = back.st; stt.ko = b.ko | 0; stt.prel = new Set(b.prel || []); stt.relic = b.relic && stt.prel.has(b.relic) ? b.relic : '';
+      if (back.c === st.c) { stt.life = b.life; stt.lm = b.lm; stt.down = !!b.down; stt.downUntil = b.downUntil; }
+      gone.delete(pid);
+    }
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
     conn.send({ t: 'welcome', slot, x: st.x, y: st.y, mode, sc: startSc, wait: !roomStarted, ps: roomStarted ? undefined : waitRoster() });
@@ -38,7 +74,11 @@ function onHostConnection(conn) {
       for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && mode === 'story') shareInfo(k);
       shareRelics();                                                                               // the treasures (and the prologue) are shared by the whole room
     }
-    toast('P' + slot + '（' + nameOf(st) + '）が入りました');
+    if (back) {
+      if (stt.prel && stt.prel.size) conn.send({ t: 'prel', slot, rs: [...stt.prel], re: stt.relic || [...stt.prel][0] });
+      conn.send({ t: 'note', text: '前の続きから遊べます（' + [mode !== 'story' ? '撃破数' : '', stt.prel && stt.prel.size ? '拾った秘宝' : '', back.c === st.c ? 'ライフ' : '', '場所'].filter(Boolean).join('・') + 'をもとどおりにしました）' });
+    }
+    toast('P' + slot + '（' + nameOf(st) + '）が' + (back ? 'もどってきました' : '入りました'));
     renderList(); sendRoom();
   });
   conn.on('data', d => {
@@ -60,7 +100,7 @@ function onHostConnection(conn) {
     const st = stats.get(rec.slot);
     if (st && !(st.scLock > performance.now() && nsc !== st.sc)) { st.sc = nsc; if (o) o.sc = nsc; } else if (st && o) o.sc = st.sc;   // just warped: ignore old news
   });
-  const drop = () => { const rec = conns.get(conn.peer); if (conns.delete(conn.peer)) { others.delete(conn.peer); if (rec) { stats.delete(rec.slot); toast('P' + rec.slot + 'が部屋から出ました'); } renderList(); sendRoom(); } };
+  const drop = () => { const rec = conns.get(conn.peer); if (rec && rec.conn === conn) dropPeer(conn.peer, 'left'); };
   conn.on('close', drop);
   conn.on('error', drop);
 }
@@ -146,7 +186,7 @@ function waitTick(now) {
   waitPing = now + 1000;
   if (isHost) {
     for (const [id, rec] of [...conns]) {
-      if (now - rec.last > TIMEOUT_MS) { try { rec.conn.close(); } catch (e) {} conns.delete(id); others.delete(id); stats.delete(rec.slot); sendRoom(); continue; }
+      if (now - rec.last > TIMEOUT_MS) { dropPeer(id, 'timeout'); continue; }
       if (rec.conn.open) rec.conn.send({ t: 'ping' });
     }
   } else if (hostConn) {
@@ -160,7 +200,7 @@ function netTick() {
   if (screen !== 'play' || !peer) return;
   const now = performance.now();
   if (isHost) {
-    for (const [id, rec] of conns) if (now - rec.last > TIMEOUT_MS) { rec.conn.close(); conns.delete(id); others.delete(id); stats.delete(rec.slot); toast('P' + rec.slot + 'との通信が途切れました'); renderList(); }
+    for (const [id, rec] of [...conns]) if (now - rec.last > TIMEOUT_MS) dropPeer(id, 'timeout');
     const hs = stats.get(me.slot); if (hs) hs.sc = curScene;
     for (const [slot, st] of stats) {            // revive downed players (near a living friend in the same place)
       if (!(st.down && now >= st.downUntil)) continue;

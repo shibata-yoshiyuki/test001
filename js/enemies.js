@@ -791,6 +791,7 @@ function onPvpRelics(d) {
   if (d.slot !== me.slot) return;
   me.prel = new Set((d.rs || []).filter(k => RELICS[k]));
   if (me.relic && !me.prel.has(me.relic)) setRelic('');
+  if (d.re && me.prel.has(d.re) && !me.relic) setRelic(String(d.re));   // came back into the room: the treasure you had on
   if (mode === 'pvp' && (!d.rs || !d.rs.length)) toast('秘宝を落としてしまった！');
 }
 // 親：だれかが5回倒した → 試合終了

@@ -168,6 +168,11 @@ $('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') withIce(j
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
 // ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章・聞いた話・寄り道のごほうび）
 function svOf() { return { c: save.cleared | 0, info: save.info.slice(), g: { heart: !!save.gear.heart, shoes: !!save.gear.shoes, might: !!save.gear.might } }; }
+// このタブの目印（入り直したときに、同じ人だと分かるように。再読み込みしても同じ・別のタブでは別）
+function myPid() {
+  try { let p = sessionStorage.getItem('dotwalk_pid'); if (!p) { p = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); sessionStorage.setItem('dotwalk_pid', p); } return p; }
+  catch (e) { return ''; }
+}
 function joinRoom() {
   save = loadSave();
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
@@ -177,7 +182,7 @@ function joinRoom() {
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
-    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, nm: me.nm || '', v: VERSION, sv: svOf(), info: save.info.slice() } });
+    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, nm: me.nm || '', pid: myPid(), v: VERSION, sv: svOf(), info: save.info.slice() } });
     slowMsg = setTimeout(() => { if (!hostConn) lobbyMsg('部屋の親につないでいます…（時間がかかっています。親の画面が開いたままか確認してください）'); }, 8000);
     giveUp = setTimeout(() => {
       if (hostConn) return;
@@ -299,7 +304,9 @@ function enterPlay() {
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg) {
-  DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = [];
+  const wasGuest = !!peer && !isHost && roomCode;   // (a guest who lost the room: offer to go back in)
+  if (msg && wasGuest) { $('code-in').value = roomCode; msg += ' 部屋が続いていれば、「入る」を押すと5分以内なら前の続きから遊べます。'; }
+  DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = []; gone.clear();
   $('theend').hidden = true; delete $('theend').dataset.pvp;
   const p = peer;
   peer = null; hostConn = null; isHost = false;
