@@ -58,6 +58,8 @@ async def main():
                 if side: ferr.append(f'{who} {w}x{h} sideways overflow {m["docW"]}>{m["vw"]}')
                 if not reach: ferr.append(f'{who} {w}x{h} button unreachable')
         # the start still works after all the resizing
+        await A.evaluate("$('wait-start').click()"); await asyncio.sleep(.3)   # nobody pressed 準備OK: the first press only warns
+        await A.set_viewport_size({'width': 568, 'height': 320}); await asyncio.sleep(.2); await A.screenshot(path=f'{OUT}/t70_host_armed_568x320.png')
         await A.evaluate("$('wait-start').click()"); await asyncio.sleep(1.5)
         print('started', await A.evaluate("screen"), await B.evaluate("screen"))
         if await B.evaluate("screen") != 'play': ferr.append('guest did not start')

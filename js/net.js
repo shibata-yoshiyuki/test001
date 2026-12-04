@@ -59,6 +59,7 @@ function onHostConnection(conn) {
     const stt = freshStat(), sv = conn.metadata.sv || {};   // the guest's record of the story
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
     setupStat(stt, st.c, sv.g);           // the character decides the weapon and the lives (+ the detours' rewards)
+    stt.sg = sv.g;                        // (kept for a change of character in the waiting room)
     stt.nm = st.nm;
     stt.sc = startSc;
     if (back) {                           // came back: the knock-outs and the picked-up treasures (and, with the same character, the lives) as they were
@@ -94,6 +95,14 @@ function onHostConnection(conn) {
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t === 'ping') { rec.last = performance.now(); return; }   // waiting room: still here
+    if (d.t === 'ready') { if (!roomStarted) { rec.ready = !!d.r; rec.last = performance.now(); sendRoom(); } return; }   // waiting room: 準備OK
+    if (d.t === 'wchar') {                      // waiting room: chose another character (and is no longer ready)
+      if (roomStarted) return;
+      const c = Math.min(CHARS.length - 1, Math.max(0, d.c | 0)), st = stats.get(rec.slot), o = others.get(conn.peer);
+      if (st && st.c !== c) { setupStat(st, c, st.sg); rec.ready = false; }
+      if (o) o.c = c;
+      rec.last = performance.now(); sendRoom(); return;
+    }
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);

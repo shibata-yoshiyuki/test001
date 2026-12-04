@@ -74,6 +74,15 @@ input[type=text] {
 .wait-list canvas { width: 30px; height: 48px; image-rendering: pixelated; flex: none; }
 .wait-list .dot { width: 10px; height: 10px; flex: none; border: 1px solid #111; }
 #wait-start[hidden] { display: none; }
+.wait-list .wt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.wait-list .rdy { font-size: .7rem; line-height: 1.35; font-weight: 700; padding: 0 5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.wait-list .rdy.ok { background: #2f9e5b; border-color: #2f9e5b; color: #fff; }
+.btn.ready[aria-pressed="true"] { background: #2f9e5b; border-color: #2f9e5b; color: #fff; }
+.wait-chars { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 0 0 10px; padding: 8px; border: 2px dashed var(--line); }
+.wait-chars button { display: flex; align-items: center; gap: 6px; text-align: left; font: 700 .78rem/1.25 var(--body); color: var(--ink); background: var(--key); border: 2px solid var(--line); padding: 3px 6px; cursor: pointer; }
+.wait-chars button.on { border-color: #e8c547; outline: 2px solid #e8c547; }
+.wait-chars button small { display: block; font-weight: 400; font-size: .68rem; color: var(--muted); }
+.wait-chars canvas { width: 20px; height: 32px; image-rendering: pixelated; flex: none; }
 /* full-screen play view: canvas fills the window, HUD floats on top */
 .play { position: fixed; inset: 0; z-index: 10; background: #1d4f6e; overflow: hidden; touch-action: none; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
@@ -270,7 +279,9 @@ button.chip { cursor: pointer; }
   .wait-list canvas { width: 20px; height: 32px; }
   #wait-msg { min-height: 0; font-size: .8rem; }
   .wait-act { position: sticky; bottom: 0; background: var(--panel); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
-  #wait-start { padding: 6px 14px; }
+  #wait-start, #wait-ready, #wait-char { padding: 6px 12px; }
+  .wait-chars { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px; padding: 4px; margin-bottom: 4px; }
+  .wait-chars button { padding: 1px 4px; font-size: .72rem; }
 }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
@@ -334,9 +345,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     </div>
     <h3 class="wait-h" id="wait-count">参加者</h3>
     <ul class="wait-list" id="wait-list" aria-label="待機部屋の参加者"></ul>
+    <div class="wait-chars" id="wait-chars" hidden aria-label="キャラを選び直す"></div>
     <p class="msg" id="wait-msg" role="status"></p>
     <div class="row wait-act">
       <button class="btn primary" id="wait-start">入室（ゲームを始める）</button>
+      <button class="btn ready" id="wait-ready" aria-pressed="false">準備OK</button>
+      <button class="btn" id="wait-char" aria-expanded="false">キャラを変える</button>
       <button class="link" id="wait-leave">部屋を出る</button>
     </div>
   </section>
@@ -392,7 +406,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04r';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04s';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
