@@ -75,8 +75,12 @@ function angleDiff(a, b) { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; 
 // P番号 → 「○○さん」
 function slotName(slot) {
   if (slot === me.slot) return 'あなた';
-  const o = otherBySlot(slot); return 'P' + slot + (o ? '（' + (NAMES[o.c] || '？') + '）' : '');
+  const o = otherBySlot(slot); return 'P' + slot + (o ? '（' + nameOf(o) + '）' : '');
 }
+// ニックネーム：8文字まで。記号のうち画面をこわしそうなもの（< > & " ' と制御文字）は消す。なければキャラの名前
+const NAME_KEY = 'dotwalk_name', NAME_MAX = 8;
+function cleanName(s) { return [...String(s || '').replace(/[\u0000-\u001f\u007f<>&"'`]/g, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join(''); }
+function nameOf(p) { return (p && cleanName(p.nm)) || NAMES[p && p.c] || '？'; }
 
 // ---- 画面のお知らせ ----------------------------------------------
 let bannerTimer = 0;

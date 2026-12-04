@@ -436,6 +436,15 @@ function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
 }
 const DIGITS = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['110', '001', '010', '100', '111'], 3: ['110', '001', '010', '001', '110'], 4: ['101', '101', '111', '001', '001'],
   5: ['111', '100', '110', '001', '110'], 6: ['011', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'], 8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '110'] };
+// 仲間のニックネーム（足もとに小さく。自分の分は出さない）
+function drawNick(nm, x, y, slot) {
+  ctx.save(); ctx.font = '700 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  const w = Math.ceil(ctx.measureText(nm).width) + 4, tx = Math.round(x), ty = Math.round(y) + 3;
+  ctx.fillStyle = 'rgba(16, 16, 24, .55)'; ctx.fillRect(tx - (w >> 1), ty - 1, w, 9);
+  ctx.fillStyle = SLOT_COLORS[slot - 1] || '#fff'; ctx.fillRect(tx - (w >> 1), ty - 1, 1, 9);
+  ctx.fillStyle = '#fff'; ctx.fillText(nm, tx, ty);
+  ctx.restore();
+}
 // 小さな数字を描く
 function drawDigit(n, x, y, isMe) {
   ctx.fillStyle = isMe ? '#fff' : '#111';
@@ -584,7 +593,7 @@ function frame(now) {
     const list = [
       { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil, sh: mode === 'story' && save.gear.shoes, sd: !!me.sd,
         p: { life: me.life, lm: me.lm, down: me.down, inv: me.inv, atkT: me.atkT, ax: me.aimX, ay: me.aimY } },
-      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh, sd: !!o.sd,
+      ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, nm: cleanName(o.nm), x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh, sd: !!o.sd,
         p: { life: o.life, lm: o.lm, down: o.down, inv: o.inv, atkT: o.atkT, ax: (VD[o.dir] || [0, 1])[0], ay: (VD[o.dir] || [0, 1])[1] } })),
     ].sort((a, b) => a.y - b.y);
     // shots: shadow on the ground, shot at chest height
@@ -758,7 +767,7 @@ function frame(now) {
       }
       ctx.restore();
     }
-    const drawables = list.map(p => ({ y: p.y, draw: () => { if (p.fast && p.f % 2 === 1) drawSpeedTrail(p.x, p.y, now); drawChar(p.c, p.x, p.y, p.dir, p.f, p.slot, p.me, p.p); } }));
+    const drawables = list.map(p => ({ y: p.y, draw: () => { if (p.fast && p.f % 2 === 1) drawSpeedTrail(p.x, p.y, now); drawChar(p.c, p.x, p.y, p.dir, p.f, p.slot, p.me, p.p); if (p.nm) drawNick(p.nm, p.x, p.y, p.slot); } }));
     for (const e of enemies.values()) {
       if (isHost && e.sc !== curScene) continue;
       const ex = isHost ? e.x : e.dx, ey = isHost ? e.y : e.dy;

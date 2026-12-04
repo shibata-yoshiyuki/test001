@@ -797,12 +797,12 @@ function onPvpRelics(d) {
 function pvpWin(slot) {
   if (pvp.over) return;
   pvp.over = true;
-  const rows = [...stats.entries()].map(([sl, st]) => [sl, st.c, st.ko | 0]).sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+  const rows = [...stats.entries()].map(([sl, st]) => [sl, st.c, st.ko | 0, st.nm || '']).sort((a, b) => b[2] - a[2] || a[0] - b[0]);
   const m = { t: 'pvpend', w: slot, rows }; broadcast(m); onPvpEnd(m);
 }
 // みんな：勝った人と順位を出して、少しすると部屋を終える
 function onPvpEnd(d) {
-  const el = $('theend'), name = sl => 'P' + sl + ' ' + (NAMES[(d.rows.find(r => r[0] === sl) || [])[1]] || '？');
+  const el = $('theend'), name = sl => { const r = d.rows.find(q => q[0] === sl) || []; return 'P' + sl + ' ' + nameOf({ c: r[1], nm: r[3] }); };
   el.querySelector('.te-big').textContent = 'WINNER'; sfx(d.w === me.slot ? 'win' : 'clear');
   $('te-title').textContent = name(d.w) + 'の勝ち！' + (d.w === me.slot ? ' おめでとう！' : '');
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };

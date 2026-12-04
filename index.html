@@ -277,6 +277,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   <!-- 2. lobby -->
   <section id="lobby" class="box" hidden>
     <div class="lobby">
+      <div class="row">
+        <label for="nick" class="label">なまえ</label>
+        <input type="text" id="nick" maxlength="16" autocomplete="nickname" placeholder="キャラの名前">
+        <span class="sub">8文字まで。仲間の画面に出ます（空ならキャラの名前）</span>
+      </div>
       <div>
         <h2>部屋を作る</h2>
         <div class="row">
@@ -371,7 +376,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04l';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04m';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

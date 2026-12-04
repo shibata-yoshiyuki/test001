@@ -250,7 +250,7 @@ function stepCoop(now) {               // host, co-op only (SC = coopSc)
 function coopWin(A, now) {             // the boss of the 15th floor is down
   A.phase = 'win'; A.until = now + 15000; A.rage = 0;
   const secs = Math.round((now - (A.startAt || now)) / 1000);
-  const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + st.ko + '体');
+  const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + nameOf(st) + ' ' + st.ko + '体');
   A.result = 'クリアタイム ' + Math.floor(secs / 60) + '分' + String(secs % 60).padStart(2, '0') + '秒 ／ 撃破数 ' + rows.join('・');
 }
 function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, treasures gone, the count of beaten monsters back to 0
@@ -628,7 +628,7 @@ function showTheEnd() {
   const el = $('theend'), roll = $('te-roll'); sfx('win');
   el.querySelector('.te-big').textContent = 'THE END'; $('te-close').textContent = '冒険を続ける'; delete el.dataset.pvp;
   $('te-title').textContent = 'ドット王国 〜四つの秘宝〜';
-  const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => (CHARS[p.c] || CHARS[0])[1]);
+  const party = [me, ...others.values()].sort((a, b) => a.slot - b.slot).map(p => nameOf(p) + (cleanName(p.nm) ? '（' + (CHARS[p.c] || CHARS[0])[1] + '）' : ''));
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
   roll.replaceChildren(
     line('ともに戦った仲間', 'te-h'), ...party.map(n => line(n)),

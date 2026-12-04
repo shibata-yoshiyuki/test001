@@ -23,11 +23,12 @@ function onHostConnection(conn) {
     if (!slot) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
     const startSc = mode === 'story' ? START_SC : mode === 'coop' ? coopSc : 'island';
     const sp = withMap(startSc, () => spawnPoint(slot));
-    const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
+    const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), nm: cleanName(conn.metadata && conn.metadata.nm), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
     const stt = freshStat(), sv = conn.metadata.sv || {};   // the guest's record of the story
     stt.cleared = stt.own = clampCleared(sv.c);   // own: the guest's own record / cleared: + what the room shares
     setupStat(stt, st.c, sv.g);           // the character decides the weapon and the lives (+ the detours' rewards)
+    stt.nm = st.nm;
     stt.sc = startSc;
     stats.set(slot, stt);
     others.set(conn.peer, { ...st, dx: st.x, dy: st.y, t: 0 });
@@ -37,7 +38,7 @@ function onHostConnection(conn) {
       for (const k of (Array.isArray(conn.metadata.info) ? conn.metadata.info : [])) if (INFO_TEXT[k] && !roomInfo.has(k) && mode === 'story') shareInfo(k);
       shareRelics();                                                                               // the treasures (and the prologue) are shared by the whole room
     }
-    toast('P' + slot + '（' + (NAMES[st.c] || '？') + '）が入りました');
+    toast('P' + slot + '（' + nameOf(st) + '）が入りました');
     renderList(); sendRoom();
   });
   conn.on('data', d => {
@@ -79,9 +80,9 @@ function applyAll(ps) {
   if (changed) renderList(); else refreshListIfChanged();
 }
 // 自分の位置など（子→親に送る）
-function myState() { return { slot: me.slot, c: me.c, x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, m: me.m, sc: curScene, ...(isHost ? statOut(me.slot) : {}) }; }
+function myState() { return { slot: me.slot, c: me.c, nm: me.nm || '', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, dir: me.dir, m: me.m, sc: curScene, ...(isHost ? statOut(me.slot) : {}) }; }
 // 親：ちがう場所にいる人は描かないので、一覧に出す分（ライフ・倒した数・武器・場所）と位置だけ
-function farOut(p) { return { slot: p.slot, c: p.c, x: Math.round(p.x), y: Math.round(p.y), dir: 'down', m: false, sc: p.sc, life: p.life, lm: p.lm, down: p.down, ko: p.ko, w: p.w }; }
+function farOut(p) { return { slot: p.slot, c: p.c, nm: p.nm, x: Math.round(p.x), y: Math.round(p.y), dir: 'down', m: false, sc: p.sc, life: p.life, lm: p.lm, down: p.down, ko: p.ko, w: p.w }; }
 // 親：1人分のライフ・武器などを送る形に
 function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
 // story: news only goes to players in the same place as the action (SC)
@@ -183,7 +184,7 @@ function netTick() {
     syncFromStats();
     const places = new Set([...stats.values()].map(st => st.sc || 'island'));
     for (const sc of places) withMap(sc, () => stepPickups(now));
-    const ps = [myState(), ...[...others.values()].map(o => ({ slot: o.slot, c: o.c, x: o.x, y: o.y, dir: o.dir, m: o.m, sc: o.sc, ...statOut(o.slot) }))];
+    const ps = [myState(), ...[...others.values()].map(o => ({ slot: o.slot, c: o.c, nm: o.nm || '', x: o.x, y: o.y, dir: o.dir, m: o.m, sc: o.sc, ...statOut(o.slot) }))];
     // 10人まで遊べるので、送る量をへらす：場所ごとの中身は1回だけ作り、ほかの場所にいる人は一覧に要る分だけ送る
     const byPlace = new Map();
     const packFor = sc => {

@@ -42,6 +42,11 @@ document.querySelectorAll('.card').forEach(b => b.addEventListener('click', () =
   if (q) { $('code-in').value = q.replace(/\D/g, '').slice(0, 4); $('join').focus(); }
 }));
 $('back').addEventListener('click', () => show('select'));
+// ニックネーム（ブラウザに覚える。空ならキャラの名前）
+try { me.nm = cleanName(localStorage.getItem(NAME_KEY)); } catch (e) { me.nm = ''; }
+$('nick').value = me.nm;
+$('nick').addEventListener('input', () => { me.nm = cleanName($('nick').value); try { localStorage.setItem(NAME_KEY, me.nm); } catch (e) {} });
+$('nick').addEventListener('change', () => { $('nick').value = me.nm; });
 
 // ---- 部屋を作る・入る --------------------------------------------
 // 4けたの部屋番号
@@ -144,7 +149,7 @@ function createRoom(tries, m) {
     loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
-    setupStat(stats.get(1), me.c, save.gear);
+    setupStat(stats.get(1), me.c, save.gear); stats.get(1).nm = me.nm || '';
     if (m === 'story') { const st = stats.get(1); st.cleared = st.own = save.cleared; }
     setRelic(m === 'story' ? ownedRelics()[0] || '' : '');   // your first treasure goes on your weapon
     resetGame();
@@ -172,7 +177,7 @@ function joinRoom() {
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
-    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, v: VERSION, sv: svOf(), info: save.info.slice() } });
+    const conn = p.connect(ID_PREFIX + code, { reliable: true, metadata: { c: me.c, nm: me.nm || '', v: VERSION, sv: svOf(), info: save.info.slice() } });
     slowMsg = setTimeout(() => { if (!hostConn) lobbyMsg('部屋の親につないでいます…（時間がかかっています。親の画面が開いたままか確認してください）'); }, 8000);
     giveUp = setTimeout(() => {
       if (hostConn) return;
@@ -231,7 +236,7 @@ function joinRoom() {
 let roomStarted = false, waitPs = [];
 const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）' : '対戦（先に' + PVP_WIN + '回倒したら勝ち）';
 // 親：待機部屋にいる人の一覧 [P番号, キャラ]
-function waitRoster() { return [[me.slot, me.c], ...[...conns.values()].map(r => [r.slot, (stats.get(r.slot) || {}).c | 0])].sort((a, b) => a[0] - b[0]); }
+function waitRoster() { return [[me.slot, me.c, me.nm || ''], ...[...conns.values()].map(r => { const st = stats.get(r.slot) || {}; return [r.slot, st.c | 0, st.nm || '']; })].sort((a, b) => a[0] - b[0]); }
 // 親：待機部屋の一覧をみんなに配る（だれかが入った・出たとき）
 function sendRoom() {
   if (!isHost || roomStarted) return;
@@ -256,12 +261,12 @@ let waitCtx = [];
 function renderWait() {
   const ul = $('wait-list'); waitCtx = [];
   $('wait-count').textContent = '参加者 ' + waitPs.length + ' / ' + MAX + '人';
-  ul.replaceChildren(...waitPs.map(([sl, c]) => {
+  ul.replaceChildren(...waitPs.map(([sl, c, nm]) => {
     const li = document.createElement('li'); if (sl === me.slot) li.className = 'you';
     const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
     const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, c | 0]);
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = SLOT_COLORS[sl - 1];
-    const t = document.createElement('span'); t.textContent = 'P' + sl + '　' + (NAMES[c] || '？') + (sl === me.slot ? '（あなた）' : '') + (sl === 1 ? '・親' : '');
+    const t = document.createElement('span'); t.textContent = 'P' + sl + '　' + nameOf({ c, nm }) + (nm && cleanName(nm) ? '（' + (NAMES[c] || '？') + '）' : '') + (sl === me.slot ? '（あなた）' : '') + (sl === 1 ? '・親' : '');
     li.append(cv, dot, t); return li;
   }));
 }
@@ -341,7 +346,7 @@ function copyInvite() {
 $('copy').addEventListener('click', copyInvite);
 // 左上の参加者一覧（ライフ・撃破数・居場所）
 function renderList() {
-  const all = [{ slot: me.slot, c: me.c, you: true, life: me.life, lm: me.lm, down: me.down, ko: me.ko }, ...[...others.values()]].sort((a, b) => a.slot - b.slot);
+  const all = [{ slot: me.slot, c: me.c, nm: me.nm, you: true, life: me.life, lm: me.lm, down: me.down, ko: me.ko }, ...[...others.values()]].sort((a, b) => a.slot - b.slot);
   $('count').textContent = all.length + ' / ' + MAX;
   const pl = $('plist'), many = all.length >= 5;
   pl.classList.toggle('many', many);
@@ -360,7 +365,7 @@ function renderList() {
     const where = mode === 'story' ? '［' + (PLACE_NAME[p.you ? curScene : p.sc] || '') + '］' : '';
     const span = (cls, t) => { const s = document.createElement('span'); s.className = cls; s.textContent = t; return s; };
     // pn = name and place, px = kills, pw = weapon (phones hide the weapon; a folded list keeps only P1 ♥♥♥)
-    li.append(dot, 'P' + p.slot, span('pn', '　' + (NAMES[p.c] || '？') + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where), '　', life);
+    li.append(dot, 'P' + p.slot, span('pn', '　' + nameOf(p) + (p.you ? '（あなた）' : '') + (p.slot === 1 ? '・親' : '') + where), '　', life);
     if (mode === 'pvp') li.append(span('pk', '　倒した ' + (p.ko | 0) + '／' + PVP_WIN));   // the score stays even when folded
     else if (mode === 'coop') li.append(span('px', '　撃破 ' + (p.ko | 0)));
     if (wk && wk !== 'knife' && WEAPONS[wk]) li.append(span('pw', '　' + WEAPONS[wk].name));
