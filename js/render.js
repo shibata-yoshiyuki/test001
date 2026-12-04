@@ -450,6 +450,7 @@ let last = performance.now();
 function pickBgm() {
   if (screen !== 'play') return '';
   if (!$('theend').hidden) return 'castle';
+  if (mode === 'coop') return !$('bossbar').hidden ? 'boss' : 'dungeon';
   if (mode !== 'story') return 'battle';
   if (!$('bossbar').hidden) return 'boss';
   const sc = curScene;

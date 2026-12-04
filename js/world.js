@@ -6,9 +6,12 @@
 // (loaded 6/14: may use anything from the files loaded before it)
 // ================================================================================================
 // host side
-function spawnPoint(slot) {          // in the map that is active right now (SC)
-  if (ENTS && ENTS.start) return { x: ENTS.start.x + (slot - 2.5) * 20, y: ENTS.start.y };
-  return { x: WORLD_W / 2 + (slot - 2.5) * 28, y: WORLD_H / 2 };
+function spawnPoint(slot) {          // in the map that is active right now (SC). P1-P5 in a row, P6-P10 just below
+  const b = ENTS && ENTS.start ? ENTS.start : { x: WORLD_W / 2, y: WORLD_H / 2 }, step = ENTS && ENTS.start ? 20 : 28;
+  const x = b.x + ((slot - 1) % 5 - 1.5) * step, y = b.y + Math.floor((slot - 1) / 5) * 22;
+  if (canStand(x, y)) return { x, y };
+  for (let r = 8; r <= 96; r += 8) for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]]) if (canStand(x + dx, y + dy)) return { x: x + dx, y: y + dy };
+  return { x, y };
 }
 // 敵がその位置に立てるか（r＝体の大きさ）
 function canStandE(x, y, r) { return walkable(x - r, y) && walkable(x + r, y) && walkable(x - r, y - 3) && walkable(x + r, y - 3); }

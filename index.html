@@ -270,10 +270,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
         <h2>部屋を作る</h2>
         <div class="row">
           <button class="btn primary" id="create-story">ストーリー（四つの秘宝）で作る</button>
-          <button class="btn primary" id="create-coop">協力モードで作る</button>
+          <button class="btn primary" id="create-coop">協力（塔・迷宮チャレンジ）で作る</button>
           <button class="btn primary" id="create">対戦モードで作る</button>
         </div>
-        <p class="sub">ストーリー：魔王の手下からお城を守り、東西南北の町の近くにある4つの秘宝を集めて、海の向こうの魔王の城を目指します（クリア後は「空の島」と「地下の古代都市」でやり込み）。みんな別々の場所にいてOK。進み具合はこのブラウザに保存されます。協力：押し寄せる敵のウェーブをみんなで倒します。対戦：プレイヤー同士で戦い、先に5回倒した人の勝ち。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
+        <p class="sub">ストーリー：魔王の手下からお城を守り、東西南北の町の近くにある4つの秘宝を集めて、海の向こうの魔王の城を目指します（クリア後は「空の島」と「地下の古代都市」でやり込み）。みんな別々の場所にいてOK。進み具合はこのブラウザに保存されます。協力：天空の塔か深淵の迷宮（どちらかはランダム）を、みんなで15階までのぼります。3階ごとにボス。秘宝はボスや大きな魔物が落とします。対戦：プレイヤー同士で戦い、先に5回倒した人の勝ち。武器・ライフ・速さはキャラごとにちがいます。<br>作った人が部屋の親になります。親が抜けると部屋は終了します。</p>
         <p class="sub" id="story-save"></p>
       </div>
       <div>
@@ -342,7 +342,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04f';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04g';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

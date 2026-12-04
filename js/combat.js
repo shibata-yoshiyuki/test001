@@ -18,10 +18,11 @@ function addShot(d, trusted) {
   shots.set(id, sh);
   return sh;
 }
-// 秘宝が使えるモード（ストーリー「四つの秘宝」と対戦）
-function relicMode() { return mode === 'pvp' || mode === 'story'; }
-// 親：その人がその秘宝を持っているか（対戦は拾った秘宝、ストーリーは記録と部屋の共有）
-function hasRelic(st, k) { return !!(st && RELICS[k]) && (mode === 'pvp' ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
+// 秘宝が使えるモード（どのモードでも。ストーリーは記録と部屋の共有、協力・対戦は拾った秘宝）
+function relicMode() { return mode === 'pvp' || mode === 'story' || mode === 'coop'; }
+function pickedRelics() { return mode === 'pvp' || mode === 'coop'; }
+// 親：その人がその秘宝を持っているか（協力・対戦は拾った秘宝、ストーリーは記録と部屋の共有）
+function hasRelic(st, k) { return !!(st && RELICS[k]) && (pickedRelics() ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
 // 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
 function pvpDmg(ch) { return ch === 'fire' ? 2 : 1; }
 // a bullet that is not on your side: the monsters' (and in a battle, other players')
@@ -97,7 +98,7 @@ function performAttack(a, fromPeer) {
   broadcast({ t: 'atk', ...att }, wk === a.w && ch === (a.ch || '') ? fromPeer : null);   // the attacker already drew it, unless the host changed it
   attackFx(att);
   const W2 = ch ? { ...W, dmg: W.dmg * chargeMult(ch), reach: W.reach * 1.3, radius: W.radius * 1.3, arc: Math.min(Math.PI, (W.arc || 0) * 1.2) } : W;   // charged: stronger and a bit wider
-  if (ch && mode === 'story') tryCombo(a.slot, ch, now);
+  if (ch && mode !== 'pvp') tryCombo(a.slot, ch, now);
   if (ch && RELICS[ch].buff) {                     // light: friends around you (and you) get a shield for one hit, and hit harder for a while
     const src = playerTargets().find(q => q.slot === a.slot), sl = [];
     if (src) for (const p of alivePlayers()) { if (mode === 'pvp' && p.slot !== a.slot) continue; if (Math.hypot(p.x - src.x, (p.y - src.y) / .6) > RELICS[ch].buff) continue; const s2 = stats.get(p.slot); if (s2) { s2.buffUntil = now + RELICS[ch].buffMs; s2.buffMul = RELICS[ch].buffMul; s2.shieldUntil = now + RELICS[ch].shieldMs; sl.push(p.slot); } }
@@ -151,7 +152,7 @@ function doCombo(key, x, y, by, now) {
     if (healed.length) { const m = { t: 'heal', slot: by, x: Math.round(x), y: Math.round(y), healed, r: r === Infinity ? 0 : r }; broadcast(m); if (SC === curScene) onHealFx(m); }
   };
   // stronger with more treasures: +25% per treasure (fire/wind/thunder/water) of whoever here has the most (4 → x2)
-  const M = 1 + .25 * Math.max(0, ...[...stats.values()].filter(st => (st.sc || 'island') === SC).map(st => relicCount(st.cleared)));
+  const M = 1 + .25 * Math.max(0, ...[...stats.values()].filter(st => (st.sc || 'island') === SC).map(relicPow));
   let r = 130;
   if (key === 'thunder+wind') {               // 嵐: lightning jumps from enemy to enemy (6 of them)
     const pts = [[Math.round(x), Math.round(y)]]; let from = { x, y }; const left = [...enemies.values()].filter(e => e.sc === SC);
@@ -296,6 +297,7 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
   if (e.hp <= 0) {
     enemies.delete(e.id); if (st && mode !== 'pvp') st.ko++;   // (a battle counts players knocked out)
     onEnemyDown(e);
+    if (mode === 'coop' && (e.boss || T.mid)) coopDropRelics(e);   // co-op: bosses (and sometimes bigger monsters) drop treasures
     if (T.mid && mode === 'pvp') {        // battle: a bigger monster drops a treasure
       const k = pvpDropRelic(e.x, e.y);
       toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');
@@ -411,6 +413,7 @@ function stepPickups(now) {      // host
         const st = stats.get(t.slot);
         if (String(pk.w).startsWith('relic_')) {   // battle: a treasure, usable right away
           const k = pk.w.slice(6); if (!RELICS[k]) continue;
+          if (mode === 'coop' && st.prel && st.prel.has(k)) continue;   // co-op: you have it already, leave it for a friend
           st.prel = st.prel || new Set(); st.prel.add(k);
           pickups.delete(pk.id);
           const m = { t: 'pick', id: pk.id, slot: t.slot, w: pk.w }; broadcast(m); if (SC === curScene) onPick(m);
@@ -435,7 +438,7 @@ function onPick(d) {
     const k = d.w.slice(6), R = RELICS[k]; if (!R) return;
     const p = d.slot === me.slot ? me : otherBySlot(d.slot);
     if (p) for (let i = 0; i < 10; i++) sparks.push({ x: (p === me ? me.x : p.dx) + (Math.random() - .5) * 18, y: (p === me ? me.y : p.dy) - 10 - Math.random() * 16, t: performance.now() + i * 25, col: R.col });
-    if (d.slot === me.slot) { sfx('relic'); me.prel = me.prel || new Set(); me.prel.add(k); setRelic(k); banner(R.name + 'を手に入れた！<small>攻撃ボタンを長押しして離すと、ため攻撃（' + (k === 'fire' ? 'プレイヤーに2ダメージ' : R.text) + '）<br>やられると落としてしまう</small>', 4000); }
+    if (d.slot === me.slot) { sfx('relic'); me.prel = me.prel || new Set(); me.prel.add(k); setRelic(k); banner(R.name + 'を手に入れた！<small>攻撃ボタンを長押しして離すと、ため攻撃（' + (mode === 'pvp' && k === 'fire' ? 'プレイヤーに2ダメージ' : R.text) + '）<br>' + (mode === 'pvp' ? 'やられると落としてしまう' : '仲間とちがう秘宝で、近くでいっしょにため攻撃すると合体技！') + '</small>', 4000); }
     else toast(slotName(d.slot) + 'が' + R.name + 'を拾った！');
     return;
   }
@@ -475,7 +478,7 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
     const p = playerTargets().find(q => q.slot === slot); if (p) sendBossFx('shieldpop', p.x, p.y, { sl: slot });
     syncFromStats(); return false;
   }
-  if (mode === 'story' && !by) { const A = TOWERS[st.sc] && AREAS[st.sc]; if (A && A.phase === 'boss' && A.rage >= 3) dmg = Math.max(dmg || 1, 2); }   // an angry tower boss: everything hurts 2
+  if (mode !== 'pvp' && !by) { const A = TOWERS[st.sc] && AREAS[st.sc]; if (A && A.phase === 'boss' && A.rage >= 3) dmg = Math.max(dmg || 1, 2); }   // an angry tower boss: everything hurts 2
   st.life = Math.max(0, st.life - (dmg || 1)); st.invUntil = now + INV_MS;
   if (st.life === 0) {
     st.down = true;
@@ -500,7 +503,7 @@ function onHit(d) {
     if (d.life <= 0) { me.down = true; {
       // what happens next: only say it when it will really happen (alone = everyone is down = the party is wiped out)
       const mates = [...others.values()].some(o => !o.down && (mode !== 'story' || o.sc === curScene));
-      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'story' && AREA_KIND[curScene] ? '少しすると仲間の近くで復活します' : 'ウェーブを倒しきると復活します';
+      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '少しすると仲間の近くで復活します' : 'ウェーブを倒しきると復活します';
       toast((d.by ? slotName(d.by) : '敵') + 'にやられた！' + (next ? ' ' + next : ''));
     } }
   } else if (victim) {

@@ -66,6 +66,8 @@ function renderSaveInfo() {
   let v = null; try { v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   const c = v ? v.cleared | 0 : 0;
   const line = document.createElement('span'); line.style.display = 'block';
+  const cb = coopBest(), cl = document.createElement('span'); cl.style.display = 'block';
+  cl.textContent = '協力（塔・迷宮チャレンジ）の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'まだ挑戦していません');
   line.append('ストーリー（四つの秘宝）の記録：' + (!v || (!c && !v.talked) ? 'まだ冒険していません' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
   if (v) {
     const b = document.createElement('button'); b.className = 'link'; b.textContent = '記録を消す';
@@ -78,7 +80,7 @@ function renderSaveInfo() {
     });
     line.append(b);
   }
-  el.append(line);
+  el.append(line, cl);
 }
 // ---- デバッグページ（debug.html）からの指定 ---------------------------
 // sessionStorage の dotwalk_debug：{ start: 始める場所, god: 無敵 }。このタブで部屋を作ったときだけ使う
@@ -107,7 +109,8 @@ function createRoom(tries, m) {
     mode = m;
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
-    loadScene(m === 'story' ? START_SC : 'island');
+    if (m === 'coop') coopSc = pickOne(['skyT', 'underT']);   // co-op: the tower or the labyrinth, at random
+    loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.gear);
@@ -157,6 +160,7 @@ function joinRoom() {
       if (d.t === 'welcome') {
         clearTimeout(giveUp); clearTimeout(slowMsg);
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
+        if (mode === 'coop' && TOWERS[d.sc]) coopSc = d.sc;
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');

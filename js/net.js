@@ -21,7 +21,7 @@ function onHostConnection(conn) {
     }
     const slot = freeSlot();
     if (!slot) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 500); return; }
-    const startSc = mode === 'story' ? START_SC : 'island';
+    const startSc = mode === 'story' ? START_SC : mode === 'coop' ? coopSc : 'island';
     const sp = withMap(startSc, () => spawnPoint(slot));
     const st = { slot, sc: startSc, c: Math.min(CHARS.length - 1, Math.max(0, (conn.metadata && conn.metadata.c) | 0)), x: sp.x, y: sp.y, dir: 'down', m: false };
     conns.set(conn.peer, { conn, slot, last: performance.now() });
@@ -53,7 +53,7 @@ function onHostConnection(conn) {
     if (d.t !== 's') return;
     rec.last = performance.now();
     const o = others.get(conn.peer);
-    const nsc = mode === 'story' ? (SCENES[d.sc] ? d.sc : START_SC) : 'island';
+    const nsc = mode === 'story' ? (SCENES[d.sc] ? d.sc : START_SC) : mode === 'coop' ? coopSc : 'island';
     if (o) Object.assign(o, { c: d.c | 0, x: +d.x, y: +d.y, dir: ROWS[d.dir] !== undefined ? d.dir : 'down', m: !!d.m, sc: nsc });
     const st = stats.get(rec.slot);
     if (st && !(st.scLock > performance.now() && nsc !== st.sc)) { st.sc = nsc; if (o) o.sc = nsc; } else if (st && o) o.sc = st.sc;   // just warped: ignore old news
@@ -160,7 +160,7 @@ function netTick() {
     }
     stepAuras(now);
     if (DEBUG.god) { const st = stats.get(me.slot); if (st) { st.invUntil = now + 2000; if (st.down) { st.down = false; st.life = lifeMaxOf(st); } } }   // debug: invincible (debug.html)
-    if (mode === 'coop') withMap('island', () => stepWaves(now));
+    if (mode === 'coop') withMap(coopSc, () => stepCoop(now));
     else if (mode === 'pvp') withMap('island', () => stepPvp(now));
     else if (mode === 'story') stepAreas(now);
     syncFromStats();

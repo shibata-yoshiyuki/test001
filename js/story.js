@@ -125,8 +125,9 @@ function stepTower(sc, A, inside, now) {
   const T = TOWERS[sc];
   if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the 10th floor is beaten: back to the island
   if (A.phase === 'idle') { A.inst++; A.floor = 1; A.phase = 'intro'; A.until = now + 3000; A.bossName = ''; A.rage = 0; }
+  const fe = towerFe(A.floor || 1);                                      // how strong this floor is (co-op: 2 floors of the tower per floor)
   if (A.phase === 'intro' && now >= A.until && A.floor % BOSS_EVERY) {   // a floor of monsters: beat them all
-    const f = A.floor, k = Math.floor(f / BOSS_EVERY), set = T.floors[k % T.floors.length], n = inside.length;
+    const f = fe, k = Math.floor(f / BOSS_EVERY), set = T.floors[k % T.floors.length], n = inside.length;
     const need = 8 + 2 * k + Math.round(2 * (partyN(n) - 1)), q = [];
     for (let i = 0; i < need; i++) q.push(pickOne(set.m));
     (set.e || []).forEach((t, i) => { q[Math.floor(need * (i + 1) / ((set.e.length) + 1))] = t; });   // the big ones come in the middle and near the end
@@ -143,12 +144,12 @@ function stepTower(sc, A, inside, now) {
     }
     if (A.mobQ.length && alive < A.cap && now >= A.nextMob) {
       const t = A.mobQ.shift(), mid = ENEMY_TYPES[t].mid;
-      spawnEnemy(t, mid ? 1 + .05 * A.floor : 1 + .1 * A.floor);
+      spawnEnemy(t, mid ? 1 + .05 * fe : 1 + .1 * fe);
       A.nextMob = now + (A.spawned++ < A.cap ? 250 : 900);
     }
   } else if (A.phase === 'intro' && now >= A.until) {                    // a boss floor (3, 6, 9 … 30)
-    const f = A.floor, bt = T.bosses[(Math.floor(f / BOSS_EVERY) - 1) % T.bosses.length];
-    const k = Math.floor(f / BOSS_EVERY);                                  // the k-th boss of the tower (1..10)
+    const f = fe, kb = Math.floor(A.floor / BOSS_EVERY), list = mode === 'coop' ? T.coop : T.bosses, bt = list[(kb - 1) % list.length];
+    const k = mode === 'coop' ? 2 * kb - 1 : kb;                          // the k-th boss of the tower (1..10; co-op: 1, 3, 5, 7, 9)
     const mult = (1 + .5 * (partyN(inside.length) - 1)) * towerBossHp(k) / BOSS_HP[bt];   // the same toughness whatever the boss: an even climb
     const e = spawnEnemy(bt, mult, true, 6, bossSpot());
     if (e) { e.tower = true; e.baseHaste = 1 + .03 * f; e.haste = e.baseHaste; }   // ...but it gets angrier as time goes by
@@ -159,16 +160,17 @@ function stepTower(sc, A, inside, now) {
     if (!boss) {                                                            // the boss of this floor is down (no healing: heal yourselves)
       clearPlace(sc); reviveAll(now); A.rage = 0;
       for (const [sl] of inside) { const m = { t: 'tfloor', k: T.key, f: A.floor }; if (!sendTo(sl, m)) onTowerFloor(m); }
-      if (A.floor >= TOWER_TOP) { A.phase = 'top'; A.until = now + 7000; }   // the top: conquered
+      if (mode === 'coop' && A.floor >= COOP_TOP) coopWin(A, now);         // co-op: the 15th floor is beaten
+      else if (A.floor >= TOWER_TOP) { A.phase = 'top'; A.until = now + 7000; }   // the top: conquered
       else { A.phase = 'clear'; A.until = now + 3500; }
       return;
     }
     if (now >= A.rageNext && A.rage < RAGE_MAX) setRage(sc, A, boss, A.rage + 1, now);   // the anger grows
     if (now >= A.nextMinion) {                                              // its helpers keep coming (more when angry)
-      A.nextMinion = now + Math.max(1800, 6000 - A.floor * 250 - A.rage * 600);
+      A.nextMinion = now + Math.max(1800, 6000 - fe * 250 - A.rage * 600);
       const n = [...enemies.values()].filter(e => e.sc === sc && !e.boss).length;
-      const fl = Math.min(A.floor, 18);                                   // (the helpers stop growing in number after 18F)
-      if (n < 2 + Math.round(partyN(inside.length)) + Math.floor(fl / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(fl / 6) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .1 * A.floor);
+      const fl = Math.min(fe, 18);                                   // (the helpers stop growing in number after 18F)
+      if (n < 2 + Math.round(partyN(inside.length)) + Math.floor(fl / 3) + A.rage) for (let i = 0; i < 1 + Math.floor(fl / 6) + (A.rage >= RAGE_MAX ? 1 : 0); i++) spawnEnemy(pickOne(T.mobs), 1 + .1 * fe);
     }
   } else if (A.phase === 'clear' && now >= A.until) { A.floor++; A.phase = 'intro'; A.until = now + 1500; }
 }
@@ -196,7 +198,7 @@ function readBoard(bd) {
 // 親：塔のボスの怒りの段階を変える（上がると速くなる。3段目から攻撃が2ダメージ、5段目は大暴れ）
 function setRage(sc, A, boss, lv, now, why) {
   const up = lv > A.rage;
-  A.rage = Math.max(0, Math.min(RAGE_MAX, lv)); A.rageNext = now + rageGap(A.floor || 1);
+  A.rage = Math.max(0, Math.min(RAGE_MAX, lv)); A.rageNext = now + rageGap(towerFe(A.floor || 1));
   if (boss) boss.haste = Math.min(2.4, (boss.baseHaste || 1) + .15 * A.rage + (A.rage >= RAGE_MAX ? .3 : 0));
   if (boss) sendBossFx(up ? 'rageup' : 'ragedown', boss.x, boss.y, { c: A.rage, n: why || '' });
 }
@@ -205,7 +207,7 @@ function calmRage(e, how, now) {
   if (!e || !e.tower || !e.boss || !TOWERS[e.sc]) return;
   const A = areaOf(e.sc); if (A.phase !== 'boss') return;
   if (how === 'dark') { if (A.rage > 0 && now >= (A.darkCd || 0)) { A.darkCd = now + 10000; setRage(e.sc, A, e, A.rage - 1, now, 'dark'); } }
-  else if (how === 'thunder') A.rageNext = Math.min(A.rageNext + 3000, now + rageGap(A.floor || 1));
+  else if (how === 'thunder') A.rageNext = Math.min(A.rageNext + 3000, now + rageGap(towerFe(A.floor || 1)));
   else if (how === 'twilight' && A.rage > 0) setRage(e.sc, A, e, 0, now, 'twilight');
 }
 // 親：10階のボスを倒した（制覇）。みんな島（町）にもどる。神殿の封印もとける
@@ -223,9 +225,61 @@ function towerTop(sc, A, inside, now) {
 // 塔・迷宮で1つの階をクリアした（自分のブラウザ：最高記録）
 function onTowerFloor(d) {
   const k = d.k === 'under' ? 'under' : 'sky', f = d.f | 0;
+  if (mode === 'coop') {                                          // co-op: its own record (the tower and the labyrinth together)
+    const best = coopBest() < f; if (best) { try { localStorage.setItem(COOP_KEY, String(f)); } catch (e) {} }
+    toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= COOP_TOP ? ' 15階をのりこえた！' : best ? ' 協力の最高記録！' : ''));
+    return;
+  }
   save.tower = save.tower || {};
   const best = (save.tower[k] | 0) < f; if (best) { save.tower[k] = f; writeSave(); }
   toast((k === 'sky' ? '天空の塔 ' : '深淵の迷宮 ') + f + '階クリア！' + (f >= TOWER_TOP ? ' 制覇！' : best ? ' 最高記録！' : ''));
+}
+// ---- 協力モード：塔・迷宮チャレンジ（15階） ------------------------
+// 部屋ごとに天空の塔か深淵の迷宮（ランダム）。全員でのぼり、15階のボスをたおすとクリア。全滅すると秘宝もなくなって1階から。
+// 秘宝は拾うもの：ボス（人数が多いと2〜4個）と大きな魔物（25%）が、みんなの持っていないものから落とす。記録はこのブラウザに（ストーリーとは別、塔と迷宮で1つ）
+// 合体技の威力に数える秘宝の数（炎・風・雷・水。ストーリーは記録、協力は拾ったもの）
+function relicPow(st) { return mode === 'coop' ? ['fire', 'wind', 'thunder', 'water'].filter(k => st.prel && st.prel.has(k)).length : relicCount(st.cleared); }
+function stepCoop(now) {               // host, co-op only (SC = coopSc)
+  const sc = coopSc, A = areaOf(sc), inside = [...stats.entries()];
+  if (!inside.length) return;
+  if (A.phase === 'over' || A.phase === 'win') { if (now >= A.until) coopRestart(sc, A, now); return; }
+  if (A.phase === 'idle') { A.startAt = now; A.result = ''; }
+  else if (!inside.some(([, st]) => !st.down)) { clearPlace(sc); A.phase = 'over'; A.until = now + 6000; A.rage = 0; return; }   // everyone is down: wiped out
+  stepTower(sc, A, inside, now);
+}
+function coopWin(A, now) {             // the boss of the 15th floor is down
+  A.phase = 'win'; A.until = now + 15000; A.rage = 0;
+  const secs = Math.round((now - (A.startAt || now)) / 1000);
+  const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + st.ko + '体');
+  A.result = 'クリアタイム ' + Math.floor(secs / 60) + '分' + String(secs % 60).padStart(2, '0') + '秒 ／ 撃破数 ' + rows.join('・');
+}
+function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, treasures gone, the count of beaten monsters back to 0
+  clearPlace(sc); for (const pk of [...pickups.values()]) if (pk.sc === sc) pickups.delete(pk.id);
+  for (const [sl, st] of stats) {
+    st.ko = 0; st.life = lifeMaxOf(st); st.relic = '';
+    if (st.prel && st.prel.size) { st.prel.clear(); const m = { t: 'prel', slot: sl, rs: [] }; if (!sendTo(sl, m)) onPvpRelics(m); }
+  }
+  reviveAll(now);
+  Object.assign(A, { phase: 'idle', floor: 1, rage: 0, bossName: '', left: 0 });
+}
+// 親：協力で秘宝を落とす。だれも持っていない（少ない）ものから、ちがう種類を n 個。手の届く地面に
+function coopDropRelics(e) {
+  const A = areaOf(coopSc); if (e.boss && A.floor >= COOP_TOP) return [];   // the last boss: nothing more to climb
+  const n = e.boss ? Math.min(4, 1 + Math.floor(stats.size / 2)) : Math.random() < .25 ? 1 : 0;
+  const keys = Object.keys(RELICS), got = [];
+  const count = k => [...stats.values()].filter(st => st.prel && st.prel.has(k)).length + [...pickups.values()].filter(p => p.w === 'relic_' + k).length;
+  let at = { x: e.x, y: e.y };
+  if (!canStand(at.x, at.y)) {                                   // a flying boss over a tree or the water: drop it where people can walk
+    let found = null;
+    for (let r = 8; r <= 160 && !found; r += 8) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = e.x + Math.cos(a) * r, y = e.y + Math.sin(a) * r * .7; if (canStand(x, y)) { found = { x, y }; break; } }
+    const p = alivePlayers()[0]; at = found || (p ? { x: p.x, y: p.y + 10 } : at);
+  }
+  for (let i = 0; i < n; i++) {
+    const left = keys.filter(k => !got.includes(k)), lo = Math.min(...left.map(count)), k = pickOne(left.filter(k => count(k) === lo));
+    got.push(k); dropAt('relic_' + k, at.x + (i - (n - 1) / 2) * 16, at.y + 4);
+  }
+  if (got.length) { const text = (ENEMY_TYPES[e.type].boss ? BOSS_NAMES[e.type] || 'ボス' : ENEMY_TYPES[e.type].name) + 'が' + got.map(k => RELICS[k].name).join('・') + 'を落とした！ 拾うとため攻撃が使える'; for (const [sl] of stats) sendNote(sl, text); }
+  return got;
 }
 function stepArea(sc, A, ch, inside, now) {
   const kind = AREA_KIND[sc] || 'waves';
@@ -365,6 +419,7 @@ function onWarp(d) {
   if (d.msg) setTimeout(() => toast(String(d.msg)), 400);
 }
 function gameOutFor(sc) {             // what one player needs to know about the place they are in
+  if (mode === 'coop') { const A = areaOf(coopSc); return { m: 'coop', sc: coopSc, tw: A.floor || 1, ph: A.phase, left: A.phase === 'mobs' ? A.left | 0 : 0, bn: A.bossName || '', rg: A.phase === 'boss' ? A.rage | 0 : -1, res: A.result || '' }; }
   if (mode !== 'story') return { ...gameOut(), sc: 'island' };
   if (TOWERS[sc]) { const A = areaOf(sc); return { m: 'story', sc, ch: 0, tw: A.floor || 1, ph: A.phase, w: A.floor || 1, nw: 0, left: A.phase === 'mobs' ? A.left | 0 : 0, bn: A.bossName || '', rg: A.phase === 'boss' ? A.rage | 0 : -1 }; }
   const ch = FIELD_CH[sc] || 0, A = ch ? areaOf(sc) : null;
@@ -379,8 +434,10 @@ function ensureScene(g) {           // co-op / battle: everybody is on the islan
 // ---- 上の表示とバナー --------------------------------------------
 // 塔・迷宮の表示（何階か・ボス・自分の最高記録）
 function towerUI(g) {
-  const T = TOWERS[g.sc], best = (save.tower || {})[T.key] | 0;
-  const chip = 'ストーリー　' + T.name + ' ' + g.tw + '階' + (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'mobs' ? '　のこり ' + g.left + '体' : g.ph === 'clear' ? '　クリア！' : g.ph === 'top' ? '　制覇！' : '') + '　（' + (best >= TOWER_TOP ? '制覇ずみ' : '最高 ' + best + '階') + '）';
+  const T = TOWERS[g.sc], coop = g.m === 'coop', best = coop ? coopBest() : (save.tower || {})[T.key] | 0, top = coop ? COOP_TOP : TOWER_TOP;
+  const chip = (coop ? '協力　' : 'ストーリー　') + T.name + ' ' + g.tw + '階' + (coop ? '/' + top : '') +
+    (g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'mobs' ? '　のこり ' + g.left + '体' : g.ph === 'clear' ? '　クリア！' : g.ph === 'top' ? '　制覇！' : g.ph === 'win' ? '　のぼりきった！' : g.ph === 'over' ? '　全滅' : '') +
+    '　（' + (coop ? (best >= top ? '協力 クリアずみ' : '協力の最高 ' + best + '階') : best >= top ? '制覇ずみ' : '最高 ' + best + '階') + '）';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   storyPh = g.ph === 'clear' || g.ph === 'top' ? 'done' : g.ph;
   { const rg = g.rg | 0, txt = g.rg >= 0 ? '怒り ' + '●'.repeat(rg) + '○'.repeat(RAGE_MAX - rg) : '';   // the anger meter under the boss's life bar
@@ -388,12 +445,13 @@ function towerUI(g) {
   const key = g.sc + ':' + g.ph + ':' + g.tw;
   if (key === lastUI) return;
   const arrived = !lastUI.startsWith(g.sc + ':'); lastUI = key;
-  if (arrived) { banner(T.name, 1800); toast(SCENES[g.sc].arriveMsg); }
+  if (arrived) { banner(T.name, 1800); toast(coop ? T.name + 'の' + COOP_TOP + '階をめざそう！ 3階ごとにボス。秘宝はボスや大きな魔物が落とす' : SCENES[g.sc].arriveMsg); }
   if (g.ph === 'intro') banner(g.tw + '階<small>' + (g.tw % BOSS_EVERY ? '魔物の群れが来る！' : 'ボスがやってくる！') + '</small>', 2200);
   else if (g.ph === 'mobs') toast(g.tw + '階：魔物の群れを全部たおせ！（' + g.left + '体）');
   else if (g.ph === 'boss') bossBanner(g.bn);
   else if (g.ph === 'clear') { banner(g.tw + '階 クリア！<small>' + (T.key === 'sky' ? '上' : '下') + 'の階へ……</small>', 3000); sfx('clear'); }
-  else if (g.ph === 'over') { banner('力尽きた……', 3500); sfx('wipe'); }
+  else if (g.ph === 'over') { banner(coop ? '全滅……<small>' + g.tw + '階まで到達。秘宝もなくなり、もう一度1階から</small>' : '力尽きた……', coop ? 5500 : 3500); sfx('wipe'); }
+  else if (g.ph === 'win') { banner(T.name + ' ' + top + '階 クリア！<small>' + (g.res || '') + '<br>15秒後に、もう一度1階から</small>', 9000); sfx('win'); }
   else if (g.ph === 'top') { banner(T.name + ' 制覇！<small>' + TOWER_TOP + '階の番人をたおした！ もうすぐ' + PLACE_NAME[T.back] + 'へもどる</small>', 6500); sfx('win'); }
 }
 // 上の表示（章・WAVE・次の目的地）、バナー、章の始まり・終わりの会話
@@ -441,24 +499,11 @@ function storyUI(g) {
 function updateGameUI(g) {
   ensureScene(g);
   if (g.m === 'story') { mode = 'story'; storyUI(g); return; }
-  mode = g.m === 'coop' ? 'coop' : 'pvp';
-  if (mode !== 'coop') {                // battle: the first to knock others out 5 times wins
-    const chip = '対戦　先に' + PVP_WIN + '回倒したら勝ち';
-    if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
-    if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！<small>先に' + PVP_WIN + '回倒した人の勝ち<br>雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 4500); }
-    return;
-  }
-  const chip = (g.ph === 'win' ? '協力　ゲームクリア！' : '協力　WAVE ' + g.w + ' / ' + LAST_WAVE) + (g.ph === 'fight' ? '　残り ' + g.left + '　→ ボス' : g.ph === 'boss' ? '　ボス戦：' + g.bn : g.ph === 'rest' ? '　まもなく開始' : '');
+  if (g.m === 'coop') { mode = 'coop'; if (TOWERS[g.sc]) towerUI(g); return; }   // co-op: the tower / labyrinth challenge
+  mode = 'pvp';                         // battle: the first to knock others out 5 times wins
+  const chip = '対戦　先に' + PVP_WIN + '回倒したら勝ち';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
-  const key = g.ph + ':' + g.w;
-  if (key === lastUI) { if (g.ph === 'rest') banner('WAVE ' + g.w + '<small>' + (g.t || 1) + '秒後に開始</small>'); return; }
-  lastUI = key;
-  if (g.ph === 'rest') banner('WAVE ' + g.w + '<small>' + (g.t || 1) + '秒後に開始</small>');
-  else if (g.ph === 'fight') banner('WAVE ' + g.w + '<small>スタート！</small>', 1500);
-  else if (g.ph === 'boss') bossBanner(g.bn);
-  else if (g.ph === 'clear') { sfx('clear'); banner('WAVE ' + g.w + ' クリア！<small>倒れた仲間が復活／ライフ＋1／ケーキかメロンソーダが落ちた！</small>', 4000); }
-  else if (g.ph === 'over') { sfx('wipe'); banner('全滅…<small>WAVE ' + g.w + ' まで到達。もう一度 WAVE 1 から</small>', 5500); }
-  else if (g.ph === 'win') { sfx('win'); banner('ゲームクリア！<small>' + (g.bn || '魔王') + 'をやっつけた！<br>' + (g.res || '') + '<br>15秒後に WAVE 1 からもう一度</small>', 14000); }
+  if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！<small>先に' + PVP_WIN + '回倒した人の勝ち<br>雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 4500); }
 }
 
 // ---- 会話 --------------------------------------------------------
@@ -661,7 +706,7 @@ function onGear(slot, k) {
 
 // ---- 秘宝（新ストーリー） ------------------------------------------
 // 持っている秘宝（部屋で手に入れたもの。記録の印でわかる）
-function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); return Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)); }
+function ownedRelics() { if (mode === 'pvp') return PVP_RELICS.filter(k => me.prel && me.prel.has(k)); if (mode === 'coop') return Object.keys(RELICS).filter(k => me.prel && me.prel.has(k)); return Object.keys(RELICS).filter(k => hasCh(prog(), RELICS[k].ch)); }
 // 秘宝を武器に付ける（'' で外す）。親にも知らせる
 function setRelic(r) {
   me.relic = r || '';

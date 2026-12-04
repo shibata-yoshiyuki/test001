@@ -4,17 +4,6 @@
 // the co-op wave mode and the battle mode (small fry, treasures, the first to 5 knock-outs wins)
 // (loaded 10/14: may use anything from the files loaded before it)
 // ================================================================================================
-function spawnWaveRewards() {   // co-op: a cake or a melon soda per player when a wave is cleared
-  const ps = alivePlayers().length ? alivePlayers() : playerTargets();
-  for (let i = 0; i < stats.size; i++) {
-    const p = ps[i % ps.length];
-    for (let k = 0; k < 20; k++) {
-      const a = Math.random() * Math.PI * 2, x = p.x + Math.cos(a) * (24 + Math.random() * 24), y = p.y + Math.sin(a) * (18 + Math.random() * 18);
-      if (canStand(x, y)) { spawnPickup(Math.random() < .5 ? 'food' : 'drink', x, y); break; }
-    }
-  }
-}
-
 // ---- 敵の出現と動き ----------------------------------------------
 // 敵の弾を撃つ
 function enemyShot(e, vx, vy, spd, rng) {
@@ -86,7 +75,7 @@ function onBossFx(d) {
   if (d.k === 'combo') sfx('combo');
   if (d.k === 'blast' || d.k === 'quake' || d.k === 'shieldbreak') sfx('boom');
   if (d.k === 'sealopen') banner(d.c ? '扉が開いた！<small>' + (PLACE_NAME[d.c] || '') + 'へ行ける</small>' : (d.n || '祠') + 'の扉が開いた！<small>中を「しらべる」で調べてみよう</small>', 3500);
-  if (d.k === 'rage') toast((mode === 'story' ? 'ボス' : '魔王') + 'が怒った！ 攻撃が激しくなる！');
+  if (d.k === 'rage') toast('ボスが怒った！ 攻撃が激しくなる！');
   if (d.k === 'shield') toast('闇のバリアを張った！ 秘宝のため攻撃（合体技も）でしか壊せない！');
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
@@ -752,23 +741,12 @@ function stepEnemies(dt, now) {
   }
 }
 
-// ---- 協力モードのWAVE ----------------------------------------
-// 協力モード：そのWAVEで出す敵のリスト
-function waveQueue(w, nPlayers) {
-  const mult = 1 + 0.5 * (partyN(nPlayers) - 1), tier = 1 + Math.floor((w - 1) / 5) * 0.5;
-  const q = [];
-  const pool = [0]; if (w >= 2) pool.push(1); if (w >= 3) pool.push(2); if (w >= 4) pool.push(3);
-  const count = Math.round((3 + w * 2) * mult);
-  for (let i = 0; i < count; i++) q.push({ type: pickOne(pool), mult: tier });
-  return q;
-}
-// 協力モードの最初の状態
+// 部屋の最初の状態（協力・ストーリーは場所ごとの AREAS で進む。対戦はここで始める）
 function resetGame() {
   enemies.clear(); game.queue = []; game.banner = '';
   for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
-  if (mode === 'story') { game.phase = 'story'; return; }
-  if (mode === 'coop') { game.wave = 1; game.phase = 'rest'; game.until = performance.now() + 4000; game.startAt = performance.now(); }
-  else { game.wave = 0; game.phase = 'wait'; pvpReset(performance.now()); }
+  if (mode === 'story' || mode === 'coop') { game.phase = mode; return; }
+  game.wave = 0; game.phase = 'wait'; pvpReset(performance.now());
 }
 // ---- 対戦モード：雑魚と大きめの魔物・秘宝・先に5回倒したら勝ち -----------------
 const PVP_WIN = 5;                       // knock out other players this many times to win
@@ -813,7 +791,7 @@ function onPvpRelics(d) {
   if (d.slot !== me.slot) return;
   me.prel = new Set((d.rs || []).filter(k => RELICS[k]));
   if (me.relic && !me.prel.has(me.relic)) setRelic('');
-  if (!d.rs || !d.rs.length) toast('秘宝を落としてしまった！');
+  if (mode === 'pvp' && (!d.rs || !d.rs.length)) toast('秘宝を落としてしまった！');
 }
 // 親：だれかが5回倒した → 試合終了
 function pvpWin(slot) {
@@ -837,55 +815,12 @@ function onPvpEnd(d) {
 function reviveAll(now) {            // players downed in this place (SC) come back
   for (const st of stats.values()) if (st.down && (st.sc || 'island') === SC) st.downUntil = now;
 }
-function stepWaves(now) {        // host, co-op only
-  const nPlayers = stats.size;
-  if (game.phase === 'rest' && now >= game.until) {
-    game.phase = 'fight'; game.queue = waveQueue(game.wave, nPlayers); game.nextSpawn = now;
-  } else if (game.phase === 'fight' || game.phase === 'boss') {
-    if (game.phase === 'fight' && game.queue.length && now >= game.nextSpawn && enemies.size < MAX_ALIVE) {
-      const q = game.queue.shift(); spawnEnemy(q.type, q.mult); game.nextSpawn = now + 600;
-    }
-    const anyAlive = [...stats.values()].some(st => !st.down);
-    if (!anyAlive && nPlayers) {
-      game.phase = 'over'; game.until = now + 6000; game.queue = []; enemies.clear(); pickups.clear();
-      
-      for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
-    } else if (game.phase === 'fight' && !game.queue.length && !enemies.size) {
-      // all normal enemies gone: the boss comes out alone
-      const mult = 1 + 0.5 * (partyN(nPlayers) - 1), tier = 1 + Math.floor((game.wave - 1) / 5) * 0.5, bt = bossTypeFor(game.wave);
-      spawnEnemy(bt, mult * tier, true, game.wave);
-      game.phase = 'boss'; game.bossName = BOSS_NAMES[bt];
-    } else if (game.phase === 'boss' && !enemies.size && game.wave >= LAST_WAVE) {
-      // the last boss is down: game clear
-      game.phase = 'win'; game.until = now + 15000;
-      const secs = Math.round((now - (game.startAt || now)) / 1000);
-      const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + st.ko + '体');
-      game.result = 'クリアタイム ' + Math.floor(secs / 60) + '分' + String(secs % 60).padStart(2, '0') + '秒 ／ 撃破数 ' + rows.join('・');
-      for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
-      reviveAll(now);
-    } else if (game.phase === 'boss' && !enemies.size) {
-      game.phase = 'clear'; game.until = now + 5000;
-      for (const st of stats.values()) if (!st.down) st.life = Math.min(lifeMaxOf(st), st.life + 1);   // small heal between waves
-      reviveAll(now);
-      spawnWaveRewards();
-    }
-  } else if (game.phase === 'clear' && now >= game.until) {
-    game.wave++; game.phase = 'rest'; game.until = now + 2000;
-  } else if ((game.phase === 'over' || game.phase === 'win') && now >= game.until) {
-    // start a new run from WAVE 1
-    reviveAll(now); game.wave = 1; game.phase = 'rest'; game.until = now + 3000; game.startAt = now; pickups.clear();
-    for (const st of stats.values()) { st.ko = 0; st.life = lifeMaxOf(st); }
-  }
-}
 // その場所の敵の数
 function enemiesIn(sc) { let n = 0; for (const e of enemies.values()) if (e.sc === sc) n++; return n; }
 // その場所の、大きな魔物以外の敵の数
 function mainLeft(sc) { let n = 0; for (const e of enemies.values()) if (e.sc === (sc || SC) && !ENEMY_TYPES[e.type].mid) n++; return n; }
-// 協力モードの進み具合（親→子）
-function gameOut() {
-  if (mode !== 'coop') return { m: 'pvp' };
-  return { m: 'coop', w: game.wave, ph: game.phase, t: Math.max(0, Math.ceil((game.until - performance.now()) / 1000)), left: game.queue.length + enemies.size, bn: game.bossName || '', res: game.phase === 'win' ? game.result : '' };
-}
+// 対戦の進み具合（親→子）
+function gameOut() { return { m: 'pvp' }; }
 // 敵の一覧を送る形に（その場所の分だけ）
 function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0, e.under ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies
