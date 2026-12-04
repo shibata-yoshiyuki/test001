@@ -255,6 +255,22 @@ button.chip { cursor: pointer; }
   .bossbar { width: min(50vw, 400px); }
   .banner { top: 34%; }
   .te-title { margin: 6px 0 10px; }
+  /* waiting room held sideways: drop the page header, pack the list tighter, and pin 入室 / 部屋を出る to the bottom of the screen */
+  body:has(#wait:not([hidden])) { padding-block: 6px 0; }
+  body:has(#wait:not([hidden])) .wrap > div:first-child { display: none; }
+  #wait { padding: 8px 14px 0; }
+  #wait h2 { display: inline-block; margin: 0 14px 0 0; font-size: 1rem; }
+  #wait .wait-mode { display: inline; margin: 0; font-size: .85rem; }
+  #wait > .row:not(.wait-act) { margin-top: 4px; gap: 8px; }
+  #wait .wait-code { font-size: 1.2rem; }
+  #wait-copy { padding: 4px 10px; font-size: .85rem; }
+  .wait-h { margin: 6px 0 4px; font-size: .85rem; }
+  .wait-list { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 4px; margin-bottom: 4px; }
+  .wait-list li { padding: 1px 6px; gap: 6px; font-size: .76rem; line-height: 1.3; }
+  .wait-list canvas { width: 20px; height: 32px; }
+  #wait-msg { min-height: 0; font-size: .8rem; }
+  .wait-act { position: sticky; bottom: 0; background: var(--panel); padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+  #wait-start { padding: 6px 14px; }
 }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 </style>
@@ -319,7 +335,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     <h3 class="wait-h" id="wait-count">参加者</h3>
     <ul class="wait-list" id="wait-list" aria-label="待機部屋の参加者"></ul>
     <p class="msg" id="wait-msg" role="status"></p>
-    <div class="row">
+    <div class="row wait-act">
       <button class="btn primary" id="wait-start">入室（ゲームを始める）</button>
       <button class="link" id="wait-leave">部屋を出る</button>
     </div>
@@ -376,7 +392,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-04q';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-04r';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'net', 'combat', 'enemies', 'story', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>
