@@ -239,7 +239,7 @@ function joinRoom() {
 // ---- 待機部屋 ------------------------------------------------------
 // 部屋を作ったら（入ったら）まず待機部屋。親が「入室」を押すと全員のゲームが始まる。始まったあとに入った人は待機部屋を通らずにゲームへ
 let roomStarted = false, waitPs = [];
-const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）' : '対戦（先に' + PVP_WIN + '回倒したら勝ち）';
+const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）' : '対戦（先に' + (screen === 'wait' || !roomStarted ? pvpGoal(Math.max(1, waitPs.length)) : PVP_WIN) + '回倒したら勝ち。人数で変わります）';
 // 親：待機部屋にいる人の一覧 [P番号, キャラ]
 function waitRoster() { return [[me.slot, me.c, me.nm || ''], ...[...conns.values()].map(r => { const st = stats.get(r.slot) || {}; return [r.slot, st.c | 0, st.nm || '']; })].sort((a, b) => a[0] - b[0]); }
 // 親：待機部屋の一覧をみんなに配る（だれかが入った・出たとき）
@@ -265,6 +265,7 @@ function enterWait() {
 let waitCtx = [];
 function renderWait() {
   const ul = $('wait-list'); waitCtx = [];
+  $('wait-mode').textContent = 'モード：' + MODE_LABEL();   // (battle: the number to win depends on how many are here)
   $('wait-count').textContent = '参加者 ' + waitPs.length + ' / ' + MAX + '人';
   ul.replaceChildren(...waitPs.map(([sl, c, nm]) => {
     const li = document.createElement('li'); if (sl === me.slot) li.className = 'you';

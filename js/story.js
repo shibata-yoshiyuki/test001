@@ -500,7 +500,8 @@ function updateGameUI(g) {
   ensureScene(g);
   if (g.m === 'story') { mode = 'story'; storyUI(g); return; }
   if (g.m === 'coop') { mode = 'coop'; if (TOWERS[g.sc]) towerUI(g); return; }   // co-op: the tower / labyrinth challenge
-  mode = 'pvp';                         // battle: the first to knock others out 5 times wins
+  mode = 'pvp';                         // battle: the first to knock others out PVP_WIN times wins
+  if (!isHost && g.w) PVP_WIN = Math.max(3, Math.min(12, g.w | 0));
   const chip = '対戦　先に' + PVP_WIN + '回倒したら勝ち';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
   if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！<small>先に' + PVP_WIN + '回倒した人の勝ち<br>雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 4500); }

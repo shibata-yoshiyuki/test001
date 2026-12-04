@@ -79,6 +79,7 @@ function onHostConnection(conn) {
       conn.send({ t: 'note', text: '前の続きから遊べます（' + [mode !== 'story' ? '撃破数' : '', stt.prel && stt.prel.size ? '拾った秘宝' : '', back.c === st.c ? 'ライフ' : '', '場所'].filter(Boolean).join('・') + 'をもとどおりにしました）' });
     }
     toast('P' + slot + '（' + nameOf(st) + '）が' + (back ? 'もどってきました' : '入りました'));
+    if (mode === 'pvp') pvpSetGoal(roomStarted);   // battle: more players, more knock-outs to win
     renderList(); sendRoom();
   });
   conn.on('data', d => {

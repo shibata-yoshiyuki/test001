@@ -746,10 +746,19 @@ function resetGame() {
   enemies.clear(); game.queue = []; game.banner = '';
   for (const id of [...shots.keys()]) if (shots.get(id).slot === 0) shots.delete(id);
   if (mode === 'story' || mode === 'coop') { game.phase = mode; return; }
-  game.wave = 0; game.phase = 'wait'; pvpReset(performance.now());
+  game.wave = 0; game.phase = 'wait'; pvpReset(performance.now()); pvpSetGoal(false);
 }
 // ---- 対戦モード：雑魚と大きめの魔物・秘宝・先に5回倒したら勝ち -----------------
-const PVP_WIN = 5;                       // knock out other players this many times to win
+// 勝ちに必要な倒した回数：人数が多いと相手も多くてすぐ終わるので、2〜4人で5回・5〜6人で6回・7〜8人で7回・9〜10人で8回
+const pvpGoal = n => n <= 4 ? 5 : n <= 6 ? 6 : n <= 8 ? 7 : 8;
+let PVP_WIN = 5;                         // this room's number (the host decides; guests get it with the game info)
+// 親：今の人数で勝ちの回数を決める。ゲーム中は上げるだけ（人が抜けても下げない：急に誰かの勝ちが決まらないように）
+function pvpSetGoal(started) {
+  const g = pvpGoal(stats.size || 1), before = PVP_WIN;
+  PVP_WIN = started ? Math.max(PVP_WIN, g) : g;
+  if (started && PVP_WIN > before && !pvp.over) toastAll('人数がふえたので、勝ちは「先に' + PVP_WIN + '回倒した人」になりました');
+}
+function toastAll(text) { for (const [sl] of stats) sendNote(sl, text); }
 const PVP_MOBS = [0, 0, 1, 1, 2, 3];     // small fry: drop cakes and melon sodas now and then
 const PVP_BIGS = [5, 6, 7, 8];           // a bigger monster (the story's mid-bosses): drops a treasure
 const PVP_RELICS = ['fire', 'wind', 'thunder', 'water'];
@@ -821,7 +830,7 @@ function enemiesIn(sc) { let n = 0; for (const e of enemies.values()) if (e.sc =
 // その場所の、大きな魔物以外の敵の数
 function mainLeft(sc) { let n = 0; for (const e of enemies.values()) if (e.sc === (sc || SC) && !ENEMY_TYPES[e.type].mid) n++; return n; }
 // 対戦の進み具合（親→子）
-function gameOut() { return { m: 'pvp' }; }
+function gameOut() { return { m: 'pvp', w: PVP_WIN }; }
 // 敵の一覧を送る形に（その場所の分だけ）
 function enemiesOut(sc) { return [...enemies.values()].filter(e => !sc || e.sc === sc).map(e => [e.id, e.type, Math.round(e.x), Math.round(e.y), e.hp, e.face, e.maxHp, e.boss ? 1 : 0, e.act || 0, e.act === 2 && e.jp !== undefined ? Math.round(e.jp * 100) : Math.round((e.ang || 0) * 100), e.rage ? 1 : 0, Math.round(e.jx1 || 0), Math.round(e.jy1 || 0), e.shield > 0 ? e.shield : 0, e.stunUntil && performance.now() < e.stunUntil ? 1 : 0, e.weakUntil > performance.now() ? 1 : 0, e.burnUntil > performance.now() ? 1 : 0, e.under ? 1 : 0]); }
 function applyEnemies(list) {     // guest: follow the host's enemies

@@ -484,7 +484,7 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
     st.down = true;
     st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op / story: revive when the wave is cleared
     const bySt = stats.get(by); if (by && bySt) bySt.ko++;
-    if (mode === 'pvp') { pvpLoseRelics(slot); if (by && bySt && bySt.ko >= PVP_WIN) pvpWin(by); }   // battle: treasures fall / 5 knock-outs win
+    if (mode === 'pvp') { pvpLoseRelics(slot); if (by && bySt && bySt.ko >= PVP_WIN) pvpWin(by); }   // battle: treasures fall / PVP_WIN knock-outs win
   }
   const v = Math.hypot(kx, ky) || 1;
   const msg = { t: 'hit', id: shotId || '', keep: !!keep, victim: slot, by, life: st.life, kx: kx / v, ky: ky / v };
