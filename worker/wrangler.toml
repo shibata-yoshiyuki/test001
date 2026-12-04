@@ -1,0 +1,7 @@
+# Cloudflare Workers の設定（コマンドで出すときだけ使う。ダッシュボードで貼りつけるなら不要）
+#   npx wrangler deploy
+#   npx wrangler secret put TURN_KEY_ID
+#   npx wrangler secret put TURN_KEY_API_TOKEN
+name = "dotwalk-ice"
+main = "ice-worker.js"
+compatibility_date = "2026-12-01"

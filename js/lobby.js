@@ -57,9 +57,39 @@ function errorText(type) {
     'browser-incompatible': 'このブラウザは対応していません。Chrome・Safari・Edgeの最新版で開いてください。',
   })[type] || '接続できませんでした（' + type + '）。もう一度試してください。';
 }
-$('create').addEventListener('click', () => createRoom(0, 'pvp'));
-$('create-coop').addEventListener('click', () => createRoom(0, 'coop'));
-$('create-story').addEventListener('click', () => createRoom(0, 'story'));
+$('create').addEventListener('click', () => withIce(() => createRoom(0, 'pvp')));
+$('create-coop').addEventListener('click', () => withIce(() => createRoom(0, 'coop')));
+$('create-story').addEventListener('click', () => withIce(() => createRoom(0, 'story')));
+
+// ---- 通信の中継（Cloudflare の TURN） ------------------------------
+// スマホの回線や会社・学校の回線では、ブラウザ同士が直接つながれないことがある。そのときは Cloudflare の中継サーバー（TURN）を通す。
+// 中継の鍵はページに置けないので、鍵を持つ小さなサーバー（worker/ice-worker.js）から、数時間だけ使える合言葉をもらう。
+// ICE_URL が空、または合言葉をもらえないときは、今までどおり PeerJS のふだんの設定（PeerJS が用意している海外の中継つき）で続ける
+const ICE_URL = window.ICE_TEST_URL || '';   // ← Worker の URL（例 https://dotwalk-ice.xxx.workers.dev/ice）
+let iceServers = null, iceAt = 0, iceTry = null;
+function iceOk() { return !!iceServers && Date.now() - iceAt < 3600 * 1000; }   // the pass words are good for 6 hours: ask again after 1
+function loadIce() {
+  if (!ICE_URL || iceOk()) return Promise.resolve();
+  if (iceTry) return iceTry;
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const stop = setTimeout(() => ctl && ctl.abort(), 4000);
+  iceTry = fetch(ICE_URL, { cache: 'no-store', signal: ctl && ctl.signal }).then(r => r.ok ? r.json() : null).then(j => {
+    const list = j && Array.isArray(j.iceServers) ? j.iceServers : null;
+    if (list && list.some(s => s && s.credential)) { iceServers = list; iceAt = Date.now(); }
+  }).catch(() => {}).finally(() => { clearTimeout(stop); iceTry = null; showRelay(); });
+  return iceTry;
+}
+// Peer に渡す設定（Cloudflare の合言葉があればそれを使う。なければ PeerJS のふだんの設定のまま）
+function peerOpts() { return iceOk() ? { config: { iceServers } } : {}; }
+// 合言葉をもらってから部屋を作る・入る（もらえなくても4秒で先へ進む）
+function withIce(fn) {
+  if (!ICE_URL || iceOk()) { fn(); return; }
+  busy(true); lobbyMsg('通信の準備をしています…');
+  loadIce().then(() => { busy(false); fn(); });
+}
+// ロビーの下に、中継が使えるかを小さく出す
+function showRelay() { const el = $('relay'); if (el) el.textContent = !ICE_URL ? '' : iceOk() ? '通信：中継サーバーあり（つながりにくい回線でも入れます）' : '通信：中継サーバーに届かないため、ふだんの方法でつなぎます（つながりにくい回線では入れないことがあります）'; }
+loadIce();   // ask early, so that pressing a button does not wait
 // ロビーに出すストーリーの進み具合と「記録を消す」
 function renderSaveInfo() {
   const el = $('story-save'); if (!el) return;
@@ -103,7 +133,7 @@ function createRoom(tries, m) {
   save = loadSave();                    // (read again: another tab, e.g. debug.html, may have changed it)
   busy(true); lobbyMsg('部屋を作っています…');
   const code = randomCode();
-  const p = new Peer(ID_PREFIX + code);
+  const p = new Peer(ID_PREFIX + code, peerOpts());
   p.on('open', () => {
     peer = p; isHost = true; roomCode = code; me.slot = 1;
     stats.clear(); stats.set(1, freshStat());
@@ -128,8 +158,8 @@ function createRoom(tries, m) {
   });
   p.on('disconnected', () => { if (peer === p) p.reconnect(); });
 }
-$('join').addEventListener('click', joinRoom);
-$('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
+$('join').addEventListener('click', () => withIce(joinRoom));
+$('code-in').addEventListener('keydown', e => { if (e.key === 'Enter') withIce(joinRoom); });
 // 部屋番号で部屋に入る（子）。親からのメッセージを受け取る処理もここ
 // ストーリーの自分の記録（部屋に入るときに親に送る：クリアした章・聞いた話・寄り道のごほうび）
 function svOf() { return { c: save.cleared | 0, info: save.info.slice(), g: { heart: !!save.gear.heart, shoes: !!save.gear.shoes, might: !!save.gear.might } }; }
@@ -138,7 +168,7 @@ function joinRoom() {
   const code = $('code-in').value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
   if (!/^\d{4}$/.test(code)) { lobbyMsg('部屋コードは4桁の数字です。', true); return; }
   busy(true); lobbyMsg('通信サーバーにつないでいます…');
-  const p = new Peer();
+  const p = new Peer(undefined, peerOpts());
   let giveUp = 0, slowMsg = 0;
   p.on('open', () => {
     lobbyMsg('部屋の親につないでいます…');
