@@ -456,10 +456,11 @@ function updateGameUI(g) {
   mode = 'pvp';                         // battle: the first to knock others out PVP_WIN times wins
   if (!isHost && g.w) PVP_WIN = Math.max(3, Math.min(12, g.w | 0));
   if (!isHost && g.ik && ISLE_KINDS[g.ik]) isleKind = g.ik;
-  const K = ISLE_KINDS[isleKind] || ISLE_KINDS.grass;
-  const chip = '対戦　' + K.name + '　先に' + PVP_WIN + '回倒したら勝ち';
+  if (!isHost && g.is && ISLE_SHAPES[g.is]) isleShape = g.is;
+  const K = ISLE_KINDS[isleKind] || ISLE_KINDS.grass, H = ISLE_SHAPES[isleShape] || ISLE_SHAPES.big;
+  const chip = '対戦　' + isleName() + '　先に' + PVP_WIN + '回倒したら勝ち';
   if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
-  if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！　' + K.name + '<small>' + K.msg + '<br>先に' + PVP_WIN + '回倒した人の勝ち。雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 5500); }
+  if (lastUI !== 'pvp') { lastUI = 'pvp'; banner('対戦スタート！　' + isleName() + '<small>' + (H.msg ? H.msg + '。' : '') + K.msg + '<br>先に' + PVP_WIN + '回倒した人の勝ち。雑魚はアイテム、大きな魔物は秘宝を落とす</small>', 5500); }
 }
 
 // ---- 会話 --------------------------------------------------------

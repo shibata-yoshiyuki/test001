@@ -23,7 +23,7 @@ async def join(pg, code, c):
     await pg.evaluate(f"pickChar({c}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(1.8)
 SIZE = "[MAP_W, MAP_H]"
 LANDSUM = "(() => { let h = 0; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) h = (h * 31 + (land[y][x] ? 1 : 0) + (obst[y][x] | 0) * 2) % 1000000007; return h; })()"
-ONLAND = "canStand(me.x, me.y) && Math.hypot(me.x - WORLD_W / 2, me.y - WORLD_H / 2) < 6 * TILE"
+ONLAND = "canStand(me.x, me.y) && Math.hypot(me.x - (ENTS.start ? ENTS.start.x : WORLD_W / 2), me.y - (ENTS.start ? ENTS.start.y : WORLD_H / 2)) < 6 * TILE"   # (near the start: the middle, or the ground nearest it on ふたつ島 / 湖の島)
 async def start(A):
     await A.evaluate("$('wait-start').click()"); await asyncio.sleep(.2); await A.evaluate("$('wait-start').click()"); await asyncio.sleep(2)
 async def main():

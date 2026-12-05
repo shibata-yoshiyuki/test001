@@ -21,8 +21,8 @@ async def mk(ctx, errs, tag):
 async def join(pg, code, c):
     await pg.evaluate(f"pickChar({c}); $('code-in').value='{code}'; document.querySelector('#join').click()"); await asyncio.sleep(1.8)
 LANDSUM = "(() => { let h = 0; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) h = (h * 31 + (land[y][x] ? 1 : 0) + (obst[y][x] | 0) * 2) % 1000000007; return h; })()"
-async def room(A, B, kind):
-    await A.evaluate(f"sessionStorage.setItem('dotwalk_debug', JSON.stringify({{ pvpIsle: '{kind}' }}))" if kind else "sessionStorage.removeItem('dotwalk_debug')")
+async def room(A, B, kind, shape='big'):
+    await A.evaluate(f"sessionStorage.setItem('dotwalk_debug', JSON.stringify({{ pvpIsle: '{kind}', pvpShape: '{shape}' }}))" if kind else "sessionStorage.removeItem('dotwalk_debug')")
     await A.evaluate("$('create').click()"); await asyncio.sleep(1.4)
     code = await A.evaluate("roomCode"); await join(B, code, 3)
     wm = await B.evaluate("$('wait-mode').textContent")
@@ -79,17 +79,35 @@ async def main():
             if kind == 'water':
                 fl = await B.evaluate("FLOW.filter(Boolean).length")
                 check(fl > 0, 'water: streams exist (%d rows)' % fl)
-                moved = await B.evaluate("""(async () => { for (let y = 0; y < MAP_H; y++) if (FLOW[y]) for (let x = 2; x < MAP_W - 2; x++) { const px = x * TILE + 8, py = y * TILE + 10; if (canStand(px, py) && canStand(px + 40, py) && canStand(px - 40, py)) { me.x = px; me.y = py; const x0 = me.x; await new Promise(r => setTimeout(r, 700)); return [x0, me.x]; } } return null; })()""")
+                moved = await B.evaluate("""(async () => { for (let y = 0; y < MAP_H; y++) if (FLOW[y]) for (let x = 2; x < MAP_W - 2; x++) { const px = x * TILE + 8, py = y * TILE + 10; if (canStand(px, py) && canStand(px + 40, py) && canStand(px - 40, py)) { me.x = px; me.y = py; const x0 = me.x; await new Promise(r => setTimeout(r, 1600)); return [x0, me.x]; } } return null; })()""")
                 print('stream moved', moved)
                 check(moved and abs(moved[1] - moved[0]) > 5, 'water: a stream pushes you')
             if kind == 'ruin':
                 check(await B.evaluate("SCENES[curScene].dark === true"), 'ruin: dark')
             await leave(A, B)
+        # the shapes (on 草原の島): same island for both, everyone on ground, the parts joined by bridges
+        REACH = "(() => { let n = 0, t = 0; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (land[y][x] && !obst[y][x]) { t++; if (reach[y][x]) n++; } return n / t; })()"
+        SHAPES = {'twin': 'ふたつ島', 'lake': '湖の島', 'arch': '群島'}
+        for shape, sname in SHAPES.items():
+            await room(A, B, 'grass', shape)
+            chip = await B.evaluate("$('mode-chip').textContent"); bn = await B.evaluate("$('banner').textContent")
+            print(shape, await A.evaluate("[isleKind, isleShape]"), await B.evaluate("[isleKind, isleShape]"), '|', chip)
+            check(await A.evaluate("isleShape") == shape and await B.evaluate("isleShape") == shape, f'{shape}: host and guest on the same shape')
+            check(await A.evaluate(LANDSUM) == await B.evaluate(LANDSUM), f'{shape}: the same island')
+            check(sname in chip and sname in bn, f'{shape}: the name shows ({sname})')
+            check(await A.evaluate("canStand(me.x, me.y)") and await B.evaluate("canStand(me.x, me.y)"), f'{shape}: both start on ground')
+            rc = await A.evaluate(REACH); print(shape, 'reachable', round(rc, 3))
+            check(rc > .97, f'{shape}: (almost) all the ground can be reached on foot (bridges)')
+            nb = await A.evaluate("(() => { let n = 0; for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (land[y][x] && beach[y][x] === false && !reach[y][x] && !obst[y][x]) n++; return n; })()")
+            if shape == 'lake': check(await A.evaluate("!land[MAP_H / 2 | 0][MAP_W / 2 | 0]"), 'lake: water in the middle')
+            if shape == 'twin': check(await A.evaluate("!land[2 + (MAP_H * .5 | 0)][MAP_W / 2 | 0]"), 'twin: sea between the islands')
+            await asyncio.sleep(.6); await B.screenshot(path=f'{OUT}/t76_shape_{shape}.png')
+            await leave(A, B)
         # random: kind and shape change
         seen, shapes = set(), set()
         for i in range(6):
             await room(A, B, None)
-            seen.add(await A.evaluate("isleKind")); shapes.add(await A.evaluate(LANDSUM))
+            seen.add(await A.evaluate("isleKind") + '/' + await A.evaluate("isleShape")); shapes.add(await A.evaluate(LANDSUM))
             check(await A.evaluate("isleKind") == await B.evaluate("isleKind") and await A.evaluate(LANDSUM) == await B.evaluate(LANDSUM), f'random game {i + 1}: the same island for both')
             await leave(A, B)
         print('kinds seen', seen, 'shapes', len(shapes))

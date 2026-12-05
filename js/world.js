@@ -29,6 +29,52 @@ function randomLandSpot() {          // somewhere walkable in the active map (SC
   }
   return { x: WORLD_W / 2, y: WORLD_H / 2 };
 }
+// ---- 対戦の島の形（pvp.js の ISLE_SHAPES） ----
+// その形で陸にしてよいマスか（n＝その場所のでこぼこ 0〜1。海岸線と同じ値で、形のふちもでこぼこにする）
+function shapeLand(shape, x, y, n) {
+  const cx = MAP_W / 2, cy = MAP_H / 2;
+  if (shape === 'twin') return Math.abs(x + .5 - cx) > 3 + n * 3;                                    // a sea channel down the middle
+  if (shape === 'lake') return Math.hypot((x + .5 - cx) / (MAP_W * .2), (y + .5 - cy) / (MAP_H * .2)) > 1 + (n - .5) * .35;   // a lake in the middle
+  if (shape === 'arch') {                                                                                // 3 x 3 small islands
+    const cw = MAP_W / 3, ch = MAP_H / 3, i = Math.min(2, Math.floor(x / cw)), j = Math.min(2, Math.floor(y / ch));
+    return Math.hypot((x + .5 - (i + .5) * cw) / (cw * .37), (y + .5 - (j + .5) * ch) / (ch * .37)) < 1 + (n - .5) * .5;
+  }
+  return true;
+}
+// 形ごとの橋（[x, y, 'h'|'v'] の海のマス。2マス幅）
+function islandBridges(shape) {
+  const out = [], seen = new Set();
+  const put = (x, y, dir) => { if (x < 1 || y < 1 || x >= MAP_W - 1 || y >= MAP_H - 1 || land[y][x] || seen.has(x + ',' + y)) return; seen.add(x + ',' + y); out.push([x, y, dir]); };
+  const across = (y, x0, x1) => { for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) { put(x, y, 'h'); put(x, y + 1, 'h'); } };
+  const down = (x, y0, y1) => { for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) { put(x, y, 'v'); put(x + 1, y, 'v'); } };
+  const cx = MAP_W / 2 | 0;
+  if (shape === 'twin') for (const f of [.3, .68]) {                // two bridges over the channel, from shore to shore
+    const y = Math.round(MAP_H * f); let l = cx, r = cx;
+    while (l > 0 && !(land[y][l] && land[y + 1][l])) l--;
+    while (r < MAP_W - 1 && !(land[y][r] && land[y + 1][r])) r++;
+    across(y, l, r);
+  }
+  if (shape === 'arch') {                                           // each small island to its right and lower neighbours
+    const cw = MAP_W / 3, ch = MAP_H / 3, c = (i, j) => [Math.round((i + .5) * cw), Math.round((j + .5) * ch)];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const [x, y] = c(i, j);
+      if (i < 2) across(y, x, c(i + 1, j)[0]);
+      if (j < 2) down(x, y, c(i, j + 1)[1]);
+    }
+  }
+  return out;
+}
+// まん中にいちばん近い、立てる地面（湖の島・ふたつ島では、まん中は水）
+function nearestGround([cx, cy], skip) {
+  const off = new Set(skip.map(([x, y]) => x + ',' + y));
+  const ok = (x, y) => x > 1 && y > 1 && x < MAP_W - 2 && y < MAP_H - 2 && !off.has(x + ',' + y) &&
+    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].every(([dx, dy]) => land[y + dy][x + dx] && !off.has((x + dx) + ',' + (y + dy)));
+  for (let rr = 0; rr < Math.max(MAP_W, MAP_H); rr++) for (let dy = -rr; dy <= rr; dy++) for (let dx = -rr; dx <= rr; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== rr) continue;
+    if (ok(cx + dx, cy + dy)) return [cx + dx, cy + dy];
+  }
+  return [cx, cy];
+}
 // maps are built from a fixed seed per scene, so every player sees the same one
 let land = [], beach = [], obst = [], reach = [];     // obst: 0 none, 1 low (rock...), 2 tall (tree...), 3 invisible block
 const world = document.createElement('canvas');
@@ -119,15 +165,19 @@ function buildWorld(sc, paint) {
   const isLand = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && land[y][x];
   let s2 = S.oseed; const r2 = () => (s2 = (s2 * 16807) % 2147483647) / 2147483647;
   let start = [MAP_W / 2 | 0, MAP_H / 2 | 0];
+  const shape = S.shape || 'big';   // the battle island's shape (pvp.js): big / twin (two islands) / lake (a lake in the middle) / arch (small islands)
   for (let y = 0; y < MAP_H; y++) {
     land.push([]); beach.push([]);
     for (let x = 0; x < MAP_W; x++) {
       const d = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y);
       const inBay = S.bay && x > MAP_W * .6 - noise(x, y) * 4 && y < MAP_H * .42 + noise(x, y) * 3;   // 城の広場: a bay with the demon castle
       const inPool = S.pools && pool(x, y) > S.pools && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6;   // 溶岩洞: lava pools
-      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay && !inPool);
+      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay && !inPool && shapeLand(shape, x, y, noise(x, y)));
     }
   }
+  const shapeBridges = shape === 'big' ? [] : islandBridges(shape);   // stone bridges between the parts (laid below, with the other bridges)
+  for (const [x, y] of shapeBridges) land[y][x] = true;                // (so the beaches and the start count them as ground)
+  if (shape !== 'big') start = nearestGround(start, shapeBridges);
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
     let nearSea = false;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isLand(x + dx, y + dy)) nearSea = true;
@@ -141,7 +191,7 @@ function buildWorld(sc, paint) {
     for (let x = 0; x < MAP_W; x++) {
       let o = 0;
       const nearKeep = S.keep && Math.abs(x + .5 - MAP_W / 2) < 9 && y > MAP_H / 2 - 12 && y < MAP_H / 2 + 5;
-      if (land[y][x] && !beach[y][x] && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6 && !nearKeep) {
+      if (land[y][x] && !beach[y][x] && Math.hypot(x - start[0], y - start[1]) > 6 && !nearKeep && !shapeBridges.some(([bx, by]) => Math.abs(bx - x) <= 2 && Math.abs(by - y) <= 2)) {
         const pTree = forest(x, y) > S.fth ? S.pT : S.pTl, r = r2();
         if (r < pTree) o = 2; else if (r < pTree + S.pR) o = 1;
       }
@@ -156,6 +206,8 @@ function buildWorld(sc, paint) {
   }
   if (S.currents) for (let y = 0; y < MAP_H; y++) FLOW.push(y > 5 && y < MAP_H - 6 && y % 9 >= 4 && y % 9 <= 5 && Math.abs(y - MAP_H / 2) > 2 ? ((y / 9 | 0) % 2 ? 1 : -1) : 0);
   const road = new Set(), bridge = new Map();
+  for (const [x, y, dir] of shapeBridges) { beach[y][x] = false; obst[y][x] = 0; bridge.set(x + ',' + y, dir); road.add(x + ',' + y); }
+  if (shape !== 'big') ENTS.start = { x: (start[0] + .5) * TILE, y: (start[1] + .5) * TILE };   // the battle starts on the ground nearest the middle
   addExits(sc, road, bridge);
   if (typeof SEALS !== 'undefined' && SEALS[sc]) placeSeal(SEALS[sc]);   // a treasure detour: a closed door and two stands beside it
   if (S.reward) REWARD = { k: S.reward, x: WORLD_W / 2, y: WORLD_H / 2 + 6 };

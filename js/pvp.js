@@ -20,27 +20,36 @@ const ISLE_KINDS = {
   water: { name: '水の島', msg: '青い川の流れに乗ると流される', theme: 'water', fth: .64, pT: .2, pTl: .03, pR: .03, currents: true, mobs: [14, 14, 1, 2] },
 };
 const ISLE_KEYS = Object.keys(ISLE_KINDS);
+// 形（world.js の shapeLand / islandBridges）。種類とは別に、これもランダム
+const ISLE_SHAPES = {
+  big:  { name: '大きな島', msg: '' },
+  twin: { name: 'ふたつ島', msg: '島が2つ。2本の橋でつながっている' },
+  lake: { name: '湖の島',   msg: 'まん中に湖。まわりを回って戦う' },
+  arch: { name: '群島',     msg: '小さな島がたくさん。橋でつながっている' },
+};
+const SHAPE_KEYS = Object.keys(ISLE_SHAPES);
 const ISLE_PARTS = ['theme', 'fth', 'pT', 'pTl', 'pR', 'pools', 'vents', 'wind', 'dark', 'panels', 'currents'];
-let isleKind = 'grass';
-// 島を決める（spec＝[幅, 高さ, 種類, 種]。おかしな値はふつうの島に）。変わったら true（MAPS.island を作り直す）
+let isleKind = 'grass', isleShape = 'big';
+const isleName = () => ISLE_KINDS[isleKind].name + (isleShape === 'big' ? '' : '・' + ISLE_SHAPES[isleShape].name);
+// 島を決める（spec＝[幅, 高さ, 種類, 種, 形]。おかしな値はふつうの島に）。変わったら true（MAPS.island を作り直す）
 function setIsle(spec) {
   const a = Array.isArray(spec) ? spec : [];
   const size = ISLE_SIZES.find(([w, h]) => w === a[0] && h === a[1]) || ISLE_SIZES[0];
-  const kind = ISLE_KINDS[a[2]] ? a[2] : 'grass', seed = Math.max(1, Math.min(2147483646, a[3] | 0 || 20261106));
+  const kind = ISLE_KINDS[a[2]] ? a[2] : 'grass', shape = ISLE_SHAPES[a[4]] ? a[4] : 'big', seed = Math.max(1, Math.min(2147483646, a[3] | 0 || 20261106));
   const S = SCENES.island;
-  if (S.w === size[0] && S.h === size[1] && isleKind === kind && S.seed === seed) return false;
+  if (S.w === size[0] && S.h === size[1] && isleKind === kind && isleShape === shape && S.seed === seed) return false;
   for (const k of ISLE_PARTS) delete S[k];
   const K = ISLE_KINDS[kind];
   for (const k of ISLE_PARTS) if (K[k] !== undefined) S[k] = K[k];
-  S.w = size[0]; S.h = size[1]; S.seed = seed; S.oseed = (seed * 7 + 4242) % 2147483647 || 4242;
-  isleKind = kind; delete MAPS.island; return true;
+  S.w = size[0]; S.h = size[1]; S.seed = seed; if (shape === 'big') delete S.shape; else S.shape = shape; S.oseed = (seed * 7 + 4242) % 2147483647 || 4242;
+  isleKind = kind; isleShape = shape; delete MAPS.island; return true;
 }
-const isleNow = () => [SCENES.island.w, SCENES.island.h, isleKind, SCENES.island.seed];
+const isleNow = () => [SCENES.island.w, SCENES.island.h, isleKind, SCENES.island.seed, isleShape];
 // 親：ゲームを始めるとき、人数で広さを、ランダムで種類と形を決めて島を作り直し、みんなを島のまん中に並べる（子の場所は 'start' で送る）
 function pvpStartIsle() {
   const [w, h] = isleSizeFor(conns.size + 1);
-  const D = debugOpts(), kind = ISLE_KINDS[D.pvpIsle] ? D.pvpIsle : pickOne(ISLE_KEYS);   // (debug.html may choose the kind)
-  setIsle([w, h, kind, 1 + Math.floor(Math.random() * 2147483000)]); loadScene('island');
+  const D = debugOpts(), kind = ISLE_KINDS[D.pvpIsle] ? D.pvpIsle : pickOne(ISLE_KEYS), shape = ISLE_SHAPES[D.pvpShape] ? D.pvpShape : pickOne(SHAPE_KEYS);   // (debug.html may choose)
+  setIsle([w, h, kind, 1 + Math.floor(Math.random() * 2147483000), shape]); loadScene('island');
   const p = spawnPoint(me.slot); me.x = p.x; me.y = p.y;
   for (const rec of conns.values()) {
     const sp = spawnPoint(rec.slot), o = others.get(rec.conn.peer); rec.sp = sp;
@@ -118,4 +127,4 @@ function onPvpEnd(d) {
   clearTimeout(pvp.endTimer); pvp.endTimer = setTimeout(() => endRoom('対戦が終わりました'), isHost ? 16000 : 15000);   // (the host closes the room last)
 }
 // 対戦の進み具合（親→子）
-function gameOut() { return { m: 'pvp', w: PVP_WIN, ik: isleKind }; }
+function gameOut() { return { m: 'pvp', w: PVP_WIN, ik: isleKind, is: isleShape }; }
