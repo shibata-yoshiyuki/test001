@@ -96,7 +96,7 @@ function stepVents(A, now) {
   }
   for (const v of A.vents) if (now >= v.t) {
     sendBossFx('boom', v.x, v.y);
-    for (const p of alivePlayers()) if (Math.hypot(p.x - v.x, (p.y - v.y) * 1.4) < 26) damagePlayer(p.slot, p.x - v.x, p.y - v.y, 0, '', now);
+    for (const p of alivePlayers()) if (Math.hypot(p.x - v.x, (p.y - v.y) * 1.4) < 26 && !ironOn(p.slot, now)) damagePlayer(p.slot, p.x - v.x, p.y - v.y, 0, '', now);
   }
   A.vents = A.vents.filter(v => now < v.t);
 }
@@ -115,7 +115,7 @@ function stepPanels(A, now) {
   }
   for (const q of A.panels) if (now >= q.t) {
     sendBossFx('zap', q.x, q.y);
-    for (const p of alivePlayers()) if (Math.abs(p.x - q.x) < 9 && Math.abs(p.y - 4 - q.y) < 9) damagePlayer(p.slot, 0, 1, 0, '', now);
+    for (const p of alivePlayers()) if (Math.abs(p.x - q.x) < 9 && Math.abs(p.y - 4 - q.y) < 9 && !ironOn(p.slot, now)) damagePlayer(p.slot, 0, 1, 0, '', now);
   }
   A.panels = A.panels.filter(q => now < q.t);
 }

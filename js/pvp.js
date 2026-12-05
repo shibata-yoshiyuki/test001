@@ -74,6 +74,22 @@ function toastAll(text) { for (const [sl] of stats) sendNote(sl, text); }
 const PVP_BIGS = [5, 6, 7, 8];           // a bigger monster (the story's mid-bosses): drops a treasure
 const PVP_RELICS = ['fire', 'wind', 'thunder', 'water'];
 let pvp = { nextMob: 0, nextBig: 0, over: false, endTimer: 0 };
+// 島に時々出るアイテム（約12秒ごと、同時に3個まで）。数は出やすさ。鉄の靴は仕掛けのある島だけ、ランタンは雷の遺跡だけ、
+// ハートのかけらは持っていない人がいて、落ちていないときだけ
+const PVP_ITEM_POOL = { food: 24, drink: 20, amulet: 16, cloak: 12, iron: 12, hpiece: 8, power: 6, lantern: 14 };
+function pvpItemPool() {
+  const onGround = new Set([...pickups.values()].map(p => p.w));
+  const ok = { iron: isleKind !== 'grass', lantern: isleKind === 'ruin', hpiece: !onGround.has('hpiece') && [...stats.values()].some(st => !st.heartP) };
+  return Object.keys(PVP_ITEM_POOL).filter(k => ok[k] !== false);
+}
+function pickPvpItem() {
+  const keys = pvpItemPool(), sum = keys.reduce((a, k) => a + PVP_ITEM_POOL[k], 0);
+  let r = Math.random() * sum;
+  for (const k of keys) { r -= PVP_ITEM_POOL[k]; if (r < 0) return k; }
+  return keys[0];
+}
+// 対戦：鉄の靴の間は仕掛け（炎・床の電気）が効かない
+const ironOn = (slot, now) => mode === 'pvp' && ((stats.get(slot) || {}).ironUntil || 0) > now;
 function pvpReset(now) { clearTimeout(pvp.endTimer); pvp = { nextMob: now + 2500, nextBig: now + 20000, over: false, endTimer: 0 }; }
 // 親：島に雑魚を出し続け、大きめの魔物は倒されて30秒たつとまた出る（最初は20秒後）
 function stepPvp(now) {

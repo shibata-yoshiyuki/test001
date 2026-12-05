@@ -128,7 +128,7 @@ function applyAll(ps) {
   const next = new Map();
   for (const p of ps) {
     if (p.slot === me.slot) {
-      if (p.life !== undefined) { me.sd = p.sd | 0; me.life = p.life; me.lm = p.lm || LIFE_MAX; me.down = !!p.down; me.inv = !!p.inv; me.ko = p.ko | 0; if (WEAPONS[p.w]) me.w = p.w; me.fastUntil = performance.now() + (p.fs | 0); }
+      if (p.life !== undefined) { me.sd = p.sd | 0; me.life = p.life; me.lm = p.lm || LIFE_MAX; me.down = !!p.down; me.inv = !!p.inv; me.ko = p.ko | 0; if (WEAPONS[p.w]) me.w = p.w; me.fastUntil = performance.now() + (p.fs | 0); takeBuffs(p); }
       continue;
     }
     const key = 's' + p.slot, prev = others.get(key);
@@ -143,7 +143,11 @@ function myState() { return { slot: me.slot, c: me.c, nm: me.nm || '', x: Math.r
 // 親：ちがう場所にいる人は描かないので、一覧に出す分（ライフ・倒した数・武器・場所）と位置だけ
 function farOut(p) { return { slot: p.slot, c: p.c, nm: p.nm, x: Math.round(p.x), y: Math.round(p.y), dir: 'down', m: false, sc: p.sc, life: p.life, lm: p.lm, down: p.down, ko: p.ko, w: p.w }; }
 // 親：1人分のライフ・武器などを送る形に
-function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)) } : {}; }
+function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)), ...buffOut(st, now) } : {}; }
+// 対戦のアイテムの残り（ミリ秒。0 も送る：受け取る側は Object.assign で上書きするので）
+function buffOut(st, now) { const o = {}; for (const k in PVP_BUFFS) { const B = PVP_BUFFS[k]; if (B.b) o[B.b] = Math.max(0, Math.round((st[B.k] || 0) - now)); } return o; }
+// 自分：残りミリ秒 → いつまで（me.bu）
+function takeBuffs(p) { const now = performance.now(); me.bu = {}; for (const b of BUFF_KEYS) me.bu[b] = now + (p[b] | 0); }
 // story: news only goes to players in the same place as the action (SC)
 function broadcast(msg, exceptPeer) {
   const local = mode === 'story' && msg.t !== 'all';
@@ -162,7 +166,7 @@ function sendTo(slot, msg) {          // host → one player; false when that pl
 // P番号 → ほかのプレイヤー
 function otherBySlot(slot) { for (const o of others.values()) if (o.slot === slot) return o; return null; }
 function syncFromStats() {    // host: copy authoritative battle state onto the drawn players
-  const mine = statOut(me.slot); Object.assign(me, mine); if (mine.w) { me.w = mine.w; me.fastUntil = performance.now() + mine.fs; }
+  const mine = statOut(me.slot); Object.assign(me, mine); if (mine.w) { me.w = mine.w; me.fastUntil = performance.now() + mine.fs; takeBuffs(mine); }
   for (const o of others.values()) Object.assign(o, statOut(o.slot));
   refreshListIfChanged();
 }

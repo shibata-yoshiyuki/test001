@@ -47,7 +47,7 @@ if (typeof fetch === 'function') fetch(location.pathname + '?v=' + Date.now(), {
 
 // ---- みんなで使う状態 --------------------------------------------
 const me = { c: 0, x: WORLD_W / 2, y: WORLD_H / 2, dir: 'down', m: false, t: 0, held: new Set(), slot: 0,
-  life: LIFE_MAX, down: false, inv: false, ko: 0, aimX: 0, aimY: 1, lastShot: -1e9, atkT: -1e9, w: 'knife', fastUntil: 0 };
+  life: LIFE_MAX, down: false, inv: false, ko: 0, aimX: 0, aimY: 1, lastShot: -1e9, atkT: -1e9, w: 'knife', fastUntil: 0, bu: {} };
 const shots = new Map();           // id -> shot  (x,y = point on the ground; drawn 12px higher)
 let fx = [];                       // melee / slam effects
 const pickups = new Map();         // id -> {id, w, x, y}

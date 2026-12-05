@@ -32,7 +32,8 @@ function onPickedRelics(d) {
 // 親：その人がその秘宝を持っているか（協力・対戦は拾った秘宝、ストーリーは記録と部屋の共有）
 function hasRelic(st, k) { return !!(st && RELICS[k]) && (pickedRelics() ? !!(st.prel && st.prel.has(k)) : hasCh(st.cleared, RELICS[k].ch)); }
 // 対戦：プレイヤーに当たったときのダメージ（炎の秘宝のため攻撃は2）
-function pvpDmg(ch) { return ch === 'fire' ? 2 : 1; }
+// 対戦で相手に当たったときのダメージ（炎のため攻撃は2。力の実の間は＋1）
+function pvpDmg(ch, slot) { const st = stats.get(slot); return (ch === 'fire' ? 2 : 1) + (st && (st.powUntil || 0) > performance.now() ? 1 : 0); }
 // a bullet that is not on your side: the monsters' (and in a battle, other players')
 function foeShot(sh, slot) { return mode === 'pvp' ? sh.slot !== slot : sh.slot === 0; }
 // ため攻撃の威力の倍率（秘宝なしは1）
@@ -98,6 +99,7 @@ function performAttack(a, fromPeer) {
   if (now - st.lastAtk < cdNow(st.c, wk, st.fastUntil, now) * 0.75) return;      // too fast: ignore (a melon soda makes it shorter)
   if (mode === 'pvp' && pvp.over) return;                    // the battle is over
   if (st.spawnProt) { st.spawnProt = false; if (st.invUntil > now) st.invUntil = now; }   // battle: attacking ends the safety after coming back
+  if ((st.cloakUntil || 0) > now) st.cloakUntil = 0;                                      // ...and the invisible cloak
   st.lastAtk = now;
   // a charged attack counts only with a treasure this player has and has put on, and not too often
   const R = a.ch && typeof RELICS !== 'undefined' && RELICS[a.ch];
@@ -120,7 +122,7 @@ function performAttack(a, fromPeer) {
   if (ch && RELICS[ch].zap) {                      // thunder: lightning on every enemy around you
     const p = playerTargets().find(q => q.slot === a.slot);
     if (p) for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - p.x, (e.y - D.hh / 2 - (p.y - 8)) / .7) <= RELICS[ch].zap + D.hw) { calmRage(e, 'thunder', now); hitEnemy(e, a.slot, RELICS[ch].zapDmg, '', true, ch); } }
-    if (p && mode === 'pvp') for (const t of playerTargets()) if (t.slot !== a.slot && Math.hypot(t.x - p.x, (t.y - p.y) / .7) <= RELICS[ch].zap + 6) damagePlayer(t.slot, t.x - p.x, t.y - p.y, a.slot, '', now, true);   // battle: other players too
+    if (p && mode === 'pvp') for (const t of playerTargets()) if (t.slot !== a.slot && Math.hypot(t.x - p.x, (t.y - p.y) / .7) <= RELICS[ch].zap + 6) damagePlayer(t.slot, t.x - p.x, t.y - p.y, a.slot, '', now, true, pvpDmg('', a.slot));   // battle: other players too
   }
   if (ch && RELICS[ch].heal && now - (st.lastWaterHeal || -1e9) > RELICS[ch].healCd) {   // water: heal friends around you (now and then)
     st.lastWaterHeal = now;
@@ -270,7 +272,7 @@ function resolveMelee(att, W, now) {
     return d < rad + 3 || angleDiff(Math.atan2(dy, dx), base) <= W.arc;
   };
   for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (inArc(e.x, e.y - D.hh / 2, D.hw)) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
-  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && inArc(t.x, t.y - 12, 7)) damagePlayer(t.slot, t.x - att.x, t.y - att.y, att.slot, '', now, true, pvpDmg(att.ch));
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && inArc(t.x, t.y - 12, 7)) damagePlayer(t.slot, t.x - att.x, t.y - att.y, att.slot, '', now, true, pvpDmg(att.ch, att.slot));
 }
 // 大ハンマー：周りの円に当たったか
 function resolveSlam(att, W) {
@@ -279,7 +281,7 @@ function resolveSlam(att, W) {
   const p = att.slot === me.slot ? me : otherBySlot(att.slot); if (!p) return;
   const now = performance.now(), cx = p.x, cy = p.y - 8;
   for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - cx, e.y - D.hh / 2 - cy) <= W.radius + D.hw) hitEnemy(e, att.slot, W.dmg, '', true, att.ch); }
-  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true, pvpDmg(att.ch));
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== att.slot && Math.hypot(t.x - cx, t.y - 12 - cy) <= W.radius + 6) damagePlayer(t.slot, t.x - cx, t.y - cy, att.slot, '', now, true, pvpDmg(att.ch, att.slot));
 }
 // 敵にダメージ（倒れたら撃破数・落とし物・対戦の大きな魔物は秘宝）
 function hitEnemy(e, by, dmg, shotId, keep, ch) {
@@ -342,7 +344,7 @@ function explodeShot(sh) {
   const r = sh.blast, now = performance.now();
   sendBossFx('blast', sh.x, sh.y, { r: Math.round(r), sid: sh.id });
   for (const e of [...enemies.values()]) { if (e.sc !== SC) continue; const D = eDims(e); if (Math.hypot(e.x - sh.x, (e.y - D.hh / 2 - (sh.y - 12)) / .8) <= r + D.hw) hitEnemy(e, sh.slot, sh.dmg, '', true, sh.ch); }
-  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== sh.slot && Math.hypot(t.x - sh.x, (t.y - sh.y) / .8) <= r + 6) damagePlayer(t.slot, t.x - sh.x, t.y - sh.y, sh.slot, '', now, true, pvpDmg(sh.ch));
+  if (mode === 'pvp') for (const t of playerTargets()) if (t.slot !== sh.slot && Math.hypot(t.x - sh.x, (t.y - sh.y) / .8) <= r + 6) damagePlayer(t.slot, t.x - sh.x, t.y - sh.y, sh.slot, '', now, true, pvpDmg(sh.ch, sh.slot));
 }
 // ---- 弾 ----------------------------------------------------------
 // 飛んでいる弾を動かして、当たりを調べる（親）
@@ -392,7 +394,7 @@ function stepShots(dt, now) {
       if (t.slot === sh.slot || sh.hits.has('p' + t.slot)) continue;
       if (Math.abs(sh.x - t.x) <= 9 && oy >= t.y - 30 && oy <= t.y + 2) {
         if (sh.blast) { explodeShot(sh); shots.delete(sh.id); break; }
-        if (damagePlayer(t.slot, sh.vx, sh.vy, sh.slot, sh.id, now, sh.pierce, sh.slot ? pvpDmg(sh.ch) : 1)) { sh.hits.add('p' + t.slot); if (!sh.pierce) break; }
+        if (damagePlayer(t.slot, sh.vx, sh.vy, sh.slot, sh.id, now, sh.pierce, sh.slot ? pvpDmg(sh.ch, sh.slot) : 1)) { sh.hits.add('p' + t.slot); if (!sh.pierce) break; }
       }
     }
   }
@@ -413,7 +415,7 @@ function dropItem(key, x, y) { dropAt(key, x, y); }
 function stepPickups(now) {      // host
   if (mode === 'pvp' && now >= nextItemSpawn) {
     nextItemSpawn = now + 12000;
-    if ([...pickups.values()].filter(p => ITEMS[p.w]).length < 2) { const p = randomLandSpot(); spawnPickup(Math.random() < .5 ? 'food' : 'drink', p.x, p.y); }
+    if ([...pickups.values()].filter(p => ITEMS[p.w]).length < 3) { const p = randomLandSpot(); spawnPickup(pickPvpItem(), p.x, p.y); }
   }
   for (const pk of [...pickups.values()]) {
     if (pk.sc !== SC) continue;
@@ -431,6 +433,8 @@ function stepPickups(now) {      // host
         }
         if (pk.w === 'food') { if (st.life >= lifeMaxOf(st)) continue; st.life++; }     // full life: leave the cake for someone else
         else if (pk.w === 'drink') st.fastUntil = now + FAST_MS;
+        else if (pk.w === 'hpiece') { if (st.heartP) continue; st.heartP = true; st.lm = lifeMaxOf(st) + 1; st.life++; }   // one each: leave it for someone else
+        else if (PVP_BUFFS[pk.w]) st[PVP_BUFFS[pk.w].k] = now + PVP_BUFFS[pk.w].ms;
         else continue;
         const msg = { t: 'pick', id: pk.id, slot: t.slot, w: pk.w };
         pickups.delete(pk.id);
@@ -454,10 +458,10 @@ function onPick(d) {
   const it = ITEMS[d.w];
   if (it) {
     const p = d.slot === me.slot ? me : otherBySlot(d.slot);
-    if (p) sparks.push({ x: p === me ? me.x : p.dx, y: (p === me ? me.y : p.dy) - 14, t: performance.now(), col: d.w === 'food' ? '255, 120, 140' : '120, 240, 140' });
+    if (p && !(d.w === 'cloak' && p !== me)) sparks.push({ x: p === me ? me.x : p.dx, y: (p === me ? me.y : p.dy) - 14, t: performance.now(), col: it.col });
     if (d.slot === me.slot) {
       sfx('pickup');
-      if (d.w === 'food') me.life = Math.min(lifeMaxOf(me), me.life + 1); else me.fastUntil = performance.now() + FAST_MS;
+      if (d.w === 'food') me.life = Math.min(lifeMaxOf(me), me.life + 1); else if (d.w === 'drink') me.fastUntil = performance.now() + FAST_MS;
       toast(it.name + '：' + it.text);
     } else if (p && d.w === 'drink') p.fs = FAST_MS;
     refreshListIfChanged();
@@ -494,6 +498,7 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
     st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op / story: revive when the wave is cleared
     const bySt = stats.get(by); if (by && bySt) bySt.ko++;
     if (mode === 'pvp') { pvpLoseRelics(slot); if (by && bySt && bySt.ko >= PVP_WIN) pvpWin(by); }   // battle: treasures fall / PVP_WIN knock-outs win
+    if (mode === 'pvp') for (const k in PVP_BUFFS) st[PVP_BUFFS[k].k] = 0;                         // ...and the items' effects end (a heart piece stays)
   }
   const v = Math.hypot(kx, ky) || 1;
   const msg = { t: 'hit', id: shotId || '', keep: !!keep, victim: slot, by, life: st.life, kx: kx / v, ky: ky / v };

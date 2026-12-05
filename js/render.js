@@ -89,7 +89,7 @@ function drawDark(list, now) {
   g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH); g.fillStyle = 'rgba(6, 4, 10, .86)'; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r) => { const gr = g.createRadialGradient(x - camX, y - camY, r * .35, x - camX, y - camY, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x - camX, y - camY, r, 0, Math.PI * 2); g.fill(); };
-  for (const p of list) hole(p.x, p.y - 12, 100 + Math.sin(now / 300 + p.slot) * 3);
+  for (const p of list) hole(p.x, p.y - 12, (p.lt ? 160 : 100) + Math.sin(now / 300 + p.slot) * 3);   // (a glowing lantern: much wider)
   for (const e of enemies.values()) if (ENEMY_TYPES[e.type].key === 'spark_slime') hole(isHost ? e.x : e.dx, (isHost ? e.y : e.dy) - 6, 22);   // the thunder slimes glow
   ctx.drawImage(darkCv, camX, camY);
 }
@@ -415,10 +415,11 @@ function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
   ctx.fillStyle = 'rgba(0,0,0,.22)';
   ctx.fillRect(dx + 5, dy + FH - 2, 10, 2); ctx.fillRect(dx + 4, dy + FH - 1, 12, 1);
   if (now - (p.atkT || -1e9) < 140) { frame = 1; dx += Math.round((p.ax || 0) * 2); dy += Math.round((p.ay || 0) * 2); }   // small lunge
-  const blink = p.inv && !p.down && (now / 90 | 0) % 2;
-  if (p.down) ctx.globalAlpha = .4;
+  const blink = p.inv && !p.down && (now / 90 | 0) % 2, a0 = ctx.globalAlpha;
+  if (p.down) ctx.globalAlpha = a0 * .4;
   if (!blink && imgs[c] && imgs[c].complete) ctx.drawImage(imgs[c], (p.down ? 0 : frame) * FW, ROWS[p.down ? 'down' : dir] * FH, FW, FH, dx, dy, FW, FH);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = a0;
+  if (p.bare) return;                            // (an invisible cloak: the body only)
   // life hearts above the tag
   const lv = p.life === undefined ? lifeMaxOf(p) : p.life;
   const nH = lifeMaxOf(p);                       // one heart per life (kept centred)
@@ -502,8 +503,9 @@ function frame(now) {
     }
     if (!me.m) me.t = 0;
     if (!me.down && mode !== 'coop') {
-      const w = windNow(); if (w && w.on) drift(w.dx * 38, w.dy * 38, dt);                       // the mountain wind (and 嵐の高原)
-      const fr = FLOW[Math.floor(me.y / TILE)]; if (fr) drift(fr * 46, 0, dt);                      // a stream in the cave (and 水の島)
+      const iron = mode === 'pvp' && (me.bu.ir || 0) > now;                                         // battle: iron boots, nothing pushes you
+      const w = windNow(); if (w && w.on && !iron) drift(w.dx * 38, w.dy * 38, dt);              // the mountain wind (and 嵐の高原)
+      const fr = FLOW[Math.floor(me.y / TILE)]; if (fr && !iron) drift(fr * 46, 0, dt);             // a stream in the cave (and 水の島)
       if (me.gust && now < me.gust.until) drift(me.gust.vx, me.gust.vy, dt);                      // blown by the big bird
     }
     if (!canStand(me.x, me.y)) { const sp = spawnPoint(me.slot); me.x = sp.x; me.y = sp.y; }   // safety net: never stuck in the sea
@@ -539,6 +541,13 @@ function frame(now) {
     const relics = relicMode() ? ownedRelics() : [];
     const look = !!(talkTo && talkTo.door);
     const fastSec = now < me.fastUntil ? Math.ceil((me.fastUntil - now) / 1000) : 0;   // melon soda: the attack button shows the seconds left
+    if (mode === 'pvp') {                    // battle: the items working on you, with the seconds left
+      const chips = [];
+      if (me.sd) chips.push(['amulet', '']);
+      for (const k in PVP_BUFFS) { const B = PVP_BUFFS[k]; if (B.b && (me.bu[B.b] || 0) > now && !me.down) chips.push([k, Math.ceil((me.bu[B.b] - now) / 1000) + '秒']); }
+      const html = chips.map(([k, s]) => '<span style="--c:rgb(' + ITEMS[k].col + ')">' + PVP_BUFFS[k].label + (s ? ' ' + s : '') + '</span>').join('');
+      const bx = $('buffs'); if (bx.dataset.html !== html) { bx.innerHTML = html; bx.dataset.html = html; bx.hidden = !html; }
+    } else if (!$('buffs').hidden) { $('buffs').hidden = true; $('buffs').dataset.html = ''; }
     const wkey = fastSec + ':' + me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
@@ -588,8 +597,10 @@ function frame(now) {
     const VD = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
     const list = [
       { c: me.c, x: me.x, y: me.y, dir: me.dir, f: me.m ? Math.floor(me.t) % 4 : 0, slot: me.slot, me: true, fast: now < me.fastUntil, sh: mode === 'story' && save.gear.shoes, sd: !!me.sd,
+        pw: (me.bu.pw || 0) > now, ck: (me.bu.ck || 0) > now, lt: (me.bu.lt || 0) > now,
         p: { life: me.life, lm: me.lm, down: me.down, inv: me.inv, atkT: me.atkT, ax: me.aimX, ay: me.aimY } },
       ...[...others.values()].filter(o => (o.sc || 'island') === curScene).map(o => ({ c: o.c, nm: cleanName(o.nm), x: o.dx, y: o.dy, dir: o.dir, f: o.m ? Math.floor(o.t) % 4 : 0, slot: o.slot, me: false, fast: (o.fs | 0) > 0, sh: mode === 'story' && !!o.sh, sd: !!o.sd,
+        pw: (o.pw | 0) > 0, ck: (o.ck | 0) > 0, lt: (o.lt | 0) > 0,
         p: { life: o.life, lm: o.lm, down: o.down, inv: o.inv, atkT: o.atkT, ax: (VD[o.dir] || [0, 1])[0], ay: (VD[o.dir] || [0, 1])[1] } })),
     ].sort((a, b) => a.y - b.y);
     // shots: shadow on the ground, shot at chest height
@@ -763,7 +774,14 @@ function frame(now) {
       }
       ctx.restore();
     }
-    const drawables = list.map(p => ({ y: p.y, draw: () => { if (p.fast && p.f % 2 === 1) drawSpeedTrail(p.x, p.y, now); drawChar(p.c, p.x, p.y, p.dir, p.f, p.slot, p.me, p.p); if (p.nm) drawNick(p.nm, p.x, p.y, p.slot); } }));
+    // 透明マント：相手はほとんど見えない（ライフ・番号・名前・光も出さない）、自分は半分すける
+    const hidden = p => p.ck && !p.me && !(p.p && p.p.down);
+    const drawables = list.map(p => ({ y: p.y, draw: () => {
+      if (hidden(p)) { ctx.save(); ctx.globalAlpha = .12; drawChar(p.c, p.x, p.y, p.dir, p.f, p.slot, false, { ...p.p, bare: true }); ctx.restore(); return; }
+      if (p.ck && p.me) { ctx.save(); ctx.globalAlpha = .45; }
+      if (p.fast && p.f % 2 === 1) drawSpeedTrail(p.x, p.y, now); drawChar(p.c, p.x, p.y, p.dir, p.f, p.slot, p.me, p.p); if (p.nm) drawNick(p.nm, p.x, p.y, p.slot);
+      if (p.ck && p.me) ctx.restore();
+    } }));
     for (const e of enemies.values()) {
       if (isHost && e.sc !== curScene) continue;
       const ex = isHost ? e.x : e.dx, ey = isHost ? e.y : e.dy;
@@ -881,11 +899,16 @@ function frame(now) {
     for (const p of list) if (p.sh && p.f) {         // 風の靴: little green lights at the feet while walking
       ctx.save(); for (let i = 0; i < 3; i++) { const q = (now / 260 + i / 3 + p.slot * .17) % 1; ctx.globalAlpha = .8 * (1 - q); ctx.fillStyle = i % 2 ? '#9dffc8' : '#4fd08a'; ctx.fillRect(Math.round(p.x - 6 + i * 5), Math.round(p.y - 1 - q * 6), 2, 2); } ctx.restore();
     }
-    for (const p of list) if (p.sd && !(p.p && p.p.down)) {   // light: a shield for one hit (a bubble of light)
+    for (const p of list) if (p.pw && !hidden(p) && !(p.p && p.p.down)) {   // 力の実: a red glow at the feet and rising sparks
+      ctx.save(); ctx.globalAlpha = .35 + .15 * Math.sin(now / 110 + p.slot); ctx.fillStyle = '#ff5a4a'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 3; i++) { const q = (now / 500 + i / 3 + p.slot * .13) % 1; ctx.globalAlpha = .9 * (1 - q); ctx.fillStyle = i % 2 ? '#ffb35a' : '#ff5a4a'; ctx.fillRect(Math.round(p.x - 7 + i * 7), Math.round(p.y - 4 - q * 22), 2, 2); }
+      ctx.restore();
+    }
+    for (const p of list) if (p.sd && !hidden(p) && !(p.p && p.p.down)) {   // light: a shield for one hit (a bubble of light)
       ctx.save(); ctx.globalAlpha = .28 + .12 * Math.sin(now / 160 + p.slot); ctx.fillStyle = '#fff8d0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 14, 15, 19, 0, 0, Math.PI * 2); ctx.fill();
       ctx.globalAlpha = .75; ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
     }
-    for (const p of list) { const u = buffGlow.get(p.slot) || 0; if (u > now) {   // light treasure: a golden glow on powered-up players
+    for (const p of list) { const u = buffGlow.get(p.slot) || 0; if (u > now && !hidden(p)) {   // light treasure: a golden glow on powered-up players
       ctx.save(); ctx.globalAlpha = .3 + .15 * Math.sin(now / 120); ctx.strokeStyle = '#ffe58a'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(p.x, p.y - 2, 12, 5, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       drawSparkle(p.x + Math.sin(now / 200 + p.slot) * 9, p.y - 26 + Math.cos(now / 260) * 4, (now / 90) % 4, '#fff3a8'); } }

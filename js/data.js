@@ -53,11 +53,26 @@ const charLife = c => charStat(c).life;
 const cdOf = (c, w) => (WEAPONS[w] || WEAPONS.knife).cd * ATK_MULT[charStat(c).atk];
 const W_IMGS = {};                       // pictures drawn in flight / on the ground: arrows, axes, the hammer's shockwave
 for (const k of ['arrow', 'throwing_axe', 'big_hammer']) { const im = new Image(); im.src = 'assets/weapons/' + k + '.png'; W_IMGS[k] = im; }
-// one food and one drink (from the おまけ set)
+// one food and one drink (from the おまけ set), and the battle's items (pictures: tools/gen_pvp_items.py)
 const ITEMS = {
-  food:  { name: 'ケーキ',       img: 'pickup_food',  text: 'ライフが1回復！' },
-  drink: { name: 'メロンソーダ', img: 'pickup_drink', text: '10秒間、足と攻撃が速くなる！' },
+  food:    { name: 'ケーキ',         img: 'pickup_food',  text: 'ライフが1回復！', col: '255, 120, 140' },
+  drink:   { name: 'メロンソーダ',   img: 'pickup_drink', text: '10秒間、足と攻撃が速くなる！', col: '120, 240, 140' },
+  amulet:  { name: '守りのお守り',   img: 'pvp_amulet',   text: '攻撃を1回ふせぐ（12秒）', col: '255, 230, 140' },
+  power:   { name: '力の実',         img: 'pvp_power',    text: '8秒間、攻撃が当たると＋1ダメージ！', col: '255, 90, 80' },
+  cloak:   { name: '透明マント',     img: 'pvp_cloak',    text: '6秒間、相手からほとんど見えない（攻撃すると解ける）', col: '190, 150, 255' },
+  iron:    { name: '鉄の靴',         img: 'pvp_iron',     text: '10秒間、風や流れに流されず、仕掛けも効かない', col: '200, 210, 225' },
+  hpiece:  { name: 'ハートのかけら', img: 'pvp_hpiece',   text: 'この試合の間、ライフの上限＋1！', col: '255, 150, 180' },
+  lantern: { name: '光るランタン',   img: 'pvp_lantern',  text: '15秒間、まわりが広く見える', col: '255, 240, 160' },
 };
+// 対戦の、しばらく効くアイテム：拾うと stats の [k] を今＋ms にする（net.js の statOut で b に入れて配る）
+const PVP_BUFFS = {
+  amulet:  { k: 'shieldUntil', ms: 12000, b: '', label: 'お守り' },    // (the light shield: statOut's sd)
+  power:   { k: 'powUntil',    ms: 8000,  b: 'pw', label: '力' },
+  cloak:   { k: 'cloakUntil',  ms: 6000,  b: 'ck', label: 'マント' },
+  iron:    { k: 'ironUntil',   ms: 10000, b: 'ir', label: '鉄の靴' },
+  lantern: { k: 'lightUntil',  ms: 15000, b: 'lt', label: 'ランタン' },
+};
+const BUFF_KEYS = ['pw', 'ck', 'ir', 'lt'];
 const FAST_MS = 10000, FAST_MULT = 1.6, FAST_ATK = .65;   // メロンソーダ：10秒間 足1.6倍・攻撃の間かく0.65倍（約1.5倍速く攻撃）
 // その人の今の攻撃の間かく（メロンソーダ中は短い）
 const cdNow = (c, w, fastUntil, now) => cdOf(c, w) * (now < (fastUntil || 0) ? FAST_ATK : 1);
