@@ -7,7 +7,7 @@
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
 // 風の山道の風：7秒ごとに向きが変わる（最初の1.5秒はおさまっていて、次の向きを矢印で予告）。時計から決めるので全員同じ
 function windNow() {
-  const S = SCENES[curScene]; if (mode !== 'story' || !S || !S.wind) return null;
+  const S = SCENES[curScene]; if (mode === 'coop' || !S || !S.wind) return null;   // (story: 風の山道 / battle: 嵐の高原)
   const t = Date.now(), k = Math.floor(t / 7000), ph = (t % 7000) / 1000, dirs = [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 0], [-1, 0]];
   const d = dirs[(Math.imul(k, 2654435761) >>> 0) % dirs.length];
   return { dx: d[0], dy: d[1], on: ph >= 1.5 };
@@ -501,9 +501,9 @@ function frame(now) {
       me.t += dt * (run ? 12 : 8);
     }
     if (!me.m) me.t = 0;
-    if (!me.down && mode === 'story') {
-      const w = windNow(); if (w && w.on) drift(w.dx * 38, w.dy * 38, dt);                       // the mountain wind
-      const fr = FLOW[Math.floor(me.y / TILE)]; if (fr) drift(fr * 46, 0, dt);                      // a stream in the cave
+    if (!me.down && mode !== 'coop') {
+      const w = windNow(); if (w && w.on) drift(w.dx * 38, w.dy * 38, dt);                       // the mountain wind (and 嵐の高原)
+      const fr = FLOW[Math.floor(me.y / TILE)]; if (fr) drift(fr * 46, 0, dt);                      // a stream in the cave (and 水の島)
       if (me.gust && now < me.gust.until) drift(me.gust.vx, me.gust.vy, dt);                      // blown by the big bird
     }
     if (!canStand(me.x, me.y)) { const sp = spawnPoint(me.slot); me.x = sp.x; me.y = sp.y; }   // safety net: never stuck in the sea
@@ -871,7 +871,7 @@ function frame(now) {
       ctx.restore();
     } });
     drawables.sort((a, b) => a.y - b.y).forEach(d => d.draw());
-    if (mode === 'story' && SCENES[curScene].dark) drawDark(list, now);
+    if (mode !== 'coop' && SCENES[curScene].dark) drawDark(mode === 'pvp' ? list.filter(p => p.slot === me.slot) : list, now);   // battle (雷の遺跡): only around you, so you can hide
     for (const b of bossFx) {                       // the ruins' floor: yellow lines, then lightning
       if (b.k === 'tmark') { const q = (now - b.t) / 1100; ctx.fillStyle = 'rgba(255, 225, 74, ' + (.2 + .4 * q + .2 * ((now / 80 | 0) % 2)).toFixed(2) + ')'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); }
       else if (b.k === 'zap') { const p = (now - b.t) / 450; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 3, b.y - 26); ctx.lineTo(b.x + 3, b.y - 14); ctx.lineTo(b.x - 2, b.y - 10); ctx.lineTo(b.x + 2, b.y + 2); ctx.stroke(); ctx.fillStyle = 'rgba(255, 225, 74, .5)'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); ctx.restore(); }

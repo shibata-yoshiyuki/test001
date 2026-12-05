@@ -4,27 +4,51 @@
 // (loaded 12/17: may use anything from the files loaded before it)
 // ================================================================================================
 
-// ---- 島の広さ ------------------------------------------------------
-// 始めたときの人数で決める（2〜4人 84×63、5〜7人 96×72、8〜10人 108×81 マス。前は人数によらず 72×54）。
-// あとから人が入っても変えない（マップが変わってしまうため）。親が 'start' と 'welcome' の isl で子に伝える
+// ---- 島（広さ・種類・形） -------------------------------------------
+// 広さは始めたときの人数で決める（2〜4人 84×63、5〜7人 96×72、8〜10人 108×81 マス）。
+// 種類（見た目と仕掛け）と形（地形の種＝seed）は、始めるたびにランダム。あとから人が入っても変えない。
+// 親が 'start' と 'welcome' の isl＝[幅, 高さ, 種類, 種] で子に伝え、みんな同じ島を作る
 const ISLE_SIZES = [[84, 63], [96, 72], [108, 81]];
 const isleSizeFor = n => ISLE_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
-function setIsle(wh) {                 // returns true when the island changed (MAPS.island is made again)
-  const ok = Array.isArray(wh) && ISLE_SIZES.some(([w, h]) => w === wh[0] && h === wh[1]);
-  const [w, h] = ok ? wh : ISLE_SIZES[0], S = SCENES.island;
-  if (S.w === w && S.h === h) return false;
-  S.w = w; S.h = h; delete MAPS.island; return true;
+// 種類：仕掛けはストーリーのダンジョンのもの（vents＝足もとから炎、wind＝風で流される、dark＋panels＝暗い・雷の線、currents＝川の流れ）
+// 仕掛けのダメージは1で、やられてもだれの「倒した」にもならない（雑魚と同じ）。mobs＝出てくる雑魚
+const ISLE_KINDS = {
+  grass: { name: '草原の島', msg: '見晴らしのいい草原の島', theme: 'grass', fth: .64, pT: .3, pTl: .035, pR: .025, mobs: [0, 0, 1, 1, 2, 3] },
+  lava:  { name: '溶岩の島', msg: '溶岩の池には入れない。足もとが赤く光ったら炎が噴き出す', theme: 'lava', fth: .7, pT: .05, pTl: .012, pR: .06, pools: .62, vents: true, mobs: [11, 11, 1, 2] },
+  wind:  { name: '嵐の高原', msg: '強い風で体が流される（風向きは画面の矢印）', theme: 'mountain', fth: .62, pT: .1, pTl: .03, pR: .1, wind: true, mobs: [1, 1, 0, 2] },
+  ruin:  { name: '雷の遺跡', msg: '暗くて近くしか見えない。床が黄色く光ったら電気が走る', theme: 'ruin', fth: .66, pT: .12, pTl: .03, pR: .05, dark: true, panels: true, mobs: [15, 15, 2, 3] },
+  water: { name: '水の島', msg: '青い川の流れに乗ると流される', theme: 'water', fth: .64, pT: .2, pTl: .03, pR: .03, currents: true, mobs: [14, 14, 1, 2] },
+};
+const ISLE_KEYS = Object.keys(ISLE_KINDS);
+const ISLE_PARTS = ['theme', 'fth', 'pT', 'pTl', 'pR', 'pools', 'vents', 'wind', 'dark', 'panels', 'currents'];
+let isleKind = 'grass';
+// 島を決める（spec＝[幅, 高さ, 種類, 種]。おかしな値はふつうの島に）。変わったら true（MAPS.island を作り直す）
+function setIsle(spec) {
+  const a = Array.isArray(spec) ? spec : [];
+  const size = ISLE_SIZES.find(([w, h]) => w === a[0] && h === a[1]) || ISLE_SIZES[0];
+  const kind = ISLE_KINDS[a[2]] ? a[2] : 'grass', seed = Math.max(1, Math.min(2147483646, a[3] | 0 || 20261106));
+  const S = SCENES.island;
+  if (S.w === size[0] && S.h === size[1] && isleKind === kind && S.seed === seed) return false;
+  for (const k of ISLE_PARTS) delete S[k];
+  const K = ISLE_KINDS[kind];
+  for (const k of ISLE_PARTS) if (K[k] !== undefined) S[k] = K[k];
+  S.w = size[0]; S.h = size[1]; S.seed = seed; S.oseed = (seed * 7 + 4242) % 2147483647 || 4242;
+  isleKind = kind; delete MAPS.island; return true;
 }
-const isleNow = () => [SCENES.island.w, SCENES.island.h];
-// 親：ゲームを始めるとき、人数で島を作り直し、みんなを島のまん中に並べる（子の場所は 'start' で送る）
+const isleNow = () => [SCENES.island.w, SCENES.island.h, isleKind, SCENES.island.seed];
+// 親：ゲームを始めるとき、人数で広さを、ランダムで種類と形を決めて島を作り直し、みんなを島のまん中に並べる（子の場所は 'start' で送る）
 function pvpStartIsle() {
-  setIsle(isleSizeFor(conns.size + 1)); loadScene('island');
+  const [w, h] = isleSizeFor(conns.size + 1);
+  const D = debugOpts(), kind = ISLE_KINDS[D.pvpIsle] ? D.pvpIsle : pickOne(ISLE_KEYS);   // (debug.html may choose the kind)
+  setIsle([w, h, kind, 1 + Math.floor(Math.random() * 2147483000)]); loadScene('island');
   const p = spawnPoint(me.slot); me.x = p.x; me.y = p.y;
   for (const rec of conns.values()) {
     const sp = spawnPoint(rec.slot), o = others.get(rec.conn.peer); rec.sp = sp;
     if (o) { o.x = o.dx = sp.x; o.y = o.dy = sp.y; }
   }
 }
+// 親：島の仕掛け（溶岩の炎・雷の線）。ストーリーのものをそのまま使う
+function stepIsleTraps(now) { const S = SCENES.island; if (S.vents) stepVents(pvp, now); if (S.panels) stepPanels(pvp, now); }
 
 // ---- 勝ちの回数・雑魚と大きめの魔物・秘宝（親） ------------------------
 // 勝ちに必要な倒した回数：人数が多いと相手も多くてすぐ終わるので、2〜4人で5回・5〜6人で6回・7〜8人で7回・9〜10人で8回
@@ -37,7 +61,7 @@ function pvpSetGoal(started) {
   if (started && PVP_WIN > before && !pvp.over) toastAll('人数がふえたので、勝ちは「先に' + PVP_WIN + '回倒した人」になりました');
 }
 function toastAll(text) { for (const [sl] of stats) sendNote(sl, text); }
-const PVP_MOBS = [0, 0, 1, 1, 2, 3];     // small fry: drop cakes and melon sodas now and then
+// small fry (by the kind of island: ISLE_KINDS mobs): drop cakes and melon sodas now and then
 const PVP_BIGS = [5, 6, 7, 8];           // a bigger monster (the story's mid-bosses): drops a treasure
 const PVP_RELICS = ['fire', 'wind', 'thunder', 'water'];
 let pvp = { nextMob: 0, nextBig: 0, over: false, endTimer: 0 };
@@ -45,10 +69,11 @@ function pvpReset(now) { clearTimeout(pvp.endTimer); pvp = { nextMob: now + 2500
 // 親：島に雑魚を出し続け、大きめの魔物は倒されて30秒たつとまた出る（最初は20秒後）
 function stepPvp(now) {
   if (pvp.over) return;
+  stepIsleTraps(now);
   const list = [...enemies.values()].filter(e => e.sc === SC), n = Math.max(1, stats.size);
   if (now >= pvp.nextMob) {
     pvp.nextMob = now + 3000;
-    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + Math.round(partyN(n))) spawnEnemy(pickOne(PVP_MOBS), 1, false);
+    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + Math.round(partyN(n))) spawnEnemy(pickOne(ISLE_KINDS[isleKind].mobs), 1, false);
   }
   if (list.some(e => ENEMY_TYPES[e.type].mid)) pvp.nextBig = now + 30000;
   else if (now >= pvp.nextBig) {
@@ -93,4 +118,4 @@ function onPvpEnd(d) {
   clearTimeout(pvp.endTimer); pvp.endTimer = setTimeout(() => endRoom('対戦が終わりました'), isHost ? 16000 : 15000);   // (the host closes the room last)
 }
 // 対戦の進み具合（親→子）
-function gameOut() { return { m: 'pvp', w: PVP_WIN }; }
+function gameOut() { return { m: 'pvp', w: PVP_WIN, ik: isleKind }; }

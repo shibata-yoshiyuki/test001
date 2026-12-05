@@ -101,6 +101,17 @@
     </div>
     <p class="msg" id="c-msg"></p>
   </section>
+
+  <section class="card" id="pvp">
+    <h2>対戦</h2>
+    <p class="note">ふだんは始めるたびにランダムです。ここで選んでからゲームを開き、<strong>自分で対戦の部屋を作る</strong>と、その島で始まります（このタブの中だけ有効。島の形は毎回変わります）。</p>
+    <div class="row">
+      <label>島 <select id="p-isle"><option value="">ランダム（ふだんどおり）</option><option value="grass">草原の島</option><option value="lava">溶岩の島（炎の仕掛け）</option><option value="wind">嵐の高原（風）</option><option value="ruin">雷の遺跡（暗い・雷の線）</option><option value="water">水の島（川の流れ）</option></select></label>
+    </div>
+    <div class="btns">
+      <a class="btn primary" href="./">この設定でゲームを開く</a>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -163,21 +174,21 @@ function fillPlaces(keep) {
   if (keep) sel.value = keep;
 }
 function readDebug() { try { return JSON.parse(sessionStorage.getItem(KEY_DEBUG) || 'null') || {}; } catch (e) { return {}; } }
-function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopTower: $('c-tower').value, coopFloor: Math.max(1, Math.min(15, $('c-floor').value | 0)), coopRelics: $('c-relics').checked })); }
+function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopTower: $('c-tower').value, coopFloor: Math.max(1, Math.min(15, $('c-floor').value | 0)), coopRelics: $('c-relics').checked, pvpIsle: $('p-isle').value })); }
 $('s-start').addEventListener('change', writeDebug);
 $('s-god').addEventListener('change', writeDebug);
 $('s-go').addEventListener('click', writeDebug);
-$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-tower').value = ''; $('c-floor').value = 1; $('c-relics').checked = false; flash('s-msg', '解除しました'); });
+$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-tower').value = ''; $('c-floor').value = 1; $('c-relics').checked = false; $('p-isle').value = ''; flash('s-msg', '解除しました'); });
 // 協力：記録と始め方
 function showCoop() { $('c-best').value = Math.max(0, parseInt(localStorage.getItem(KEY_COOP), 10) || 0); }
 $('c-save').addEventListener('click', () => { const v = Math.max(0, Math.min(15, $('c-best').value | 0)); if (v) localStorage.setItem(KEY_COOP, String(v)); else localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を ' + v + ' 階にしました'); });
 $('c-clear').addEventListener('click', () => { localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を消しました'); });
-for (const id of ['c-tower', 'c-floor', 'c-relics']) $(id).addEventListener('change', writeDebug);
+for (const id of ['c-tower', 'c-floor', 'c-relics', 'p-isle']) $(id).addEventListener('change', writeDebug);
 $('c-go').addEventListener('click', writeDebug);
 
 // 最初の表示
 fillNew(readNew()); showNew();
-{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-tower').value = D.coopTower || ''; $('c-floor').value = D.coopFloor || 1; $('c-relics').checked = !!D.coopRelics; }
+{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-tower').value = D.coopTower || ''; $('c-floor').value = D.coopFloor || 1; $('c-relics').checked = !!D.coopRelics; $('p-isle').value = D.pvpIsle || ''; }
 showCoop();
 addEventListener('storage', () => { fillNew(readNew()); showNew(); showCoop(); });   // changed by the game in another tab
 </script>

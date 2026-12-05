@@ -138,7 +138,7 @@ function createRoom(tries, m) {
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
     if (m === 'coop') coopSc = coopPickTower();   // co-op: the tower or the labyrinth, at random (coop.js)
-    if (m === 'pvp') setIsle(ISLE_SIZES[0]);   // (made again for the number of players when the game starts)
+    if (m === 'pvp') setIsle([...ISLE_SIZES[0], 'grass']);   // (made again for the number of players, at random, when the game starts)
     loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
@@ -245,7 +245,7 @@ function enterPlay() {
   $('room-code').textContent = roomCode;
   $('copy-msg').textContent = '';
   toast(isHost ? 'あとから入る人には、この部屋コードか招待リンクを送ってください。（スマホの親は、送ったらすぐこの画面に戻ってください）' : '部屋に入りました。');
-  if (isHost || mode !== 'story') updateGameUI(isHost ? gameOutFor(curScene) : { m: mode, w: 1, ph: 'rest', t: 0, left: 0 });
+  if (isHost || mode === 'coop') updateGameUI(isHost ? gameOutFor(curScene) : { m: mode, ph: 'idle', t: 0, left: 0 });   // (a battle guest waits for the host's first info: the number to win and the island)
   history.replaceState(null, '', '?room=' + roomCode);
   renderList();
   show('play');
