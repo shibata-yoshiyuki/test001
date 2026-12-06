@@ -56,6 +56,8 @@ async def main():
         # far apart: the arrows
         await A.evaluate("me.x = 8 * TILE; me.y = 8 * TILE; 0"); await asyncio.sleep(.8)
         await B.screenshot(path=f'{OUT}/t78_arrow.png')
+        calls = await B.evaluate("(() => { let n = 0; const f = drawMateArrows; drawMateArrows = (...a) => { n++; return f(...a); }; return new Promise(r => setTimeout(() => { drawMateArrows = f; r(n); }, 600)); })()")
+        check(calls > 0, 'story: the arrows are drawn')
         # --- down in story: up again in 10 s, with the gauge ---
         await A.evaluate("const st = stats.get(2); st.invUntil = 0; st.shieldUntil = 0; damagePlayer(2, 0, 1, 0, '', performance.now(), false, 99); 0")
         await asyncio.sleep(1.2)
@@ -108,7 +110,9 @@ async def main():
         await A.evaluate("DEBUG.god = true; const st = stats.get(2); st.invUntil = 0; damagePlayer(2, 0, 1, 0, '', performance.now(), false, 99); 0"); await asyncio.sleep(1)
         t = await B.evaluate("$('rv-t').textContent"); print('co-op', t)
         check('この階をクリア' in t and await B.evaluate("$('revive').classList.contains('wait')"), 'co-op: up again when the floor is cleared (no bar)')
-        # a friend off the screen: an arrow (the canvas has their colour near the edge)
+        # co-op: no arrows for friends off the screen (story only)
+        calls = await B.evaluate("(() => { let n = 0; const f = drawMateArrows; drawMateArrows = (...a) => { n++; return f(...a); }; return new Promise(r => setTimeout(() => { drawMateArrows = f; r(n); }, 600)); })()")
+        check(calls == 0, 'co-op: no arrows to friends')
         print('errors', errs2)
         check(not errs2, 'the co-op pages ran cleanly')
         await b.close()

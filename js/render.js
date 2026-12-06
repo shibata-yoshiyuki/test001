@@ -409,7 +409,7 @@ function drawEnemy(e, x, y, now) {
   }
 }
 // プレイヤーを描く（ライフのハート・P番号も）
-// 画面の外にいる仲間（同じ場所）の方向を、画面のふちの矢印で示す（P番号の色と番号。ストーリー・協力）
+// 画面の外にいる仲間（同じ場所）の方向を、画面のふちの矢印で示す（P番号の色と番号。ストーリーだけ）
 function drawMateArrows(list, now) {
   const play = $('play'), k = VW / Math.max(1, cv.clientWidth);              // CSS px -> canvas px
   const top = (parseFloat(play.style.getPropertyValue('--hudT')) || 40) * k + 14, bot = VH - (parseFloat(play.style.getPropertyValue('--hudB')) || 50) * k - 14;
@@ -974,7 +974,7 @@ function frame(now) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);                               // screen space
     { const w = windNow(); if (w) drawWind(w, now); }
-    if (mode !== 'pvp') drawMateArrows(list, now);
+    if (mode === 'story') drawMateArrows(list, now);   // (story only: not in co-op or battle)
     if (stick) {    // virtual stick
       ctx.save();
       ctx.globalAlpha = .55; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
