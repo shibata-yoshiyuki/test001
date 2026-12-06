@@ -23,7 +23,7 @@ function dropPeer(id, why) {
   conns.delete(id);
   const o = others.get(id), st = stats.get(rec.slot);
   if (rec.pid && roomStarted && st) gone.set(rec.pid, { slot: rec.slot, c: st.c, nm: st.nm, sc: st.sc || (o && o.sc), x: o ? o.x : 0, y: o ? o.y : 0, at: performance.now(),
-    st: { life: st.life, lm: st.lm, ko: st.ko, down: st.down, downUntil: st.downUntil, prel: new Set(st.prel || []), relic: st.relic } });
+    st: { life: st.life, lm: st.lm, ko: st.ko, down: st.down, downUntil: st.downUntil, prel: new Set(st.prel || []), relic: st.relic, heartP: !!st.heartP } });
   others.delete(id); stats.delete(rec.slot);
   if (screen === 'play') toast(why === 'char' ? 'P' + rec.slot + 'がキャラを選び直しています（待機部屋からもどってきます）' :
     'P' + rec.slot + (why === 'timeout' ? 'との通信が途切れました' : 'が部屋から出ました') + (rec.pid && roomStarted ? '（5分以内に入り直せば、続きから遊べます）' : ''));
@@ -34,8 +34,8 @@ function freeSlot(pid) {
   forgetOld(performance.now());
   const used = new Set([1, ...[...conns.values()].map(v => v.slot)]), back = pid && gone.get(pid);
   if (back && !used.has(back.slot)) return back.slot;
-  const held = new Set([...gone.values()].map(g => g.slot));
-  for (let s = 2; s <= MAX; s++) if (!used.has(s) && !held.has(s)) return s;
+  const kept = new Set([...gone.values()].map(g => g.slot));
+  for (let s = 2; s <= MAX; s++) if (!used.has(s) && !kept.has(s)) return s;
   for (let s = 2; s <= MAX; s++) if (!used.has(s)) return s;   // only the places kept for someone are left
   return 0;
 }
@@ -66,6 +66,8 @@ function onHostConnection(conn) {
     if (back) {                           // came back: the knock-outs and the picked-up treasures (and, with the same character, the lives) as they were
       const b = back.st; stt.ko = b.ko | 0; stt.prel = new Set(b.prel || []); stt.relic = b.relic && stt.prel.has(b.relic) ? b.relic : '';
       if (back.c === st.c) { stt.life = b.life; stt.lm = b.lm; stt.down = !!b.down; stt.downUntil = b.downUntil; }
+      else if (b.heartP) { stt.lm++; stt.life = stt.lm; }                   // (battle: the heart piece stays with you, whatever the character)
+      stt.heartP = !!b.heartP;
       gone.delete(pid);
     }
     stats.set(slot, stt);

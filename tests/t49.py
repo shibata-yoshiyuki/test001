@@ -54,7 +54,7 @@ async def main():
         await A.evaluate("fire(false)"); await asyncio.sleep(.6); print('shrine closed:', await A.evaluate(DLG)); await A.evaluate(CLOSE)
         for i, rel in enumerate(['light','dark']):
             await A.evaluate(f"me.x={sw[i][2]}; me.y={sw[i][3]+18}; setRelic('{rel}'); me.lastShot=0; stats.get(1).lastCh=0; stats.get(1).lastAtk=0"); await asyncio.sleep(.4)
-            lab = await A.evaluate("[$('atk-ammo').textContent, nearStand(), $('swap').hidden]")
+            lab = await A.evaluate("[$('atk-sub').textContent, nearStand(), $('swap').hidden]")
             await A.evaluate("fireCharged()"); await asyncio.sleep(.6)
             print(' stand', rel, lab, '->', await A.evaluate("[...sealSw]"))
         await A.evaluate(f"me.x={dr[1]}; me.y={dr[2]+14}"); await asyncio.sleep(.4)

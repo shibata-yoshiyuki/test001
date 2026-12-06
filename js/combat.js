@@ -59,15 +59,15 @@ function attackFx(a) {
   if (a.ch && RELICS[a.ch]) for (let i = 0; i < 8; i++) sparks.push({ x: a.x + (Math.random() - .5) * 18, y: a.y - 10 - Math.random() * 16, t: now + i * 25, col: RELICS[a.ch].col });
 }
 // 攻撃ボタン（会話中は文を進める／村では話しかける）
-function fire(aimX, aimY, held) {
-  if (dlgOpen) { if (!held) nextLine(); return; }                 // reading: the button turns pages
-  if (mode === 'story' && talkTo && talkTo.door) { if (!held) doInteract(); return; }   // stairs (even where you can fight): the button examines them
-  if (mode === 'story' && safePlace() && !(me.relic && nearStand())) { if (!held && interact) doInteract(); return; }   // no fighting in the castle or villages (only a charged attack at a shrine's stands)
+function fire(aimX, aimY, holding) {    // holding: the button is kept down (repeat fire), not a new press
+  if (dlgOpen) { if (!holding) nextLine(); return; }                 // reading: the button turns pages
+  if (mode === 'story' && talkTo && talkTo.door) { if (!holding) doInteract(); return; }   // stairs (even where you can fight): the button examines them
+  if (mode === 'story' && safePlace() && !(me.relic && nearStand())) { if (!holding && interact) doInteract(); return; }   // no fighting in the castle or villages (only a charged attack at a shrine's stands)
   const now = performance.now();
   me.w = charWeapon(me.c);
   if (screen !== 'play' || !peer || me.down || now - me.lastShot < cdNow(me.c, me.w, me.fastUntil, now)) return;
   const charging = relicMode() && me.relic;   // a treasure on the weapon: hold to charge, no auto-fire
-  if (held && charging) return;
+  if (holding && charging) return;
   if (aimX !== undefined) {
     const n = Math.hypot(aimX, aimY);
     if (n > 0.5) { me.aimX = aimX / n; me.aimY = aimY / n; me.dir = faceOf(aimX, aimY); }
@@ -136,7 +136,7 @@ function performAttack(a, fromPeer) {
     if (healed.length) { broadcast(m); if (SC === curScene) onHealFx(m); }
   }
   if (W.kind === 'melee') resolveMelee(att, W2, now);
-  else if (W.kind === 'slam') { const sc = SC; setTimeout(() => withMap(sc, () => resolveSlam(att, W2)), W.delay); }
+  else if (W.kind === 'slam') { const sc = SC; setTimeout(() => { if (peer && isHost) withMap(sc, () => resolveSlam(att, W2)); }, W.delay); }   // (not if the room is gone by then)
   syncFromStats();
 }
 // ---- 合体技 --------------------------------------------------------
@@ -465,7 +465,6 @@ function onPick(d) {
       toast(it.name + '：' + it.text);
     } else if (p && d.w === 'drink') p.fs = FAST_MS;
     refreshListIfChanged();
-    return;
   }
 }
 // 子：親から届いた地面の物の一覧
@@ -495,7 +494,7 @@ function damagePlayer(slot, kx, ky, by, shotId, now, keep, dmg) {
   st.life = Math.max(0, st.life - (dmg || 1)); st.invUntil = now + INV_MS;
   if (st.life === 0) {
     st.down = true;
-    st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op / story: revive when the wave is cleared
+    st.downUntil = mode !== 'pvp' ? Infinity : now + DOWN_MS;     // co-op: up when the floor is cleared / story: stepAreas sets 10 s (8 s) / battle: 3 s
     const bySt = stats.get(by); if (by && bySt) bySt.ko++;
     if (mode === 'pvp') { pvpLoseRelics(slot); if (by && bySt && bySt.ko >= PVP_WIN) pvpWin(by); }   // battle: treasures fall / PVP_WIN knock-outs win
     if (mode === 'pvp') for (const k in PVP_BUFFS) st[PVP_BUFFS[k].k] = 0;                         // ...and the items' effects end (a heart piece stays)
@@ -517,7 +516,7 @@ function onHit(d) {
     if (d.life <= 0) { me.down = true; {
       // what happens next: only say it when it will really happen (alone = everyone is down = the party is wiped out)
       const mates = [...others.values()].some(o => !o.down && (mode !== 'story' || o.sc === curScene));
-      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '少しすると仲間の近くで復活します' : '10秒後（ウェーブを倒せばすぐ）に復活します';
+      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '8秒後に仲間の近くで復活します' : '10秒後（ウェーブを倒せばすぐ）に復活します';
       toast((d.by ? slotName(d.by) : '敵') + 'にやられた！' + (next ? ' ' + next : ''));
     } }
   } else if (victim) {
@@ -529,7 +528,7 @@ function onHit(d) {
 // 復活の表示
 function onRespawn(d) {
   if (d.slot === me.slot) {
-    me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me); 
+    me.x = d.x; me.y = d.y; me.down = false; me.life = d.lm || lifeMaxOf(me);
     toast(d.pv ? '復活しました（' + Math.round(d.pv / 1000) + '秒間は無敵。自分が攻撃すると解けます）' : '復活しました'); sfx('revive');
   } else {
     const o = otherBySlot(d.slot);

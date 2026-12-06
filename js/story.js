@@ -54,7 +54,7 @@ function creditClear(sc, A, ch, inside, now) {   // plan A: everybody here gets 
 }
 function wipeOut(sc, A, inside, now) {   // wiped out: wake up in the village before this place
   const back = FIELD_BACK[sc] || START_SC, T = TOWERS[sc];
-  if (T) setTimeout(() => shareInfo(T.info), 2500);   // the tower: now the townspeople tell you about the treasure
+  if (T) setTimeout(() => { if (peer && isHost) shareInfo(T.info); }, 2500);   // the tower: now the townspeople tell you about the treasure (if the room is still here)
   for (const [sl, st] of inside) {
     st.down = false; st.downUntil = 0; st.life = lifeMaxOf(st); st.invUntil = now + 1500; st.sc = back; st.scLock = now + 2000;
     const o = otherBySlot(sl); if (o) o.sc = back;
@@ -123,7 +123,7 @@ function stepPanels(A, now) {
 // 3階ごとにボス、ほかの階は雑魚の群れ。倒すと次の階へ（上の階ほど強い）。全滅すると町に戻り、秘宝の神殿の封印がとける
 function stepTower(sc, A, inside, now) {
   const T = TOWERS[sc];
-  if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the 10th floor is beaten: back to the island
+  if (A.phase === 'top') { if (now >= A.until) towerTop(sc, A, inside, now); return; }   // the top floor is beaten: back to the island
   if (A.phase === 'idle') { A.inst++; A.floor = Math.max(1, A.startFloor | 0); A.phase = 'intro';   // (startFloor: debug.html, co-op only)
     A.until = now + 3000; A.bossName = ''; A.rage = 0; }
   const fe = towerFe(A.floor || 1);                                      // how strong this floor is (co-op: 2 floors of the tower per floor)
@@ -211,10 +211,10 @@ function calmRage(e, how, now) {
   else if (how === 'thunder') A.rageNext = Math.min(A.rageNext + 3000, now + rageGap(towerFe(A.floor || 1)));
   else if (how === 'twilight' && A.rage > 0) setRage(e.sc, A, e, 0, now, 'twilight');
 }
-// 親：10階のボスを倒した（制覇）。みんな島（町）にもどる。神殿の封印もとける
+// 親：最上階（30階）のボスを倒した（制覇）。みんな島（町）にもどる。神殿の封印もとける
 function towerTop(sc, A, inside, now) {
   const T = TOWERS[sc], back = T.back;
-  setTimeout(() => shareInfo(T.info), 2500);
+  setTimeout(() => { if (peer && isHost) shareInfo(T.info); }, 2500);
   for (const [sl, st] of inside) {
     st.down = false; st.downUntil = 0; st.invUntil = now + 1500; st.sc = back; st.scLock = now + 2000;
     const o = otherBySlot(sl); if (o) o.sc = back;
@@ -469,7 +469,7 @@ let dlgQueue = [], dlgOpen = false, dlgDone = null, dlgTyping = 0, dlgFull = '',
 function dlgWait() { clearTimeout(dlgAuto); if (dlgAutoOn) dlgAuto = setTimeout(() => { if (dlgOpen) nextLine(); }, 1600 + dlgFull.length * 90); }
 // 会話を出す（lines: [{n:名前, t:文}]、onDone: 終わったら、auto: 自動で進む＝戦いの最中だけ）。ふつうはタップで進む（2026-12-06b）
 function say(lines, onDone, auto) {
-  if (!lines || !lines.length) return;
+  if (!lines || !lines.length || screen !== 'play') return;   // (never after leaving the room: a late timer)
   dlgQueue = lines.slice(); dlgDone = onDone || null; dlgOpen = true; dlgAutoOn = !!auto; $('dialog').hidden = false;
   $('dialog').classList.toggle('auto', dlgAutoOn); nextLine(true);
 }

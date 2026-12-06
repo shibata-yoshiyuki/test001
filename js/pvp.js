@@ -136,7 +136,7 @@ function onPvpEnd(d) {
   el.querySelector('.te-big').textContent = 'WINNER'; sfx(d.w === me.slot ? 'win' : 'clear');
   $('te-title').textContent = name(d.w) + 'の勝ち！' + (d.w === me.slot ? ' おめでとう！' : '');
   const line = (t, cls) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = t; return p; };
-  $('te-roll').replaceChildren(line('結果', 'te-h'), ...d.rows.map(([sl, c, ko], i) => line((i + 1) + '位　' + name(sl) + (sl === me.slot ? '（あなた）' : '') + '　' + ko + '回倒した')),
+  $('te-roll').replaceChildren(line('結果', 'te-h'), ...d.rows.map(([sl, , ko], i) => line((i + 1) + '位　' + name(sl) + (sl === me.slot ? '（あなた）' : '') + '　' + ko + '回倒した')),
     line('15秒後にロビーにもどります', 'te-h'));
   $('te-close').textContent = 'ロビーにもどる'; el.dataset.pvp = '1';
   el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');

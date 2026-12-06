@@ -45,6 +45,7 @@ function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, tre
     if (st.prel && st.prel.size) { st.prel.clear(); const m = { t: 'prel', slot: sl, rs: [] }; if (!sendTo(sl, m)) onPickedRelics(m); }
     if (DEBUG.coopRelics) debugGiveRelics(sl);
   }
+  for (const g of gone.values()) Object.assign(g.st, { ko: 0, prel: new Set(), relic: '', down: false, downUntil: 0, life: g.st.lm });   // (someone away now comes back to the new start too)
   reviveAll(now);
   Object.assign(A, { phase: 'idle', floor: 1, rage: 0, bossName: '', left: 0 });
 }
@@ -61,7 +62,7 @@ function coopDropRelics(e) {
     const p = alivePlayers()[0]; at = found || (p ? { x: p.x, y: p.y + 10 } : at);
   }
   for (let i = 0; i < n; i++) {
-    const left = keys.filter(k => !got.includes(k)), lo = Math.min(...left.map(count)), k = pickOne(left.filter(k => count(k) === lo));
+    const left = keys.filter(k => !got.includes(k)), lo = Math.min(...left.map(count)), k = pickOne(left.filter(q => count(q) === lo));
     got.push(k); dropAt('relic_' + k, at.x + (i - (n - 1) / 2) * 16, at.y + 4);
   }
   if (got.length) { const text = (ENEMY_TYPES[e.type].boss ? BOSS_NAMES[e.type] || 'ボス' : ENEMY_TYPES[e.type].name) + 'が' + got.map(k => RELICS[k].name).join('・') + 'を落とした！ 拾うとため攻撃が使える'; for (const [sl] of stats) sendNote(sl, text); }

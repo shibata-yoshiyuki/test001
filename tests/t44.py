@@ -36,7 +36,7 @@ async def main():
             await A.evaluate("dlgQueue=[]; for(let i=0;i<12&&dlgOpen;i++) nextLine();")
             for i,rel in enumerate([a,b2]):
                 await A.evaluate(f"me.x={sw[i][2]}; me.y={sw[i][3]+18}; setRelic('{rel}'); me.lastShot=0; stats.get(1).lastCh=0; stats.get(1).lastAtk=0"); await asyncio.sleep(.4)
-                lab = await A.evaluate("[$('atk-name').textContent, $('atk-ammo').textContent, nearStand(), $('swap').hidden]")
+                lab = await A.evaluate("[$('atk-name').textContent, $('atk-sub').textContent, nearStand(), $('swap').hidden]")
                 await A.evaluate("fireCharged()"); await asyncio.sleep(.6)
                 print(' stand', i, rel, lab, '->', await A.evaluate("[...sealSw]"))
             await A.screenshot(path=f'{OUT}/shrine_{sc}.png')

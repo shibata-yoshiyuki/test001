@@ -393,7 +393,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   </div>
   <canvas class="mini" id="mini" hidden aria-label="古代の地図"></canvas>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div><div class="brage" id="boss-rage"></div></div>
-  <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-ammo"></small></button>
+  <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-sub"></small></button>
   <div class="buffs" id="buffs" hidden></div>
   <div class="revive" id="revive" hidden><div class="rv-t" id="rv-t"></div><div class="rv-bar"><div id="rv-fill"></div></div></div>
   <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（押すと次の秘宝へ。Qキーでも可）">秘宝：なし</button>
@@ -416,7 +416,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-06c';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-06d';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'wait', 'net', 'combat', 'enemies', 'pvp', 'story', 'coop', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

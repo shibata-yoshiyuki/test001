@@ -155,11 +155,11 @@ function buildWorld(sc, paint) {
   for (let i = 0; i < gw * gh; i++) grid.push(rnd());
   const sm = t => t * t * (3 - 2 * t);
   const noiseOf = gr => (x, y) => {
-    const gx = x / G, gy = y / G, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy);
+    const gx = x / G, gy = y / G, ix = Math.floor(gx), iy = Math.floor(gy), ux = sm(gx - ix), uy = sm(gy - iy);
     const v = (a, b) => gr[(iy + b) * gw + (ix + a)];
-    return (v(0, 0) * (1 - fx) + v(1, 0) * fx) * (1 - fy) + (v(0, 1) * (1 - fx) + v(1, 1) * fx) * fy;
+    return (v(0, 0) * (1 - ux) + v(1, 0) * ux) * (1 - uy) + (v(0, 1) * (1 - ux) + v(1, 1) * ux) * uy;
   };
-  const noise = noiseOf(grid);
+  const coast = noiseOf(grid);   // (sound.js has a noise() of its own)
   let s3 = (S.seed * 31 + 7) % 2147483647; const pgrid = []; for (let i = 0; i < gw * gh; i++) pgrid.push((s3 = (s3 * 16807) % 2147483647) / 2147483647);
   const pool = noiseOf(pgrid);
   const isLand = (x, y) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && land[y][x];
@@ -170,9 +170,9 @@ function buildWorld(sc, paint) {
     land.push([]); beach.push([]);
     for (let x = 0; x < MAP_W; x++) {
       const d = Math.min(x, y, MAP_W - 1 - x, MAP_H - 1 - y);
-      const inBay = S.bay && x > MAP_W * .6 - noise(x, y) * 4 && y < MAP_H * .42 + noise(x, y) * 3;   // 城の広場: a bay with the demon castle
+      const inBay = S.bay && x > MAP_W * .6 - coast(x, y) * 4 && y < MAP_H * .42 + coast(x, y) * 3;   // 城の広場: a bay with the demon castle
       const inPool = S.pools && pool(x, y) > S.pools && Math.hypot(x - MAP_W / 2, y - MAP_H / 2) > 6;   // 溶岩洞: lava pools
-      land[y].push(d >= 4 + noise(x, y) * 5 && !inBay && !inPool && shapeLand(shape, x, y, noise(x, y)));
+      land[y].push(d >= 4 + coast(x, y) * 5 && !inBay && !inPool && shapeLand(shape, x, y, coast(x, y)));
     }
   }
   const shapeBridges = shape === 'big' ? [] : islandBridges(shape);   // stone bridges between the parts (laid below, with the other bridges)
@@ -287,12 +287,12 @@ function buildWorld(sc, paint) {
     if (T.deco === 'cracks') { f.fillStyle = 'rgba(0,0,0,.25)'; f.fillRect(px, py + 15, TILE, 1); f.fillRect(px + 15, py, 1, TILE); }
     for (let k = 0; k < 3; k++) { f.fillStyle = rnd() > .5 ? T.sp[0] : T.sp[1]; f.fillRect(px + (rnd() * 14 | 0), py + (rnd() * 14 | 0), 2, 1); }
     const r = rnd();
-    const fx = px + 3 + (rnd() * 9 | 0), fy = py + 3 + (rnd() * 9 | 0);
+    const ox = px + 3 + (rnd() * 9 | 0), oy = py + 3 + (rnd() * 9 | 0);
     if (T.deco === 'flowers') {
-      if (r < .06) { f.fillStyle = ['#f2e15c', '#f5f5f5', '#e98aa6'][rnd() * 3 | 0]; f.fillRect(fx, fy, 1, 1); f.fillRect(fx + 3, fy + 2, 1, 1); }
-      else if (r < .09) { f.fillStyle = '#6a9a5c'; f.fillRect(fx, fy, 1, 3); f.fillRect(fx + 2, fy + 1, 1, 2); f.fillRect(fx - 2, fy + 1, 1, 2); }
+      if (r < .06) { f.fillStyle = ['#f2e15c', '#f5f5f5', '#e98aa6'][rnd() * 3 | 0]; f.fillRect(ox, oy, 1, 1); f.fillRect(ox + 3, oy + 2, 1, 1); }
+      else if (r < .09) { f.fillStyle = '#6a9a5c'; f.fillRect(ox, oy, 1, 3); f.fillRect(ox + 2, oy + 1, 1, 2); f.fillRect(ox - 2, oy + 1, 1, 2); }
     } else if (T.deco === 'cracks' && r < .06) {
-      f.fillStyle = '#6b2a1a'; f.fillRect(fx, fy, 3, 1); f.fillRect(fx + 2, fy + 1, 2, 1);
+      f.fillStyle = '#6b2a1a'; f.fillRect(ox, oy, 3, 1); f.fillRect(ox + 2, oy + 1, 2, 1);
     }
     if (obst[y][x]) { f.fillStyle = T.shadow; f.fillRect(px + 2, py + 12, 12, 3); f.fillRect(px + 4, py + 15, 8, 1); }
   }
@@ -317,7 +317,7 @@ function paintKeep(f, K) {
     f.fillStyle = '#7a1a20'; for (let i = 0; i < 12; i++) f.fillRect(tx + 1 + i, y0 + 10 - i, 24 - i * 2, 1);
     f.fillStyle = '#b3242c'; for (let i = 0; i < 11; i++) f.fillRect(tx + 2 + i, y0 + 10 - i, 22 - i * 2, 1);
     f.fillStyle = '#221d2b'; f.fillRect(tx + 11, y0 + 28, 4, 7); f.fillRect(tx + 11, y0 + 50, 4, 7); }
-  { const fx = x0 + w / 2 - 1; f.fillStyle = '#5a3d22'; f.fillRect(fx, y0 - 12, 2, 22); f.fillStyle = '#b3242c'; f.fillRect(fx + 2, y0 - 12, 12, 8); f.fillStyle = '#e8c547'; f.fillRect(fx + 6, y0 - 10, 4, 4); }   // flag
+  { const fl = x0 + w / 2 - 1; f.fillStyle = '#5a3d22'; f.fillRect(fl, y0 - 12, 2, 22); f.fillStyle = '#b3242c'; f.fillRect(fl + 2, y0 - 12, 12, 8); f.fillStyle = '#e8c547'; f.fillRect(fl + 6, y0 - 10, 4, 4); }   // flag
   for (const wx of [x0 + 46, x0 + w - 52]) { f.fillStyle = '#221d2b'; f.fillRect(wx, y0 + 16, 6, 9); f.fillStyle = '#ffd36b'; f.fillRect(wx + 1, y0 + 17, 4, 2); }
   const gx = K.dx * TILE - 4, gy = (K.ky1 + 1) * TILE;            // the gate (door into the castle)
   f.fillStyle = '#2b1d12'; f.fillRect(gx, gy - 26, 40, 26); f.fillStyle = '#6b4a2b'; f.fillRect(gx + 4, gy - 22, 32, 22);
@@ -424,8 +424,8 @@ function buildVillage(sc, S, paint) {  // houses, a road, villagers; trees all a
     }
     f.fillStyle = (x + y) % 2 ? T.g[0] : T.g[1]; f.fillRect(px, py, TILE, TILE);
     for (let k = 0; k < 3; k++) { f.fillStyle = rnd() > .5 ? T.sp[0] : T.sp[1]; f.fillRect(px + (rnd() * 14 | 0), py + (rnd() * 14 | 0), 2, 1); }
-    const r = rnd(), fx = px + 3 + (rnd() * 9 | 0), fy = py + 3 + (rnd() * 9 | 0);
-    if (r < .1) { f.fillStyle = ['#f2e15c', '#f5f5f5', '#e98aa6', '#9fc5ff'][rnd() * 4 | 0]; f.fillRect(fx, fy, 1, 1); f.fillRect(fx + 3, fy + 2, 1, 1); f.fillRect(fx + 1, fy + 3, 1, 1); }
+    const r = rnd(), qx = px + 3 + (rnd() * 9 | 0), qy = py + 3 + (rnd() * 9 | 0);
+    if (r < .1) { f.fillStyle = ['#f2e15c', '#f5f5f5', '#e98aa6', '#9fc5ff'][rnd() * 4 | 0]; f.fillRect(qx, qy, 1, 1); f.fillRect(qx + 3, qy + 2, 1, 1); f.fillRect(qx + 1, qy + 3, 1, 1); }
     if (obst[y][x] === 2) { f.fillStyle = T.shadow; f.fillRect(px + 2, py + 12, 12, 3); }
   }
   for (const H of HOUSES) { f.fillStyle = T.shadow; f.fillRect(H.x - 26, H.y - 2, 52, 4); }

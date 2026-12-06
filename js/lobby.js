@@ -119,6 +119,7 @@ function applyDebug(m) {
   if (m === 'coop') { coopApplyDebug(D); return; }   // co-op: start from a floor / with every treasure (coop.js)
   if (m !== 'story' || !D.start || !SCENES[D.start] || D.start === curScene) return;
   setTimeout(() => {
+    if (!peer || screen !== 'play') return;   // (left already)
     dlgQueue = []; for (let i = 0; i < 12 && dlgOpen; i++) nextLine();
     if (!save.talked) { save.talked = true; writeSave(); }
     goTo(D.start, START_SC);
@@ -266,7 +267,7 @@ function endRoom(msg, over) {        // over: the host closed the room (no going
   conns.clear(); others = new Map(); me.held.clear(); stick = null; ptr = null;
   shots.clear(); sparks = []; stats.clear(); atkHeld = false;
   enemies = new Map(); bossFx = []; game.queue = []; game.phase = 'wait'; lastUI = ''; banner(''); $('mode-chip').textContent = '';
-  Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), fastUntil: 0, bu: {} });
+  Object.assign(me, { relic: '', chargeAt: 0, life: LIFE_MAX, lm: LIFE_MAX, down: false, inv: false, ko: 0, w: charWeapon(me.c), fastUntil: 0, bu: {}, sd: 0, revAt: 0, revTotal: 0 });
   fx = []; pickups.clear();
   dlgQueue = []; if (dlgTyping) clearInterval(dlgTyping); dlgTyping = 0; clearTimeout(dlgAuto); dlgOpen = false; $('dialog').hidden = true; $('swap').hidden = true; $('cbook').hidden = true; $('cbook-panel').hidden = true; $('mapbtn').hidden = true; $('mini').hidden = true;
   storyPh = ''; roomInfo.clear(); resetListMarks(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
@@ -359,16 +360,16 @@ const leaveDisarm = [leaveButton('leave'), leaveButton('wait-leave')];
 // 親が仲間のいる部屋のページを閉じる・再読み込みするときは、ブラウザの確認を出す
 addEventListener('beforeunload', e => { if (isHost && peer && conns.size) { e.preventDefault(); e.returnValue = ''; } });
 // 右下の「音」：あり → 効果音だけ → なし（ブラウザに覚える）
-{ const b = $('snd'), show = () => { b.textContent = SOUND_LABEL[soundMode]; };
-  show(); b.addEventListener('click', () => { setSoundMode(SOUND_MODES[(SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length]); show(); sfx('swap'); }); }
+{ const b = $('snd'), label = () => { b.textContent = SOUND_LABEL[soundMode]; };
+  label(); b.addEventListener('click', () => { setSoundMode(SOUND_MODES[(SOUND_MODES.indexOf(soundMode) + 1) % SOUND_MODES.length]); label(); sfx('swap'); }); }
 addEventListener('pagehide', () => { if (peer) try { peer.destroy(); } catch (e) {} });
 // 招待リンクをコピー（ゲーム中の上の表示と、待機部屋のボタン）
 function copyInvite() {
   const url = location.origin + location.pathname + '?room=' + roomCode;
-  const say = t => { if (screen === 'wait') $('wait-msg').textContent = t; else toast(t); };
-  const done = () => { $('copy-msg').textContent = ''; say('招待リンクをコピーしました：' + url); };
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => say(url));
-  else say(url);
+  const tell = t => { if (screen === 'wait') $('wait-msg').textContent = t; else toast(t); };
+  const done = () => { $('copy-msg').textContent = ''; tell('招待リンクをコピーしました：' + url); };
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => tell(url));
+  else tell(url);
 }
 $('copy').addEventListener('click', copyInvite);
 // 左上の参加者一覧（ライフ・撃破数・居場所）

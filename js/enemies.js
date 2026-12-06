@@ -145,8 +145,8 @@ function bossStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     if (e.act === 3) { if (e.stT <= 0) e.act = 0; return { stop: true }; }
     e.cd -= dt;
     if (tgt && e.cd <= 0 && best < 230) {
-      const land = standableNear(tgt.x, tgt.y, 10);
-      if (land) { e.act = 1; e.stT = 0.55; e.jx0 = e.x; e.jy0 = e.y; e.jx1 = land.x; e.jy1 = land.y; e.cd = 2.4; }
+      const spot = standableNear(tgt.x, tgt.y, 10);
+      if (spot) { e.act = 1; e.stT = 0.55; e.jx0 = e.x; e.jy0 = e.y; e.jx1 = spot.x; e.jy1 = spot.y; e.cd = 2.4; }
     }
     return { vx: ux, vy: uy, spd: 16 };
   }
@@ -636,7 +636,7 @@ const TOWER_BOSS_STEP = {
     e.cd -= dt;
     if (tgt && e.cd <= 0) {
       e.cd = rage ? 1.7 : 2.4; e.pat = ((e.pat || 0) + 1) % 3;
-      if (e.pat === 0) { const land = standableNear(tgt.x, tgt.y, 12); if (land) { e.act = 1; e.stT = .55; e.jx0 = e.x; e.jy0 = e.y; e.jx1 = land.x; e.jy1 = land.y; } }
+      if (e.pat === 0) { const spot = standableNear(tgt.x, tgt.y, 12); if (spot) { e.act = 1; e.stT = .55; e.jx0 = e.x; e.jy0 = e.y; e.jx1 = spot.x; e.jy1 = spot.y; } }
       else if (e.pat === 1) { const b = Math.atan2(uy, ux); e.act = 3; e.stT = .6; stream(e, rage ? 5 : 3, 70, b, 0, 230, 200); }   // the tongue
       else { const b = Math.atan2(uy, ux); for (const da of [-.35, 0, .35]) enemyShot(e, Math.cos(b + da), Math.sin(b + da), 65, 220); riseAt(e, 26, rage ? 2 : 1, 6); }
     }

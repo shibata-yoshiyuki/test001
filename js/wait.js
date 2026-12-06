@@ -40,13 +40,13 @@ function renderWait() {
   $('wait-count').textContent = '参加者 ' + waitPs.length + ' / ' + MAX + '人';
   ul.replaceChildren(...waitPs.map(([sl, c, nm, rd]) => {
     const li = document.createElement('li'); if (sl === me.slot) li.className = 'you';
-    const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
-    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, c | 0]);
+    const pic = document.createElement('canvas'); pic.width = FW; pic.height = FH;
+    const g = pic.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, c | 0]);
     const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = SLOT_COLORS[sl - 1];
     const t = document.createElement('span'); t.textContent = 'P' + sl + '　' + nameOf({ c, nm }) + (nm && cleanName(nm) ? '（' + (NAMES[c] || '？') + '）' : '') + (sl === me.slot ? '（あなた）' : '') + (sl === 1 ? '・親' : '');
     const col = document.createElement('span'); col.className = 'wt'; col.append(t);
     if (sl !== 1) { const r = document.createElement('span'); r.className = 'rdy' + (rd ? ' ok' : ''); r.textContent = rd ? '準備OK' : '準備中'; col.append(r); }
-    li.append(cv, dot, col);
+    li.append(pic, dot, col);
     return li;
   }));
   const mine = waitPs.find(p => p[0] === me.slot);
@@ -61,11 +61,11 @@ function renderWaitChars() {
   box.replaceChildren(...CHARS.map((ch, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.dataset.i = String(i); if (i === me.c) b.className = 'on';
     const S = charStat(i); b.title = ch[1] + '：' + WEAPONS[S.w].name + '・ライフ ' + S.life + '・歩く速度 ' + LEVEL_NAMES[S.spd] + '・攻撃速度 ' + LEVEL_NAMES[S.atk] + (S.note ? '。' + S.note : '');
-    const cv = document.createElement('canvas'); cv.width = FW; cv.height = FH;
-    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, i]);
+    const pic = document.createElement('canvas'); pic.width = FW; pic.height = FH;
+    const g = pic.getContext('2d'); g.imageSmoothingEnabled = false; waitCtx.push([g, i]);
     const t = document.createElement('span'); t.textContent = ch[1];
     const w = document.createElement('small'); w.textContent = WEAPONS[charWeapon(i)].name + '・' + '♥'.repeat(charLife(i)); t.append(w);
-    b.append(cv, t); b.addEventListener('click', () => chooseWaitChar(i)); return b;
+    b.append(pic, t); b.addEventListener('click', () => chooseWaitChar(i)); return b;
   }));
 }
 function chooseWaitChar(i) {
@@ -94,7 +94,7 @@ $('wait-ready').addEventListener('click', () => {
 let startArmed = 0;
 function disarmStart() { clearTimeout(startArmed); startArmed = 0; }
 function onStartClick() {
-  if (rewait) { const r = rewait; leaveRewait(); $('code-in').value = r.code; show('lobby'); joinRoom(); return; }   // a guest back from the game: in again (lobby.js)
+  if (rewait) { const r = rewait; leaveRewait(); $('code-in').value = r.code; show('lobby'); withIce(joinRoom); return; }   // a guest back from the game: in again (lobby.js)
   const wait = notReady();
   if (wait.length && !startArmed) {
     startArmed = setTimeout(() => { startArmed = 0; renderWait(); }, 4000);

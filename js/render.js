@@ -286,10 +286,10 @@ $('mapbtn').addEventListener('click', () => { miniOn = !miniOn; try { localStora
 let miniOn = (() => { try { return localStorage.getItem('dotwalk_minimap') !== 'off'; } catch (e) { return true; } })();
 let miniShownW = 0;
 function drawMinimap(now) {
-  const el = $('mini'), show = mode === 'story' && save.gear.map && miniOn && screen === 'play';
-  if (el.hidden === show) el.hidden = !show;
-  const play = $('play'); if (play.classList.contains('has-mini') !== show) play.classList.toggle('has-mini', show);
-  if (!show) return;
+  const el = $('mini'), on = mode === 'story' && save.gear.map && miniOn && screen === 'play';
+  if (el.hidden === on) el.hidden = !on;
+  const play = $('play'); if (play.classList.contains('has-mini') !== on) play.classList.toggle('has-mini', on);
+  if (!on) return;
   const W = 168, s = W / WORLD_W, H = Math.round(WORLD_H * s);
   if (el.width !== W || el.height !== H) { el.width = W; el.height = H; }
   const shown = el.offsetWidth; if (shown && shown !== miniShownW) { miniShownW = shown; play.style.setProperty('--miniW', shown + 'px'); }   // the top bar keeps clear of it
@@ -440,15 +440,15 @@ function drawMateArrows(list, now) {
     ctx.restore();
   }
 }
-function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
+function drawChar(c, x, y, dir, fr, slot, isMe, p = {}) {
   const now = performance.now();
   let dx = Math.round(x - FW / 2), dy = Math.round(y - FH);
   ctx.fillStyle = 'rgba(0,0,0,.22)';
   ctx.fillRect(dx + 5, dy + FH - 2, 10, 2); ctx.fillRect(dx + 4, dy + FH - 1, 12, 1);
-  if (now - (p.atkT || -1e9) < 140) { frame = 1; dx += Math.round((p.ax || 0) * 2); dy += Math.round((p.ay || 0) * 2); }   // small lunge
+  if (now - (p.atkT || -1e9) < 140) { fr = 1; dx += Math.round((p.ax || 0) * 2); dy += Math.round((p.ay || 0) * 2); }   // small lunge
   const blink = p.inv && !p.down && (now / 90 | 0) % 2, a0 = ctx.globalAlpha;
   if (p.down) ctx.globalAlpha = a0 * .4;
-  if (!blink && imgs[c] && imgs[c].complete) ctx.drawImage(imgs[c], (p.down ? 0 : frame) * FW, ROWS[p.down ? 'down' : dir] * FH, FW, FH, dx, dy, FW, FH);
+  if (!blink && imgs[c] && imgs[c].complete) ctx.drawImage(imgs[c], (p.down ? 0 : fr) * FW, ROWS[p.down ? 'down' : dir] * FH, FW, FH, dx, dy, FW, FH);
   ctx.globalAlpha = a0;
   if (p.bare) return;                            // (an invisible cloak: the body only)
   // life hearts above the tag
@@ -593,12 +593,12 @@ function frame(now) {
     const wkey = fastSec + ':' + me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
-      if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-ammo').textContent = ''; }
-      else if (talkTo && (talkTo.door || talkTo.board)) { $('atk-name').textContent = 'しらべる'; $('atk-ammo').textContent = ''; }
-      else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-ammo').textContent = interact ? '' : '人に近づく'; }
+      if (dlgOpen) { $('atk-name').textContent = 'つぎへ'; $('atk-sub').textContent = ''; }
+      else if (talkTo && (talkTo.door || talkTo.board)) { $('atk-name').textContent = 'しらべる'; $('atk-sub').textContent = ''; }
+      else if (inTown) { $('atk-name').textContent = look ? 'しらべる' : interact === 'talk' ? 'はなす' : '－'; $('atk-sub').textContent = interact ? '' : '人に近づく'; }
       else {
         $('atk-name').textContent = (WEAPONS[me.w] || WEAPONS.knife).name;
-        $('atk-ammo').textContent = fastSec ? 'はやい ' + fastSec + '秒' : me.relic ? '長押し：ため' : '攻撃';
+        $('atk-sub').textContent = fastSec ? 'はやい ' + fastSec + '秒' : me.relic ? '長押し：ため' : '攻撃';
       }
       $('atk').classList.toggle('fast', !!fastSec && !dlgOpen && !inTown);
       $('swap').hidden = !(relics.length && (!inTown || SWITCHES.length));   // the treasure button (also in a town with a shrine's stands)
