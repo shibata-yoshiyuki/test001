@@ -240,8 +240,8 @@ function stepArea(sc, A, ch, inside, now) {
   const alive = inside.filter(([, st]) => !st.down);
   if (A.phase === 'over') { if (now >= A.until) wipeOut(sc, A, inside, now); return; }
   if (!['idle', 'done'].includes(A.phase) && !alive.length) { A.phase = 'over'; A.until = now + 4000; A.queue = []; clearPlace(sc); return; }
-  if (kind !== 'waves')                           // no waves to wait for: a downed player gets up after a while
-    for (const [, st] of inside) if (st.down && st.downUntil > now + 60000) st.downUntil = now + 8000;
+  const wait = kind === 'waves' ? STORY_DOWN_MS : 8000;   // a downed player gets up after a while (waves: or sooner, when the wave is beaten)
+  for (const [, st] of inside) if (st.down && st.downUntil > now + wait) st.downUntil = now + wait;
   if (kind === 'maze') {                          // a dungeon: monsters keep coming on the way to the boss
     const types = SCENES[sc].mobs || [0, 1, 1];
     if (A.phase === 'idle') {
@@ -440,7 +440,7 @@ function storyUI(g) {
   if (g.ph === 'intro') banner(chLabel(g.ch) + '<small>敵がやってくる！</small>', 2500);
   else if (g.ph === 'fight') banner('WAVE ' + g.w + ' / ' + g.nw, 1500);
   else if (g.ph === 'rest') { banner('WAVE ' + g.w + ' クリア！<small>次の敵が来る……</small>', 2500); sfx('clear'); }
-  else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }]); }
+  else if (g.ph === 'boss' && C) { bossBanner(g.bn); say([{ n: g.bn, t: C.bossLine }], null, true); }   // (in the middle of a fight: goes away by itself)
   else if (g.ph === 'done' && C && g.ch === 1) {   // the castle is saved: back to the king, who tells you about the treasures
     banner(chLabel(g.ch) + ' クリア！', 4000);
     say(C.outro, () => { goTo(START_SC, 'portal'); setTimeout(() => say(STORY_NEW.AFTER_DEFENSE, () => toast('下の扉から城の広場へ。東西南北の町で、秘宝のうわさを聞こう')), 900); });
@@ -464,12 +464,14 @@ function updateGameUI(g) {
 }
 
 // ---- 会話 --------------------------------------------------------
-let dlgQueue = [], dlgOpen = false, dlgDone = null, dlgTyping = 0, dlgFull = '', interact = null, dlgAuto = 0;
-function dlgWait() { clearTimeout(dlgAuto); dlgAuto = setTimeout(() => { if (dlgOpen) nextLine(); }, 1600 + dlgFull.length * 90); }   // read time, then the next line
-// 会話を出す（lines: [{n:名前, t:文}]、onDone: 終わったら）。文は自動で進む
-function say(lines, onDone) {
+let dlgQueue = [], dlgOpen = false, dlgDone = null, dlgTyping = 0, dlgFull = '', interact = null, dlgAuto = 0, dlgAutoOn = false;
+// 文を出し終わったら：ふだんはタップ（攻撃ボタン・スペース）を待つ。戦いの最中のボスのセリフ（auto）だけ、読む時間がたつと自動で進む
+function dlgWait() { clearTimeout(dlgAuto); if (dlgAutoOn) dlgAuto = setTimeout(() => { if (dlgOpen) nextLine(); }, 1600 + dlgFull.length * 90); }
+// 会話を出す（lines: [{n:名前, t:文}]、onDone: 終わったら、auto: 自動で進む＝戦いの最中だけ）。ふつうはタップで進む（2026-12-06b）
+function say(lines, onDone, auto) {
   if (!lines || !lines.length) return;
-  dlgQueue = lines.slice(); dlgDone = onDone || null; dlgOpen = true; $('dialog').hidden = false; nextLine(true);
+  dlgQueue = lines.slice(); dlgDone = onDone || null; dlgOpen = true; dlgAutoOn = !!auto; $('dialog').hidden = false;
+  $('dialog').classList.toggle('auto', dlgAutoOn); nextLine(true);
 }
 // 会話の次の文へ（文字が出ている途中なら全部出す）
 function nextLine(first) {

@@ -409,6 +409,37 @@ function drawEnemy(e, x, y, now) {
   }
 }
 // プレイヤーを描く（ライフのハート・P番号も）
+// 画面の外にいる仲間（同じ場所）の方向を、画面のふちの矢印で示す（P番号の色と番号。ストーリー・協力）
+function drawMateArrows(list, now) {
+  const play = $('play'), k = VW / Math.max(1, cv.clientWidth);              // CSS px -> canvas px
+  const top = (parseFloat(play.style.getPropertyValue('--hudT')) || 40) * k + 14, bot = VH - (parseFloat(play.style.getPropertyValue('--hudB')) || 50) * k - 14;
+  const L = 14, R = VW - 14, cx = me.x - camX, cy = me.y - 16 - camY;
+  for (const p of list) {
+    if (p.me) continue;
+    const sx = p.x - camX, sy = p.y - 16 - camY;
+    if (sx > 0 && sx < VW && sy > top - 10 && sy < bot + 10) continue;         // on the screen: no arrow
+    const dx = sx - cx, dy = sy - cy; if (!dx && !dy) continue;
+    // where the line from me to them leaves the box [L, R] x [top, bot]
+    let t = Infinity;
+    if (dx > 0) t = Math.min(t, (R - cx) / dx); if (dx < 0) t = Math.min(t, (L - cx) / dx);
+    if (dy > 0) t = Math.min(t, (bot - cy) / dy); if (dy < 0) t = Math.min(t, (top - cy) / dy);
+    if (!isFinite(t) || t <= 0) continue;
+    const ax = cx + dx * t, ay = cy + dy * t, ang = Math.atan2(dy, dx), col = SLOT_COLORS[p.slot - 1] || '#fff';
+    const pulse = .75 + .25 * Math.sin(now / 250 + p.slot), down = p.p && p.p.down;
+    ctx.save(); ctx.translate(Math.round(ax), Math.round(ay));
+    ctx.globalAlpha = down ? .55 : .92;
+    ctx.save(); ctx.rotate(ang);                                                 // the arrow head points at them
+    const head = (s, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(11 * s, 0); ctx.lineTo(-6 * s, -7 * s); ctx.lineTo(-2 * s, 0); ctx.lineTo(-6 * s, 7 * s); ctx.closePath(); ctx.fill(); };   // a notched arrow head
+    head(1, '#1a1722'); ctx.translate(-.5, 0); head(.72 * (.9 + .1 * pulse), col);
+    ctx.restore();
+    const bx = -Math.cos(ang) * 17, by = -Math.sin(ang) * 13, lab = 'P' + p.slot + (down ? '✕' : '');   // the number just inside
+    ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(lab).width + 4;
+    ctx.fillStyle = 'rgba(20,18,30,.8)'; ctx.fillRect(Math.round(bx - w / 2), Math.round(by - 5), Math.ceil(w), 10);
+    ctx.fillStyle = col; ctx.fillText(lab, Math.round(bx), Math.round(by) + .5);
+    ctx.restore();
+  }
+}
 function drawChar(c, x, y, dir, frame, slot, isMe, p = {}) {
   const now = performance.now();
   let dx = Math.round(x - FW / 2), dy = Math.round(y - FH);
@@ -548,6 +579,17 @@ function frame(now) {
       const html = chips.map(([k, s]) => '<span style="--c:rgb(' + ITEMS[k].col + ')">' + PVP_BUFFS[k].label + (s ? ' ' + s : '') + '</span>').join('');
       const bx = $('buffs'); if (bx.dataset.html !== html) { bx.innerHTML = html; bx.dataset.html = html; bx.hidden = !html; }
     } else if (!$('buffs').hidden) { $('buffs').hidden = true; $('buffs').dataset.html = ''; }
+    {                                        // down: the gauge until you get up (or what you are waiting for)
+      const rv = $('revive'), on = me.down && !!me.revAt;
+      if (rv.hidden === on) rv.hidden = !on;
+      if (on) {
+        const wait = !isFinite(me.revAt), left = wait ? 0 : Math.max(0, me.revAt - now);
+        const txt = wait ? (mode === 'coop' ? 'ダウン中……仲間がこの階をクリアすると復活' : 'ダウン中……仲間が敵を倒すと復活') : '復活まで ' + Math.ceil(left / 1000) + '秒';
+        if ($('rv-t').textContent !== txt) $('rv-t').textContent = txt;
+        rv.classList.toggle('wait', wait);
+        if (!wait) $('rv-fill').style.width = (100 * (1 - left / Math.max(left, me.revTotal || left || 1))).toFixed(1) + '%';
+      }
+    }
     const wkey = fastSec + ':' + me.w + ':' + interact + ':' + look + ':' + inTown + ':' + dlgOpen + ':' + mode + ':' + relics.length + ':' + me.relic + ':' + save.gear.book + ':' + save.gear.map;
     if (wkey !== lastWeaponKey) {
       lastWeaponKey = wkey;
@@ -932,6 +974,7 @@ function frame(now) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);                               // screen space
     { const w = windNow(); if (w) drawWind(w, now); }
+    if (mode !== 'pvp') drawMateArrows(list, now);
     if (stick) {    // virtual stick
       ctx.save();
       ctx.globalAlpha = .55; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;

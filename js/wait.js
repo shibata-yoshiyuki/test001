@@ -94,6 +94,7 @@ $('wait-ready').addEventListener('click', () => {
 let startArmed = 0;
 function disarmStart() { clearTimeout(startArmed); startArmed = 0; }
 function onStartClick() {
+  if (rewait) { const r = rewait; leaveRewait(); $('code-in').value = r.code; show('lobby'); joinRoom(); return; }   // a guest back from the game: in again (lobby.js)
   const wait = notReady();
   if (wait.length && !startArmed) {
     startArmed = setTimeout(() => { startArmed = 0; renderWait(); }, 4000);

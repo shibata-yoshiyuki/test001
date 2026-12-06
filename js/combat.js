@@ -517,7 +517,7 @@ function onHit(d) {
     if (d.life <= 0) { me.down = true; {
       // what happens next: only say it when it will really happen (alone = everyone is down = the party is wiped out)
       const mates = [...others.values()].some(o => !o.down && (mode !== 'story' || o.sc === curScene));
-      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '少しすると仲間の近くで復活します' : 'ウェーブを倒しきると復活します';
+      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '少しすると仲間の近くで復活します' : '10秒後（ウェーブを倒せばすぐ）に復活します';
       toast((d.by ? slotName(d.by) : '敵') + 'にやられた！' + (next ? ' ' + next : ''));
     } }
   } else if (victim) {

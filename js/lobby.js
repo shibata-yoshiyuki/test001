@@ -249,14 +249,15 @@ function enterPlay() {
   history.replaceState(null, '', '?room=' + roomCode);
   renderList();
   show('play');
-  document.body.style.overflow = 'hidden';
-  resize();
+  document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; window.scrollTo(0, 0);
+  fsAuto = true; fitPlay();
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg, over) {        // over: the host closed the room (no going back in)
+  const toWait = msg === '-'; if (toWait) msg = ''; else if (rewait) leaveRewait();   // ('-': going to the waiting room, backToWait)
   const wasGuest = !!peer && !isHost && roomCode;   // (a guest who lost the room: offer to go back in)
   if (isHost) { for (const rec of conns.values()) if (rec.conn.open) try { rec.conn.send({ t: 'bye' }); } catch (e) {} }   // tell everyone at once
-  else if (hostConn && hostConn.open && !msg) { try { hostConn.send({ t: 'bye' }); } catch (e) {} }   // a guest leaving on purpose: tell the host at once
+  else if (hostConn && hostConn.open && !msg && !toWait) { try { hostConn.send({ t: 'bye' }); } catch (e) {} }   // a guest leaving on purpose: tell the host at once
   if (msg && wasGuest && !over) { $('code-in').value = roomCode; msg += ' 部屋が続いていれば、「入る」を押すと5分以内なら前の続きから遊べます。'; }
   DEBUG = {}; roomBits = 0; clearTimeout(pvp.endTimer); me.prel = new Set(); roomStarted = false; waitPs = []; gone.clear();
   $('theend').hidden = true; delete $('theend').dataset.pvp;
@@ -271,7 +272,7 @@ function endRoom(msg, over) {        // over: the host closed the room (no going
   storyPh = ''; roomInfo.clear(); resetListMarks(); renderSaveInfo(); $('bossbar').hidden = true; $('boss-rage').textContent = ''; lastBossKey = '';
   if (p) setTimeout(() => { try { p.destroy(); } catch (e) {} }, 300);   // (a moment for 'bye' to go out)
   history.replaceState(null, '', location.pathname);
-  document.body.style.overflow = '';
+  document.body.style.overflow = ''; document.documentElement.style.overflow = ''; fitPlay();
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   busy(false); show('lobby'); lobbyMsg(msg || '', !!msg);
 }
@@ -288,7 +289,31 @@ fsBtn.addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   else document.documentElement.requestFullscreen().catch(() => toast('このブラウザでは全画面にできません。'));
 });
-document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面'; setTimeout(resize, 50); });
+document.addEventListener('fullscreenchange', () => {
+  fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面';
+  if (!document.fullscreenElement) fsAuto = false;     // left full screen yourself: not again in this room
+  setTimeout(fitPlay, 50);
+});
+// スマホを横にして遊ぶとき、最初のタップで全画面にする（Android の Chrome などで、アドレスバーに上や下が隠れないように。2026-12-06b）
+// 1つの部屋で1回だけ。自分で全画面をやめたら、その部屋ではもうしない。iPhone の Safari は全画面がないので何もしない
+let fsAuto = true;
+$('play').addEventListener('pointerup', e => {
+  if (!fsAuto || e.pointerType === 'mouse' || !document.documentElement.requestFullscreen || document.fullscreenElement) return;
+  if (innerWidth <= innerHeight || screen !== 'play') return;
+  fsAuto = false;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}, true);
+// 遊ぶ画面を「いま見えている所」（visualViewport）にぴったり合わせる。ブラウザのバーが出たり消えたりしても、上と下の表示が切れない
+function fitPlay() {
+  const vv = window.visualViewport, s = $('play').style;
+  const reset = () => { s.top = s.left = s.width = s.height = s.right = s.bottom = ''; };
+  if (!vv || screen !== 'play') reset();
+  else if (Math.abs(vv.height - innerHeight) < 2 && Math.abs(vv.width - innerWidth) < 2 && !vv.offsetTop && !vv.offsetLeft) reset();   // the same as the window
+  else Object.assign(s, { top: Math.round(vv.offsetTop) + 'px', left: Math.round(vv.offsetLeft) + 'px', width: Math.round(vv.width) + 'px', height: Math.round(vv.height) + 'px', right: 'auto', bottom: 'auto' });
+  if (screen === 'play') resize();
+}
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitPlay); visualViewport.addEventListener('scroll', fitPlay); }
+addEventListener('orientationchange', () => setTimeout(fitPlay, 300));
 // 部屋を出る（ゲーム中の「退出」・待機部屋の「部屋を出る」）。親が出ると部屋が終わるので、仲間がいるときは4秒以内にもう一度押したときだけ
 const LEAVE_WARN = '親が抜けると部屋が終わり、仲間は全員ロビーにもどります。';
 function leaveButton(id) {
@@ -303,9 +328,32 @@ function leaveButton(id) {
       else $('wait-msg').textContent = LEAVE_WARN + '（4秒以内にもう一度押すと終わります）';
       sfx('swap'); return;
     }
-    disarm(); endRoom('');
+    disarm();
+    if (id === 'leave' && !isHost && screen === 'play' && roomCode) { backToWait(); return; }   // a guest: to the waiting room (choose again, then back in)
+    endRoom('');
   });
   return disarm;
+}
+// 子：ゲーム中の「退出」は待機部屋へ（2026-12-06b）。部屋からはいったん出て（親は5分おぼえている）、キャラ・なまえを選び直し、
+// 「入室（続きから）」でまた入る（入り直しと同じ：撃破数・秘宝・場所はもどる。ライフは新しいキャラのもの）。「ロビーへ」でやめる
+let rewait = null;
+function backToWait() {
+  const code = roomCode, md = mode;
+  if (hostConn && hostConn.open) { try { hostConn.send({ t: 'bye', cc: 1 }); } catch (e) {} }   // (the host: "changing character")
+  endRoom('-');                        // (not a real message: no lobby text, and no 'bye' a second time)
+  rewait = { code, mode: md }; mode = md; roomCode = code;
+  $('wait-code').textContent = code;
+  $('wait-mode').textContent = 'モード：' + MODE_LABEL().replace(/　マップ：.*$/, '');
+  $('wait-start').hidden = false; $('wait-start').textContent = '入室（続きから）'; $('wait-ready').hidden = true;
+  $('wait-leave').textContent = 'ロビーへ';
+  $('wait-chars').hidden = false; $('wait-char').setAttribute('aria-expanded', 'true');
+  $('nick').value = me.nm; waitPs = []; $('wait').classList.add('rewait');
+  $('wait-msg').textContent = 'ゲームは続いています。キャラやなまえを選び直して「入室（続きから）」を押すと、もどれます（5分以内なら、撃破数・秘宝・場所はそのまま。ライフは新しいキャラのもの）。';
+  history.replaceState(null, '', '?room=' + code);
+  renderWait(); show('wait');
+}
+function leaveRewait() {             // (going back in, or to the lobby)
+  rewait = null; $('wait').classList.remove('rewait'); $('wait-leave').textContent = '部屋を出る';
 }
 const leaveDisarm = [leaveButton('leave'), leaveButton('wait-leave')];
 // 親が仲間のいる部屋のページを閉じる・再読み込みするときは、ブラウザの確認を出す

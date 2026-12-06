@@ -73,6 +73,8 @@ const PVP_BUFFS = {
   lantern: { k: 'lightUntil',  ms: 15000, b: 'lt', label: 'ランタン' },
 };
 const BUFF_KEYS = ['pw', 'ck', 'ir', 'lt'];
+// ストーリーのダウン：ウェーブの場所では10秒で起き上がる（ウェーブを倒せばもっと早く。ダンジョン・ボスの部屋・塔は8秒）
+const STORY_DOWN_MS = 10000;
 const FAST_MS = 10000, FAST_MULT = 1.6, FAST_ATK = .65;   // メロンソーダ：10秒間 足1.6倍・攻撃の間かく0.65倍（約1.5倍速く攻撃）
 // その人の今の攻撃の間かく（メロンソーダ中は短い）
 const cdNow = (c, w, fastUntil, now) => cdOf(c, w) * (now < (fastUntil || 0) ? FAST_ATK : 1);

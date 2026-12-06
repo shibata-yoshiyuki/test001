@@ -66,6 +66,7 @@ input[type=text] {
 .wait-list canvas { width: 30px; height: 48px; image-rendering: pixelated; flex: none; }
 .wait-list .dot { width: 10px; height: 10px; flex: none; border: 1px solid #111; }
 #wait-start[hidden] { display: none; }
+#wait.rewait #wait-count, #wait.rewait #wait-list, #wait.rewait #wait-copy { display: none; }   /* back from the game to choose again: no list (you are out of the room for now) */
 .link.warn, .chip.warn { color: #fff; background: var(--warn); border-color: var(--warn); text-decoration: none; padding: 2px 8px; }
 .wait-list .wt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
 .wait-list .rdy { font-size: .7rem; line-height: 1.35; font-weight: 700; padding: 0 5px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
@@ -202,6 +203,15 @@ button.chip { cursor: pointer; }
   display: flex; flex-direction: column; align-items: flex-end; gap: 3px; pointer-events: none;
 }
 .buffs[hidden] { display: none; }
+.revive {                            /* while you are down: how long until you get up */
+  position: absolute; z-index: 3; left: 50%; top: 58%; transform: translateX(-50%); pointer-events: none;
+  background: rgba(20, 18, 30, .78); border: 2px solid #f4efe2; border-radius: 10px; padding: 6px 14px 8px; text-align: center; min-width: 13em;
+  font: 700 .9rem var(--body); color: #fff;
+}
+.revive[hidden] { display: none; }
+.rv-bar { height: 8px; margin-top: 5px; background: rgba(255,255,255,.18); border-radius: 4px; overflow: hidden; }
+.rv-bar div { height: 100%; width: 0; background: linear-gradient(90deg, #7fe08a, #f7e36a); border-radius: 4px; }
+.revive.wait .rv-bar { display: none; }
 .buffs span { font: 700 .72rem var(--ui, sans-serif); color: #fff; background: rgba(20, 18, 30, .72); border-radius: 9px; padding: 2px 8px; border-left: 4px solid var(--c, #fff); white-space: nowrap; }
 .swap { overflow: hidden; }
 .swap > span { position: relative; pointer-events: none; }
@@ -231,6 +241,7 @@ button.chip { cursor: pointer; }
 .dlg-name { color: #ffd98a; font-size: .9rem; min-height: 1.2em; }
 .dlg-text { min-height: 3.2em; white-space: pre-wrap; }
 .dlg-next { text-align: right; font-size: .7rem; opacity: .75; animation: blink 1s steps(2) infinite; }
+.dialog.auto .dlg-next { visibility: hidden; }     /* a boss's line in a fight: goes on by itself */
 @keyframes blink { 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .dlg-next { animation: none; } }
 .atk span, .atk small { display: block; line-height: 1.15; }
@@ -384,6 +395,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div><div class="brage" id="boss-rage"></div></div>
   <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-ammo"></small></button>
   <div class="buffs" id="buffs" hidden></div>
+  <div class="revive" id="revive" hidden><div class="rv-t" id="rv-t"></div><div class="rv-bar"><div id="rv-fill"></div></div></div>
   <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（押すと次の秘宝へ。Qキーでも可）">秘宝：なし</button>
   <div class="dialog" id="dialog" hidden role="dialog" aria-live="polite">
     <div class="dlg-name" id="dlg-name"></div>
@@ -404,7 +416,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 // The game's code lives in js/*.js, one file per topic (see README「プログラムの構成」).
-const VERSION = '2026-12-06a';         // bump on every release; host and guests must match (also refreshes the js files)
+const VERSION = '2026-12-06b';         // bump on every release; host and guests must match (also refreshes the js files)
 const FILES = ['core', 'sound', 'data', 'story-data', 'story2-data', 'world', 'lobby', 'wait', 'net', 'combat', 'enemies', 'pvp', 'story', 'coop', 'input', 'render', 'main'];   // load order matters
 for (const f of FILES) document.write('<script src="js/' + f + '.js?v=' + VERSION + '"><\/script>');
 </script>

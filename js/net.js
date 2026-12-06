@@ -25,7 +25,8 @@ function dropPeer(id, why) {
   if (rec.pid && roomStarted && st) gone.set(rec.pid, { slot: rec.slot, c: st.c, nm: st.nm, sc: st.sc || (o && o.sc), x: o ? o.x : 0, y: o ? o.y : 0, at: performance.now(),
     st: { life: st.life, lm: st.lm, ko: st.ko, down: st.down, downUntil: st.downUntil, prel: new Set(st.prel || []), relic: st.relic } });
   others.delete(id); stats.delete(rec.slot);
-  if (screen === 'play') toast('P' + rec.slot + (why === 'timeout' ? 'との通信が途切れました' : 'が部屋から出ました') + (rec.pid && roomStarted ? '（5分以内に入り直せば、続きから遊べます）' : ''));
+  if (screen === 'play') toast(why === 'char' ? 'P' + rec.slot + 'がキャラを選び直しています（待機部屋からもどってきます）' :
+    'P' + rec.slot + (why === 'timeout' ? 'との通信が途切れました' : 'が部屋から出ました') + (rec.pid && roomStarted ? '（5分以内に入り直せば、続きから遊べます）' : ''));
   renderList(); sendRoom();
 }
 // あいている番号（入り直した人には前の番号。ほかの人は、入り直しを待っている番号をなるべく使わない）
@@ -95,7 +96,7 @@ function onHostConnection(conn) {
     if (d.t === 'info') { if (mode === 'story') shareInfo(String(d.k || '')); return; }   // someone heard where a hidden way is
     if (d.t === 'relic') { const st = stats.get(rec.slot); if (st) st.relic = RELICS[d.r] && hasRelic(st, d.r) ? String(d.r) : ''; return; }
     if (d.t === 'ping') { rec.last = performance.now(); return; }   // waiting room: still here
-    if (d.t === 'bye') { dropPeer(conn.peer, 'left'); return; }   // the guest left on purpose
+    if (d.t === 'bye') { dropPeer(conn.peer, d.cc ? 'char' : 'left'); return; }   // the guest left on purpose (cc: to change character, back soon)
     if (d.t === 'ready') { if (!roomStarted) { rec.ready = !!d.r; rec.last = performance.now(); sendRoom(); } return; }   // waiting room: 準備OK
     if (d.t === 'wname') {                      // waiting room: a new name
       if (roomStarted) return;
@@ -143,11 +144,18 @@ function myState() { return { slot: me.slot, c: me.c, nm: me.nm || '', x: Math.r
 // 親：ちがう場所にいる人は描かないので、一覧に出す分（ライフ・倒した数・武器・場所）と位置だけ
 function farOut(p) { return { slot: p.slot, c: p.c, nm: p.nm, x: Math.round(p.x), y: Math.round(p.y), dir: 'down', m: false, sc: p.sc, life: p.life, lm: p.lm, down: p.down, ko: p.ko, w: p.w }; }
 // 親：1人分のライフ・武器などを送る形に
-function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)), ...buffOut(st, now) } : {}; }
+function statOut(slot) { const st = stats.get(slot), now = performance.now(); return st ? { life: st.life, lm: st.lm || LIFE_MAX, down: st.down, inv: now < st.invUntil, ko: st.ko, w: st.weapon, sh: st.shoes ? 1 : 0, sd: st.shieldUntil > now ? 1 : 0, fs: Math.max(0, Math.round(st.fastUntil - now)), du: downLeft(st, now), ...buffOut(st, now) } : {}; }
+// ダウン中：復活までの残り（ミリ秒）。時間が決まっていない（協力：階をクリアしたら）ときは -1、ダウンしていなければ 0
+function downLeft(st, now) { return !st.down ? 0 : isFinite(st.downUntil) ? Math.max(1, Math.round(st.downUntil - now)) : -1; }
 // 対戦のアイテムの残り（ミリ秒。0 も送る：受け取る側は Object.assign で上書きするので）
 function buffOut(st, now) { const o = {}; for (const k in PVP_BUFFS) { const B = PVP_BUFFS[k]; if (B.b) o[B.b] = Math.max(0, Math.round((st[B.k] || 0) - now)); } return o; }
 // 自分：残りミリ秒 → いつまで（me.bu）
-function takeBuffs(p) { const now = performance.now(); me.bu = {}; for (const b of BUFF_KEYS) me.bu[b] = now + (p[b] | 0); }
+function takeBuffs(p) {
+  const now = performance.now(); me.bu = {}; for (const b of BUFF_KEYS) me.bu[b] = now + (p[b] | 0);
+  const du = p.du | 0;                         // ...and when you get up again (the gauge while you are down)
+  me.revAt = du > 0 ? now + du : du < 0 ? Infinity : 0;
+  me.revTotal = !p.down ? 0 : du > 0 ? Math.max(me.revTotal || 0, du) : me.revTotal || 0;
+}
 // story: news only goes to players in the same place as the action (SC)
 function broadcast(msg, exceptPeer) {
   const local = mode === 'story' && msg.t !== 'all';
