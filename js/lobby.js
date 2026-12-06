@@ -313,9 +313,10 @@ function fitPlay() {
   else Object.assign(s, { top: Math.round(vv.offsetTop) + 'px', left: Math.round(vv.offsetLeft) + 'px', width: Math.round(vv.width) + 'px', height: Math.round(vv.height) + 'px', right: 'auto', bottom: 'auto' });
   if (screen === 'play') resize();
 }
-// (the browser sends many of these while its bars move or it goes full screen: once a frame is enough)
-let fitQueued = false;
-const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitPlay(); }); };
+// (the browser sends many of these while its bars move or it goes full screen: follow only once it has settled, 0.2 s with no change.
+//  The sizes in between are not drawn: no jumping about while full screen opens or a bar slides)
+let fitTimer = 0;
+const fitSoon = () => { clearTimeout(fitTimer); fitTimer = setTimeout(fitPlay, 200); };
 if (window.visualViewport) { visualViewport.addEventListener('resize', fitSoon); visualViewport.addEventListener('scroll', fitSoon); }
 addEventListener('orientationchange', () => setTimeout(fitPlay, 300));
 // 部屋を出る（ゲーム中の「退出」・待機部屋の「部屋を出る」）。親が出ると部屋が終わるので、仲間がいるときは4秒以内にもう一度押したときだけ

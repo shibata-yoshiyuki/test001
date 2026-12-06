@@ -56,20 +56,41 @@ try { const v = +localStorage.getItem('view'); if (v >= 0 && v < VIEWS.length &&
 // 画面の大きさと見え方（ちかい/ふつう/ひろい）から、描く大きさを決める
 // 拡大率（1ドットを何画素で描くか）は、決めたらなるべく変えない（2026-12-06e）。スマホのアドレスバーが出たり消えたり、
 // 全画面になったりして高さが少し変わるたびに決め直すと、2倍⇔3倍のように跳ねてマップの大きさがカクカク変わるため。
-// 決め直すのは：はじめて・縦横が変わった・「見え方」を変えた・短い辺が25%より大きく変わったときだけ。ほかは見える範囲だけ変わる
+// ゲーム中に決め直すのは、縦横が変わったときだけ（2026-12-06f：大きく変わったら決め直す、もやめた。Android の横向きでは
+// アドレスバー・お知らせ欄のある・なしで25%前後変わり、全画面になったときなどに拡大率が変わっていたため）。ほかは見える範囲だけ変わる
 // （「見え方」は、決めた基準から1段ずつずらすだけ。基準は決め直さない）
-let zoomAt = null;   // { base, side, tall, scale }: the zoom chosen for this size, and the one in use (with 見え方)
+// （縦・横それぞれ最初に決めた基準を覚えていて、向きをもどしたらそれを使う）
+let zoomAt = null;   // { base, tall, scale, bases: { tall, wide } }: the zoom chosen at the start (or when the phone was turned), and the one in use (with 見え方)
 function resize() {
-  const r = cv.getBoundingClientRect();
+  const r = $('play').getBoundingClientRect();   // (the play area: the canvas itself keeps its size until this runs)
   if (!r.width || !r.height) return;
   const dpr = window.devicePixelRatio || 1, side = Math.min(r.width, r.height), tall = r.height > r.width;
-  if (!zoomAt || zoomAt.tall !== tall || Math.abs(side - zoomAt.side) > zoomAt.side * .25)
-    zoomAt = { base: Math.max(2, Math.round(side * dpr / VIEWS[1].px)), side, tall };
-  zoomAt.scale = Math.max(1, zoomAt.base + 1 - viewIdx);   // whole-number scaling keeps the pixels crisp; the three levels are one step apart
-  const w = Math.ceil(r.width * dpr / zoomAt.scale), h = Math.ceil(r.height * dpr / zoomAt.scale);
+  let why = '';
+  if (!zoomAt || zoomAt.tall !== tall) {
+    why = zoomAt ? '縦横' : 'はじめ';
+    const bases = zoomAt ? zoomAt.bases : {}, k = tall ? 'tall' : 'wide';
+    if (!bases[k]) bases[k] = Math.max(2, Math.round(side * dpr / VIEWS[1].px));
+    zoomAt = { base: bases[k], tall, bases, scale: zoomAt && zoomAt.scale };
+  }
+  const sc = Math.max(1, zoomAt.base + 1 - viewIdx);   // whole-number scaling keeps the pixels crisp; the three levels are one step apart
+  if (zoomAt.scale && sc !== zoomAt.scale && !why) why = '見え方';
+  zoomAt.scale = sc;
+  const w = Math.ceil(r.width * dpr / sc), h = Math.ceil(r.height * dpr / sc);
   if (w === VW && h === VH && cv.width === w && cv.height === h) return;   // (nothing changed: do not clear the canvas)
   VW = w; VH = h; cv.width = VW; cv.height = VH;
+  // the picture's size on the page, in CSS px (whole canvas pixels): between a change and this, the picture is not stretched
+  cv.style.width = (VW * sc / dpr) + 'px'; cv.style.height = (VH * sc / dpr) + 'px';
   ctx.imageSmoothingEnabled = false;
+  sizeLog((why ? '拡大率' + sc + '倍（' + why + '）' : '見える範囲') + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+}
+// デバッグ用ページの「画面の大きさの記録を出す」：大きさが変わるたびに、いつ・どれだけ・なぜを画面の上に出す（実機で原因を見るため）
+const sizeLogs = [];
+function sizeLog(t) {
+  if (!DEBUG.sizeLog && !debugOpts().sizeLog) return;
+  const vv = window.visualViewport, s = (performance.now() / 1000).toFixed(1) + '秒 ' + t + '（窓 ' + innerWidth + '×' + innerHeight +
+    (vv ? '・見える所 ' + Math.round(vv.width) + '×' + Math.round(vv.height) : '') + (document.fullscreenElement ? '・全画面' : '') + '）';
+  sizeLogs.push(s); if (sizeLogs.length > 6) sizeLogs.shift();
+  const el = $('size-log'); el.hidden = false; el.textContent = sizeLogs.join('\n');
 }
 addEventListener('resize', () => { if (screen === 'play') fitSoon(); });   // (lobby.js: fit the view to the visible part, then resize)
 $('zoom').textContent = '見え方：' + VIEWS[viewIdx].name;

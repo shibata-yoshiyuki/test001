@@ -113,6 +113,14 @@
       <a class="btn primary" href="./">この設定でゲームを開く</a>
     </div>
   </section>
+  <section class="card" id="screen-size">
+    <h2>画面の大きさ</h2>
+    <p class="note">スマホで「ゲーム中にマップの大きさが変わる」ときの原因さがし用です。オンにしてからゲームを開くと、遊ぶ画面の大きさが変わるたびに、画面のまん中に「いつ・どの大きさに・なぜ（拡大率が変わったか、見える範囲だけか）」が出ます（このタブの中だけ有効）。</p>
+    <div class="row"><label><input type="checkbox" id="z-log"> 画面の大きさの記録を出す</label></div>
+    <div class="btns">
+      <a class="btn primary" href="./">この設定でゲームを開く</a>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -175,21 +183,21 @@ function fillPlaces(keep) {
   if (keep) sel.value = keep;
 }
 function readDebug() { try { return JSON.parse(sessionStorage.getItem(KEY_DEBUG) || 'null') || {}; } catch (e) { return {}; } }
-function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopTower: $('c-tower').value, coopFloor: Math.max(1, Math.min(15, $('c-floor').value | 0)), coopRelics: $('c-relics').checked, pvpIsle: $('p-isle').value, pvpShape: $('p-shape').value })); }
+function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopTower: $('c-tower').value, coopFloor: Math.max(1, Math.min(15, $('c-floor').value | 0)), coopRelics: $('c-relics').checked, pvpIsle: $('p-isle').value, pvpShape: $('p-shape').value, sizeLog: $('z-log').checked })); }
 $('s-start').addEventListener('change', writeDebug);
 $('s-god').addEventListener('change', writeDebug);
 $('s-go').addEventListener('click', writeDebug);
-$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-tower').value = ''; $('c-floor').value = 1; $('c-relics').checked = false; $('p-isle').value = ''; $('p-shape').value = ''; flash('s-msg', '解除しました'); });
+$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-tower').value = ''; $('c-floor').value = 1; $('c-relics').checked = false; $('p-isle').value = ''; $('p-shape').value = ''; $('z-log').checked = false; flash('s-msg', '解除しました'); });
 // 協力：記録と始め方
 function showCoop() { $('c-best').value = Math.max(0, parseInt(localStorage.getItem(KEY_COOP), 10) || 0); }
 $('c-save').addEventListener('click', () => { const v = Math.max(0, Math.min(15, $('c-best').value | 0)); if (v) localStorage.setItem(KEY_COOP, String(v)); else localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を ' + v + ' 階にしました'); });
 $('c-clear').addEventListener('click', () => { localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を消しました'); });
-for (const id of ['c-tower', 'c-floor', 'c-relics', 'p-isle', 'p-shape']) $(id).addEventListener('change', writeDebug);
+for (const id of ['c-tower', 'c-floor', 'c-relics', 'p-isle', 'p-shape', 'z-log']) $(id).addEventListener('change', writeDebug);
 $('c-go').addEventListener('click', writeDebug);
 
 // 最初の表示
 fillNew(readNew()); showNew();
-{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-tower').value = D.coopTower || ''; $('c-floor').value = D.coopFloor || 1; $('c-relics').checked = !!D.coopRelics; $('p-isle').value = D.pvpIsle || ''; $('p-shape').value = D.pvpShape || ''; }
+{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-tower').value = D.coopTower || ''; $('c-floor').value = D.coopFloor || 1; $('c-relics').checked = !!D.coopRelics; $('p-isle').value = D.pvpIsle || ''; $('p-shape').value = D.pvpShape || ''; $('z-log').checked = !!D.sizeLog; }
 showCoop();
 addEventListener('storage', () => { fillNew(readNew()); showNew(); showCoop(); });   // changed by the game in another tab
 </script>
