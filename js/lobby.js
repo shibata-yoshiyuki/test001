@@ -251,7 +251,7 @@ function enterPlay() {
   renderList();
   show('play');
   document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; window.scrollTo(0, 0);
-  fsAuto = true; zoomAt = null; fitPlay();   // (a new game: choose the zoom again)
+  zoomAt = null; fitPlay();   // (a new game: choose the zoom again)
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg, over) {        // over: the host closed the room (no going back in)
@@ -284,6 +284,7 @@ document.addEventListener('visibilitychange', () => {
   if ((screen === 'play' || screen === 'wait') && peer && Date.now() - hiddenAt > 3000)
     toast(isHost ? '部屋の親が別の画面に切り替えると、全員の通信が止まります。親はこの画面を開いたままにしてください。' : '別の画面に切り替えている間、通信が止まっていました。');
 });
+// 全画面は「全画面」ボタンで切りかえるときだけ（自動ではしない。2026-12-07a）
 const fsBtn = $('fs');
 if (!document.documentElement.requestFullscreen) fsBtn.hidden = true;
 fsBtn.addEventListener('click', () => {
@@ -292,21 +293,21 @@ fsBtn.addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', () => {
   fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面';
-  if (!document.fullscreenElement) fsAuto = false;     // left full screen yourself: not again in this room
   setTimeout(fitSoon, 50);
 });
-// スマホを横にして遊ぶとき、最初のタップで全画面にする（Android の Chrome などで、アドレスバーに上や下が隠れないように。2026-12-06b）
-// 1つの部屋で1回だけ。自分で全画面をやめたら、その部屋ではもうしない。iPhone の Safari は全画面がないので何もしない
-let fsAuto = true;
-$('play').addEventListener('pointerup', e => {
-  if (!fsAuto || e.pointerType === 'mouse' || !document.documentElement.requestFullscreen || document.fullscreenElement) return;
-  if (innerWidth <= innerHeight || screen !== 'play') return;
-  fsAuto = false;
-  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-}, true);
 // 遊ぶ画面を「いま見えている所」（visualViewport）にぴったり合わせる。ブラウザのバーが出たり消えたりしても、上と下の表示が切れない
+// iPad の Safari は「拡大させない」の設定を無視する。2本指の拡大は core.js で止めているが、それでも拡大されてしまったら元の大きさに戻す（2026-12-07a）
+let unzoomAt = -1e9;
+function unzoom() {
+  const m = document.querySelector('meta[name=viewport]'); if (!m) return;
+  const c = m.content; m.content = c.replace(/maximum-scale=[\d.]+/, 'maximum-scale=1.01');   // (changing it makes Safari go back to 1)
+  setTimeout(() => { m.content = c; }, 50);
+}
 function fitPlay() {
   const vv = window.visualViewport, s = $('play').style;
+  if (vv && screen === 'play' && vv.scale > 1.01 && performance.now() - unzoomAt > 1000) {   // (at most once a second; if it stays, still fit what is seen)
+    unzoomAt = performance.now(); sizeLog('拡大を戻す'); unzoom(); setTimeout(fitSoon, 100);
+  }
   const reset = () => { s.top = s.left = s.width = s.height = s.right = s.bottom = ''; };
   if (!vv || screen !== 'play') reset();
   else if (Math.abs(vv.height - innerHeight) < 2 && Math.abs(vv.width - innerWidth) < 2 && !vv.offsetTop && !vv.offsetLeft) reset();   // the same as the window

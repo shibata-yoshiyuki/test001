@@ -88,7 +88,7 @@ const sizeLogs = [];
 function sizeLog(t) {
   if (!DEBUG.sizeLog && !debugOpts().sizeLog) return;
   const vv = window.visualViewport, s = (performance.now() / 1000).toFixed(1) + '秒 ' + t + '（窓 ' + innerWidth + '×' + innerHeight +
-    (vv ? '・見える所 ' + Math.round(vv.width) + '×' + Math.round(vv.height) : '') + (document.fullscreenElement ? '・全画面' : '') + '）';
+    (vv ? '・見える所 ' + Math.round(vv.width) + '×' + Math.round(vv.height) + (vv.scale > 1.01 ? '・拡大 ×' + vv.scale.toFixed(2) : '') : '') + (document.fullscreenElement ? '・全画面' : '') + '）';
   sizeLogs.push(s); if (sizeLogs.length > 6) sizeLogs.shift();
   const el = $('size-log'); el.hidden = false; el.textContent = sizeLogs.join('\n');
 }
