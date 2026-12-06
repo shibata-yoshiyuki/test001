@@ -251,7 +251,7 @@ function enterPlay() {
   renderList();
   show('play');
   document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; window.scrollTo(0, 0);
-  fsAuto = true; fitPlay();
+  fsAuto = true; zoomAt = null; fitPlay();   // (a new game: choose the zoom again)
 }
 // 部屋を出る（ロビーに戻る）
 function endRoom(msg, over) {        // over: the host closed the room (no going back in)
@@ -293,7 +293,7 @@ fsBtn.addEventListener('click', () => {
 document.addEventListener('fullscreenchange', () => {
   fsBtn.textContent = document.fullscreenElement ? '全画面を解除' : '全画面';
   if (!document.fullscreenElement) fsAuto = false;     // left full screen yourself: not again in this room
-  setTimeout(fitPlay, 50);
+  setTimeout(fitSoon, 50);
 });
 // スマホを横にして遊ぶとき、最初のタップで全画面にする（Android の Chrome などで、アドレスバーに上や下が隠れないように。2026-12-06b）
 // 1つの部屋で1回だけ。自分で全画面をやめたら、その部屋ではもうしない。iPhone の Safari は全画面がないので何もしない
@@ -313,7 +313,10 @@ function fitPlay() {
   else Object.assign(s, { top: Math.round(vv.offsetTop) + 'px', left: Math.round(vv.offsetLeft) + 'px', width: Math.round(vv.width) + 'px', height: Math.round(vv.height) + 'px', right: 'auto', bottom: 'auto' });
   if (screen === 'play') resize();
 }
-if (window.visualViewport) { visualViewport.addEventListener('resize', fitPlay); visualViewport.addEventListener('scroll', fitPlay); }
+// (the browser sends many of these while its bars move or it goes full screen: once a frame is enough)
+let fitQueued = false;
+const fitSoon = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitPlay(); }); };
+if (window.visualViewport) { visualViewport.addEventListener('resize', fitSoon); visualViewport.addEventListener('scroll', fitSoon); }
 addEventListener('orientationchange', () => setTimeout(fitPlay, 300));
 // 部屋を出る（ゲーム中の「退出」・待機部屋の「部屋を出る」）。親が出ると部屋が終わるので、仲間がいるときは4秒以内にもう一度押したときだけ
 const LEAVE_WARN = '親が抜けると部屋が終わり、仲間は全員ロビーにもどります。';
