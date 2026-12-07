@@ -10,7 +10,7 @@ CHROME = _os.environ.get('CHROME', '/usr/bin/google-chrome')
 
 # t78: from playing the story with 3 people (2026-12-06)
 #  - talk goes on only when tapped (a boss's line in a fight still goes by itself)
-#  - story: a downed player gets up after 10 seconds in a place with waves; the gauge shows the seconds; co-op says "clear the floor"
+#  - story: a downed player gets up after 10 seconds in a place with waves; the gauge shows the seconds; co-op says "beat the small fry / mid-boss / boss"
 #  - a guest's 退出 goes to the waiting room: choose another character, 入室（続きから） = back with the same number and knock-outs; ロビーへ = out
 #  - arrows at the edge of the screen for friends off the screen (story / co-op)
 #  - the play view follows the visible part of the window (visualViewport); first tap in landscape on a phone: full screen
@@ -100,7 +100,7 @@ async def main():
         print('errors', errs)
         check(not errs, 'the pages ran cleanly')
         await ctx.close()
-        # --- co-op: the gauge says "clear the floor" ---
+        # --- co-op: the gauge says "beat the small fry / mid-boss / boss" (2026-12-07b) ---
         errs2 = []; ctx = await b.new_context(viewport={'width': 900, 'height': 560})
         A = await mk(ctx, errs2, 'A'); B = await mk(ctx, errs2, 'B')
         await A.evaluate("pickChar(0); $('create-coop').click()"); await asyncio.sleep(1.4)
@@ -109,7 +109,7 @@ async def main():
         await A.evaluate("$('wait-start').click()"); await asyncio.sleep(.2); await A.evaluate("$('wait-start').click()"); await asyncio.sleep(2.5)
         await A.evaluate("DEBUG.god = true; const st = stats.get(2); st.invUntil = 0; damagePlayer(2, 0, 1, 0, '', performance.now(), false, 99); 0"); await asyncio.sleep(1)
         t = await B.evaluate("$('rv-t').textContent"); print('co-op', t)
-        check('この階をクリア' in t and await B.evaluate("$('revive').classList.contains('wait')"), 'co-op: up again when the floor is cleared (no bar)')
+        check('雑魚の群れ・中ボス・ボスを倒すと復活' in t and await B.evaluate("$('revive').classList.contains('wait')"), 'co-op: up again when a stage of the island is beaten (no bar)')
         # co-op: no arrows for friends off the screen (story only)
         calls = await B.evaluate("(() => { let n = 0; const f = drawMateArrows; drawMateArrows = (...a) => { n++; return f(...a); }; return new Promise(r => setTimeout(() => { drawMateArrows = f; r(n); }, 600)); })()")
         check(calls == 0, 'co-op: no arrows to friends')

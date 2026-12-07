@@ -6,7 +6,7 @@
 
 // 部屋を作ったら（入ったら）まず待機部屋。親が「入室」を押すと全員のゲームが始まる。始まったあとに入った人は待機部屋を通らずにゲームへ
 let roomStarted = false, waitPs = [];
-const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（塔・迷宮チャレンジ）' : '対戦（先に' + (screen === 'wait' || !roomStarted ? pvpGoal(Math.max(1, waitPs.length)) : PVP_WIN) + '回倒したら勝ち。人数で変わります）　マップ：？？？（始まるとわかる）';
+const MODE_LABEL = () => mode === 'story' ? 'ストーリー（四つの秘宝）' : mode === 'coop' ? '協力（島めぐり：4つの島と魔王の島）' : '対戦（先に' + (screen === 'wait' || !roomStarted ? pvpGoal(Math.max(1, waitPs.length)) : PVP_WIN) + '回倒したら勝ち。人数で変わります）　マップ：？？？（始まるとわかる）';
 // 親：待機部屋にいる人の一覧 [P番号, キャラ, ニックネーム, 準備OK（1/0。親はいつも1）]
 function waitRoster() { return [[me.slot, me.c, me.nm || '', 1], ...[...conns.values()].map(r => { const st = stats.get(r.slot) || {}; return [r.slot, st.c | 0, st.nm || '', r.ready ? 1 : 0]; })].sort((a, b) => a[0] - b[0]); }
 // まだ「準備OK」を押していない子（P番号）
@@ -110,9 +110,10 @@ function startGame() {
   const now = performance.now();
   if (mode === 'pvp') pvpStartIsle();   // battle: the island's size by the number of players now (pvp.js)
   resetGame();
+  if (mode === 'coop') coopStart(now);   // co-op: the 1st island (coop.js)
   for (const rec of conns.values()) {   // (the 15-second timeout starts counting from now)
     rec.last = now;
-    if (rec.conn.open) rec.conn.send(mode === 'pvp' && rec.sp ? { t: 'start', isl: isleNow(), x: rec.sp.x, y: rec.sp.y } : { t: 'start' });
+    if (rec.conn.open) rec.conn.send(mode !== 'story' && rec.sp ? { t: 'start', isl: isleNow(), x: rec.sp.x, y: rec.sp.y } : { t: 'start' });
   }
   enterPlay();
   applyDebug(mode);

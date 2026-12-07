@@ -91,7 +91,7 @@ async def main():
         await A.evaluate("endRoom('')"); await asyncio.sleep(.3)
         await A.evaluate("$('create-coop').click()"); await asyncio.sleep(1.5); await A.evaluate("$('wait-start').click()"); await asyncio.sleep(1)
         print('coop', await A.evaluate("[curScene, MAP_W, MAP_H]"))
-        check(await A.evaluate("curScene") in ('skyT', 'underT'), 'co-op still in the tower / labyrinth')
+        check(await A.evaluate("curScene") == 'island', 'co-op still on its island')
         print('errors', errs[:6], len(errs)); print('ferr', ferr); await b.close()
     srv.kill()
 asyncio.run(main())

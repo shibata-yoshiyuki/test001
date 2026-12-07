@@ -7,7 +7,7 @@
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
 // 風の山道の風：7秒ごとに向きが変わる（最初の1.5秒はおさまっていて、次の向きを矢印で予告）。時計から決めるので全員同じ
 function windNow() {
-  const S = SCENES[curScene]; if (mode === 'coop' || !S || !S.wind) return null;   // (story: 風の山道 / battle: 嵐の高原)
+  const S = SCENES[curScene]; if (!S || !S.wind) return null;   // (story: 風の山道 / battle and co-op: 嵐の高原)
   const t = Date.now(), k = Math.floor(t / 7000), ph = (t % 7000) / 1000, dirs = [[1, 0], [0, -1], [-1, 0], [0, 1], [1, 0], [-1, 0]];
   const d = dirs[(Math.imul(k, 2654435761) >>> 0) % dirs.length];
   return { dx: d[0], dy: d[1], on: ph >= 1.5 };
@@ -584,7 +584,7 @@ function frame(now) {
       if (rv.hidden === on) rv.hidden = !on;
       if (on) {
         const wait = !isFinite(me.revAt), left = wait ? 0 : Math.max(0, me.revAt - now);
-        const txt = wait ? (mode === 'coop' ? 'ダウン中……仲間がこの階をクリアすると復活' : 'ダウン中……仲間が敵を倒すと復活') : '復活まで ' + Math.ceil(left / 1000) + '秒';
+        const txt = wait ? (mode === 'coop' ? 'ダウン中……仲間が雑魚の群れ・中ボス・ボスを倒すと復活' : 'ダウン中……仲間が敵を倒すと復活') : '復活まで ' + Math.ceil(left / 1000) + '秒';
         if ($('rv-t').textContent !== txt) $('rv-t').textContent = txt;
         rv.classList.toggle('wait', wait);
         if (!wait) $('rv-fill').style.width = (100 * (1 - left / Math.max(left, me.revTotal || left || 1))).toFixed(1) + '%';
@@ -845,6 +845,7 @@ function frame(now) {
       ctx.globalAlpha = .5; ctx.fillStyle = '#b48cff'; ctx.beginPath(); ctx.ellipse(PORTAL.x, PORTAL.y, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } });
+    if (mode === 'coop' && coopStairs) drawables.push({ y: coopStairs.y - 10, draw: () => drawStairs({ x: coopStairs.x, y: coopStairs.y + 6, look: 'down' }, now) });   // co-op: the stairs to the next island (the same as the story's)
     for (const pk of pickups.values()) if (!pk.sc || pk.sc === curScene) drawables.push({ y: pk.y, draw: () => drawPickup(pk, now) });
     for (const H of HOUSES) { const im = HOUSE_SPRITES[H.v]; drawables.push({ y: H.y, draw: () => ctx.drawImage(im, Math.round(H.x - 24), H.y - 45) }); }
     for (const s of SWITCHES) drawables.push({ y: s.y, draw: () => drawSwitch(s, now) });
@@ -931,7 +932,7 @@ function frame(now) {
       ctx.restore();
     } });
     drawables.sort((a, b) => a.y - b.y).forEach(d => d.draw());
-    if (mode !== 'coop' && SCENES[curScene].dark) drawDark(mode === 'pvp' ? list.filter(p => p.slot === me.slot) : list, now);   // battle (雷の遺跡): only around you, so you can hide
+    if (SCENES[curScene].dark) drawDark(mode === 'pvp' ? list.filter(p => p.slot === me.slot) : list, now);   // battle (雷の遺跡): only around you, so you can hide
     for (const b of bossFx) {                       // the ruins' floor: yellow lines, then lightning
       if (b.k === 'tmark') { const q = (now - b.t) / 1100; ctx.fillStyle = 'rgba(255, 225, 74, ' + (.2 + .4 * q + .2 * ((now / 80 | 0) % 2)).toFixed(2) + ')'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); }
       else if (b.k === 'zap') { const p = (now - b.t) / 450; ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#fff6b0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x - 3, b.y - 26); ctx.lineTo(b.x + 3, b.y - 14); ctx.lineTo(b.x - 2, b.y - 10); ctx.lineTo(b.x + 2, b.y + 2); ctx.stroke(); ctx.fillStyle = 'rgba(255, 225, 74, .5)'; ctx.fillRect(b.x - 7, b.y - 7, 14, 14); ctx.restore(); }

@@ -48,7 +48,7 @@ async def main():
         print('payload bytes', await A.evaluate("(()=>{ let n=0; const r=[...conns.values()][0]; const o=r.conn.send; let sz=0; r.conn.send=d=>{ sz=JSON.stringify(d).length; o.call(r.conn,d); }; return new Promise(res=>setTimeout(()=>{ r.conn.send=o; res(sz); }, 300)); })()"))
         if mode == 'coop':
             await asyncio.sleep(6)
-            print("coop", await A.evaluate("[coopSc, areaOf(coopSc).phase, areaOf(coopSc).floor, enemies.size]"))
+            print("coop", await A.evaluate("[isleKind, areaOf('island').phase, areaOf('island').stage, enemies.size]"))
         await A.bring_to_front(); await asyncio.sleep(.5)
         await A.screenshot(path=f'{OUT}/t60_{mode}_host.png')
         await G[4].bring_to_front(); await asyncio.sleep(.5)

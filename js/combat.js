@@ -309,19 +309,14 @@ function hitEnemy(e, by, dmg, shotId, keep, ch) {
     enemies.delete(e.id); if (st && mode !== 'pvp') st.ko++;   // (a battle counts players knocked out)
     onEnemyDown(e);
     if (mode === 'coop' && (e.boss || T.mid)) coopDropRelics(e);   // co-op: bosses (and sometimes bigger monsters) drop treasures
-    if (T.mid && mode === 'pvp') {        // battle: a bigger monster drops a treasure
-      const k = pvpDropRelic(e.x, e.y);
-      toast(slotName(by) + 'が' + T.name + 'を倒した！ ' + RELICS[k].name + 'が落ちた');
-    }
-    else if (e.boss && mode === 'story') { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x, e.y); }
+    if (e.boss && mode === 'story') { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x, e.y); }
     else if (e.boss) { toast(slotName(by) + 'が' + (BOSS_NAMES[e.type] || 'ボス') + 'を倒した！'); dropItem('food', e.x - 12, e.y); dropItem('drink', e.x + 12, e.y); }
     else if (mode === 'story') {                  // story: small enemies sometimes drop a cake or a melon soda
       const r = Math.random();
       if (r < 0.08) dropItem('food', e.x, e.y); else if (r < 0.14) dropItem('drink', e.x, e.y);
-    } else {
-      const r = Math.random(), f = mode === 'pvp' ? .25 : .08, dr = mode === 'pvp' ? .45 : .20;   // battle: small fry drop more
-      if (r < f) dropItem('food', e.x, e.y);
-      else if (r < dr) dropItem('drink', e.x, e.y);
+    } else {                                      // co-op (a battle has no monsters)
+      const r = Math.random();
+      if (r < 0.08) dropItem('food', e.x, e.y); else if (r < 0.20) dropItem('drink', e.x, e.y);
     }
   }
   const msg = { t: 'ehit', id: shotId || '', keep: !!keep, eid: e.id, hp: e.hp, x: e.x, y: e.y - eDims(e).hh * .6 };
@@ -516,7 +511,7 @@ function onHit(d) {
     if (d.life <= 0) { me.down = true; {
       // what happens next: only say it when it will really happen (alone = everyone is down = the party is wiped out)
       const mates = [...others.values()].some(o => !o.down && (mode !== 'story' || o.sc === curScene));
-      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? 'その階をクリアすると起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '8秒後に仲間の近くで復活します' : '10秒後（ウェーブを倒せばすぐ）に復活します';
+      const next = mode === 'pvp' ? '3秒後に復活します' : !mates ? '' : mode === 'coop' ? '仲間が雑魚の群れ・中ボス・ボスを倒すと起き上がります' : mode === 'story' && AREA_KIND[curScene] ? '8秒後に仲間の近くで復活します' : '10秒後（ウェーブを倒せばすぐ）に復活します';
       toast((d.by ? slotName(d.by) : '敵') + 'にやられた！' + (next ? ' ' + next : ''));
     } }
   } else if (victim) {

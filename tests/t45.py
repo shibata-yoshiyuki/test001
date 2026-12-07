@@ -72,7 +72,7 @@ async def main():
                 await asyncio.sleep(5)
                 ra = await A.evaluate(CHECK); rb = await B.evaluate(CHECK)
                 if ra[1] or rb[1]: print(' ', m, ra, rb)
-            print(m, await A.evaluate("[mode, mode==='coop' ? coopSc + ' ' + areaOf(coopSc).floor + 'F ' + areaOf(coopSc).phase : game.phase, enemies.size, mode==='coop' ? window.__cc || 0 : 0]"), await B.evaluate("[screen, me.ko]"), 'ferr', await A.evaluate("window.__ferr||[]"), await B.evaluate("window.__ferr||[]"))
+            print(m, await A.evaluate("[mode, mode==='coop' ? isleKind + ' ' + areaOf('island').stage + '/5 ' + areaOf('island').phase : game.phase, enemies.size, mode==='coop' ? window.__cc || 0 : 0]"), await B.evaluate("[screen, me.ko]"), 'ferr', await A.evaluate("window.__ferr||[]"), await B.evaluate("window.__ferr||[]"))
         print('errors', errs[:10], len(errs))
         await b.close()
     srv.terminate()

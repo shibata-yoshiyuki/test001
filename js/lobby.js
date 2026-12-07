@@ -92,8 +92,8 @@ function renderSaveInfo() {
   let v = null; try { v = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   const c = v ? v.cleared | 0 : 0;
   const line = document.createElement('span'); line.style.display = 'block';
-  const cb = coopBest(), cl = document.createElement('span'); cl.style.display = 'block';
-  cl.append('協力の記録：' + (cb >= COOP_TOP ? COOP_TOP + '階クリア！' : cb ? '最高 ' + cb + '階' : 'なし'));
+  const cr = coopRec(), cb = cr.best, cl = document.createElement('span'); cl.style.display = 'block';
+  cl.append('協力の記録：' + (cb >= COOP_TOP ? 'クリア！' + (cr.time ? '（最速 ' + mmss(cr.time) + '）' : '') : cb ? '最高 ' + cb + '/' + COOP_TOP + 'つ目の島' : 'なし'));
   if (cb) cl.append('　', eraseButton(() => { try { localStorage.removeItem(COOP_KEY); } catch (e) {} }));
   line.append('ストーリーの記録：' + (!v || (!c && !v.talked) ? 'なし' : c & 32 ? '魔王を倒した！' : c & 1 ? '序章クリア' + (relicCount(c) ? '・秘宝 ' + relicCount(c) + '/4' : '') : '冒険中') + '　');
   if (v) line.append(eraseButton(() => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} save = loadSave(); }));
@@ -138,9 +138,8 @@ function createRoom(tries, m) {
     mode = m;
     for (const k in AREAS) delete AREAS[k];
     roomInfo.clear(); if (m === 'story') for (const k of save.info) roomInfo.add(k);
-    if (m === 'coop') coopSc = coopPickTower();   // co-op: the tower or the labyrinth, at random (coop.js)
-    if (m === 'pvp') setIsle([...ISLE_SIZES[0], 'grass']);   // (made again for the number of players, at random, when the game starts)
-    loadScene(m === 'story' ? START_SC : m === 'coop' ? coopSc : 'island');
+    if (m !== 'story') setIsle([...ISLE_SIZES[0], 'grass']);   // (made again for the number of players, at random, when the game starts)
+    loadScene(m === 'story' ? START_SC : 'island');
     const sp = spawnPoint(1); me.x = sp.x; me.y = sp.y; me.dir = m === 'story' ? 'up' : 'down';   // story: looking at the king
     stats.get(1).sc = curScene;
     setupStat(stats.get(1), me.c, save.gear); stats.get(1).nm = me.nm || '';
@@ -194,8 +193,7 @@ function joinRoom() {
       if (d.t === 'welcome') {
         clearTimeout(giveUp); clearTimeout(slowMsg);
         peer = p; isHost = false; roomCode = code; hostConn = conn; me.slot = d.slot; mode = ['coop', 'story'].includes(d.mode) ? d.mode : 'pvp';
-        if (mode === 'coop' && TOWERS[d.sc]) coopSc = d.sc;
-        if (mode === 'pvp') setIsle(d.isl);   // (the battle island's size)
+        if (mode !== 'story') setIsle(d.isl);   // (the island of the battle / of co-op now)
         loadScene(d.sc || 'island');
         me.x = d.x; me.y = d.y; me.dir = mode === 'story' ? 'up' : 'down'; lastHostMsg = performance.now();
         setRelic(mode === 'story' ? ownedRelics()[0] || '' : '');
@@ -208,7 +206,7 @@ function joinRoom() {
       if (d.t === 'start') {
         lastHostMsg = performance.now();
         if (screen === 'wait') {
-          if (mode === 'pvp' && d.isl) { setIsle(d.isl); loadScene('island'); me.x = +d.x || me.x; me.y = +d.y || me.y; }   // battle: the island made for the number of players
+          if (mode !== 'story' && d.isl) { setIsle(d.isl); loadScene('island'); me.x = +d.x || me.x; me.y = +d.y || me.y; }   // battle: the island made for the number of players
           enterPlay(); toast('ゲームが始まりました！'); sfx('clear');
         }
         return;
@@ -230,6 +228,7 @@ function joinRoom() {
       else if (d.t === 'warp') onWarp(d);
       else if (d.t === 'info') onInfo(d);
       else if (d.t === 'tfloor') onTowerFloor(d);
+      else if (d.t === 'cstage') onCoopStage(d);
     });
     conn.on('close', () => { if (hostConn === conn) endRoom('親が部屋を閉じたため、部屋が終了しました。'); });
   });

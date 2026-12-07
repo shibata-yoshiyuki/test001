@@ -65,7 +65,7 @@ async def main():
         check(await B.evaluate("me.prel.size") == 6, 'co-op: the guest holds 6 treasures')
         await B.evaluate("$('leave').click(); 0"); await asyncio.sleep(1)
         check(await A.evaluate("[...gone.values()][0].st.prel.size") == 6, 'away: kept for coming back')
-        await A.evaluate("withMap(coopSc, () => coopRestart(coopSc, areaOf(coopSc), performance.now())); 0")
+        await A.evaluate("withMap('island', () => coopRestart(areaOf('island'), performance.now())); 0")
         g = await A.evaluate("(() => { const g = [...gone.values()][0]; return [g.st.prel.size, g.st.ko, g.st.relic]; })()"); print('kept after the wipe', g)
         check(g == [0, 0, ''], 'the wipe empties what was kept')
         await B.evaluate("$('wait-start').click(); 0"); await asyncio.sleep(2.5)

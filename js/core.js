@@ -56,7 +56,6 @@ let sparks = [];                   // hit effects
 let shotSeq = 0, atkHeld = false;
 const stats = new Map();           // host only: slot -> {life, invUntil, down, downUntil, ko}
 let mode = 'pvp';                  // 'pvp' | 'coop' | 'story'
-let coopSc = 'skyT';               // co-op: the tower of this room (天空の塔 skyT / 深淵の迷宮 underT, chosen at random)
 let bossFx = [];                  // quake rings / teleport puffs (everyone)
 let enemies = new Map();           // id -> {id, type, x, y, hp, maxHp, face, ...}  (host: authoritative, guest: interpolated copy)
 let enemySeq = 0;

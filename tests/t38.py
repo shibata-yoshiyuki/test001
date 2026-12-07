@@ -27,12 +27,10 @@ async def main():
         await Bp.evaluate(f"pickChar(4); $('code-in').value='{code}'; joinRoom()"); await asyncio.sleep(2)
         print('chip', await Bp.evaluate("$('mode-chip').textContent"), '| banner', await Bp.evaluate("$('banner').textContent"))
         await asyncio.sleep(6)
-        print('mobs host', await A.evaluate("[...enemies.values()].map(e=>e.type)"), 'guest', await Bp.evaluate("[...enemies.values()].map(e=>e.type)"))
-        # big monster now
-        await A.evaluate("pvp.nextBig = 0"); await asyncio.sleep(.5)
-        print('big', await A.evaluate("[...enemies.values()].filter(e=>ENEMY_TYPES[e.type].mid).map(e=>[e.type,e.hp,e.aggro])"), '| toastB', await Bp.evaluate("$('play-msg').textContent"))
-        # host kills it
-        await A.evaluate("withMap('island', () => { const e=[...enemies.values()].find(e=>ENEMY_TYPES[e.type].mid); hitEnemy(e, 1, 999, '', true, ''); })"); await asyncio.sleep(.5)
+        print('no monsters (2026-12-07b)', await A.evaluate("enemies.size"), await Bp.evaluate("enemies.size"))
+        # a treasure falls on the island by itself
+        await A.evaluate("pvp.nextRelic = 0; 0"); await asyncio.sleep(.6)
+        print('toastB', await Bp.evaluate("$('play-msg').textContent"))
         rel = await A.evaluate("[...pickups.values()].filter(p=>String(p.w).startsWith('relic_')).map(p=>[p.w, Math.round(p.x), Math.round(p.y)])")
         print('relic on ground', rel, 'guest sees', await Bp.evaluate("[...pickups.values()].filter(p=>String(p.w).startsWith('relic_')).length"), 'hostKo', await A.evaluate("stats.get(1).ko"))
         await Bp.screenshot(path=OUT+'/pvp1.png')

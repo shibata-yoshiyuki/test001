@@ -1,7 +1,6 @@
 // ================================================================================================
-// js/enemies.js — 敵・大きな魔物・ボスの動き、協力モードのウェーブ、対戦モード
-// enemy spawning and moving, the bigger monsters of a battle, each boss's attack pattern,
-// the co-op wave mode and the battle mode (small fry, treasures, the first to 5 knock-outs wins)
+// js/enemies.js — 敵・大きな魔物（中ボス）・ボスの動き
+// enemy spawning and moving, the bigger monsters (mid-bosses), each boss's attack pattern (the battle has no monsters)
 // (loaded 11/17: may use anything from the files loaded before it)
 // ================================================================================================
 // ---- 敵の出現と動き ----------------------------------------------
@@ -80,10 +79,9 @@ function onBossFx(d) {
   if (d.k === 'shieldbreak') toast('バリアを壊した！ 魔王が気絶している、いまだ！');
   if (d.k === 'blades' && d.id && SCENES[curScene]) lightBlades({ id: String(d.id), slot: d.slot | 0, x: d.x, y: d.y, sc: curScene });   // 光の羽
   if (d.k === 'combo') { const C = COMBOS[d.c]; if (C) comboFound(d.c); if (C) banner('合体技「' + C.name + '」！<small>' + C.text + (+d.m > 1 && !C.heal ? '（秘宝の力で威力' + (+d.m) + '倍）' : '') + '</small>', 2200); }
-  if (d.k === 'pvpbig') toast('大きな魔物（' + (d.c || '？') + '）があらわれた！ 倒すと秘宝を落とす');
 }
 
-// ---- 大きな魔物（対戦モードで秘宝を落とす。もとはストーリーの番人） ----------------------
+// ---- 大きな魔物（中ボス。ストーリーの番人・協力の中ボス） ----------------------
 // 大きな魔物の動き（近づいて、ときどき大技）
 function midStep(e, T, dt, now, tgt, best, ux, uy, ps) {
   e.stT = (e.stT || 0) - dt;

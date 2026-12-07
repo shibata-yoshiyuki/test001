@@ -1,6 +1,7 @@
 // ================================================================================================
 // js/pvp.js — 対戦モード：島でプレイヤー同士が戦う
-// the number of knock-outs to win, small fry and a bigger monster, treasures that drop when you are beaten, the winner
+// the number of knock-outs to win, items and treasures that fall on the island, treasures dropped when you are beaten, the winner
+// (no monsters since 2026-12-07b: only players fight)
 // (loaded 12/17: may use anything from the files loaded before it)
 // ================================================================================================
 
@@ -10,6 +11,7 @@
 // 親が 'start' と 'welcome' の isl＝[幅, 高さ, 種類, 種] で子に伝え、みんな同じ島を作る
 const ISLE_SIZES = [[84, 63], [96, 72], [108, 81]];
 const isleSizeFor = n => ISLE_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
+const COOP_SIZES_ = [[60, 45], [72, 54]];          // co-op's islands (coop.js COOP_SIZES; 84×63 is the same as the battle's)
 // 種類：仕掛けはストーリーのダンジョンのもの（vents＝足もとから炎、wind＝風で流される、dark＋panels＝暗い・雷の線、currents＝川の流れ）
 // 仕掛けのダメージは1で、やられてもだれの「倒した」にもならない（雑魚と同じ）。mobs＝出てくる雑魚
 const ISLE_KINDS = {
@@ -18,8 +20,12 @@ const ISLE_KINDS = {
   wind:  { name: '嵐の高原', msg: '強い風で体が流される（風向きは画面の矢印）', theme: 'mountain', fth: .62, pT: .1, pTl: .03, pR: .1, wind: true, mobs: [1, 1, 0, 2] },
   ruin:  { name: '雷の遺跡', msg: '暗くて近くしか見えない。床が黄色く光ったら電気が走る', theme: 'ruin', fth: .66, pT: .12, pTl: .03, pR: .05, dark: true, panels: true, mobs: [15, 15, 2, 3] },
   water: { name: '水の島', msg: '青い川の流れに乗ると流される', theme: 'water', fth: .64, pT: .2, pTl: .03, pR: .03, currents: true, mobs: [14, 14, 1, 2] },
+  // 協力だけの島（coop.js。2026-12-07b）
+  sky:   { name: '天空の島', msg: '雲の上の島。空の魔物が飛んでくる', theme: 'sky', fth: .66, pT: .06, pTl: .02, pR: .03, mobs: [19, 20, 21, 22], coop: true },
+  abyss: { name: '深淵の地', msg: '地の底。暗くて近くしか見えない', theme: 'undercity', fth: .66, pT: .05, pTl: .02, pR: .06, dark: true, mobs: [25, 26, 28, 29], coop: true },
+  maou:  { name: '魔王の島', msg: '魔王の待つ島。足もとが赤く光ったら炎が噴き出す', theme: 'demon', fth: .64, pT: .08, pTl: .015, pR: .05, vents: true, mobs: [11, 15, 14, 2, 3, 9], coop: true },
 };
-const ISLE_KEYS = Object.keys(ISLE_KINDS);
+const ISLE_KEYS = Object.keys(ISLE_KINDS).filter(k => !ISLE_KINDS[k].coop);   // the battle's 5 kinds
 // 形（world.js の shapeLand / islandBridges）。種類とは別に、これもランダム
 const ISLE_SHAPES = {
   big:  { name: '大きな島', msg: '' },
@@ -34,7 +40,7 @@ const isleName = () => ISLE_KINDS[isleKind].name + (isleShape === 'big' ? '' : '
 // 島を決める（spec＝[幅, 高さ, 種類, 種, 形]。おかしな値はふつうの島に）。変わったら true（MAPS.island を作り直す）
 function setIsle(spec) {
   const a = Array.isArray(spec) ? spec : [];
-  const size = ISLE_SIZES.find(([w, h]) => w === a[0] && h === a[1]) || ISLE_SIZES[0];
+  const size = [...ISLE_SIZES, ...COOP_SIZES_].find(([w, h]) => w === a[0] && h === a[1]) || ISLE_SIZES[0];   // (co-op's smaller islands too)
   const kind = ISLE_KINDS[a[2]] ? a[2] : 'grass', shape = ISLE_SHAPES[a[4]] ? a[4] : 'big', seed = Math.max(1, Math.min(2147483646, a[3] | 0 || 20261106));
   const S = SCENES.island;
   if (S.w === size[0] && S.h === size[1] && isleKind === kind && isleShape === shape && S.seed === seed) return false;
@@ -48,7 +54,7 @@ const isleNow = () => [SCENES.island.w, SCENES.island.h, isleKind, SCENES.island
 // 親：ゲームを始めるとき、人数で広さを、ランダムで種類と形を決めて島を作り直し、みんなを島のまん中に並べる（子の場所は 'start' で送る）
 function pvpStartIsle() {
   const [w, h] = isleSizeFor(conns.size + 1);
-  const D = debugOpts(), kind = ISLE_KINDS[D.pvpIsle] ? D.pvpIsle : pickOne(ISLE_KEYS), shape = ISLE_SHAPES[D.pvpShape] ? D.pvpShape : pickOne(SHAPE_KEYS);   // (debug.html may choose)
+  const D = debugOpts(), kind = ISLE_KEYS.includes(D.pvpIsle) ? D.pvpIsle : pickOne(ISLE_KEYS), shape = ISLE_SHAPES[D.pvpShape] ? D.pvpShape : pickOne(SHAPE_KEYS);   // (debug.html may choose)
   setIsle([w, h, kind, 1 + Math.floor(Math.random() * 2147483000), shape]); loadScene('island');
   const p = spawnPoint(me.slot); me.x = p.x; me.y = p.y;
   for (const rec of conns.values()) {
@@ -70,10 +76,10 @@ function pvpSetGoal(started) {
   if (started && PVP_WIN > before && !pvp.over) toastAll('人数がふえたので、勝ちは「先に' + PVP_WIN + '回倒した人」になりました');
 }
 function toastAll(text) { for (const [sl] of stats) sendNote(sl, text); }
-// small fry (by the kind of island: ISLE_KINDS mobs): drop cakes and melon sodas now and then
-const PVP_BIGS = [5, 6, 7, 8];           // a bigger monster (the story's mid-bosses): drops a treasure
+// 秘宝：島に時々落ちる（約25秒ごと。島にある秘宝は2個まで、持っている分と合わせて4種類まで）。やられた人の秘宝はその場に落ちる
 const PVP_RELICS = ['fire', 'wind', 'thunder', 'water'];
-let pvp = { nextMob: 0, nextBig: 0, over: false, endTimer: 0 };
+const PVP_RELIC_MS = 25000;
+let pvp = { nextRelic: 0, over: false, endTimer: 0 };
 // 島に時々出るアイテム（約12秒ごと、同時に3個まで）。数は出やすさ。鉄の靴は仕掛けのある島だけ、ランタンは雷の遺跡だけ、
 // ハートのかけらは持っていない人がいて、落ちていないときだけ
 const PVP_ITEM_POOL = { food: 24, drink: 20, amulet: 16, cloak: 12, iron: 12, hpiece: 8, power: 6, lantern: 14 };
@@ -90,28 +96,27 @@ function pickPvpItem() {
 }
 // 対戦：鉄の靴の間は仕掛け（炎・床の電気）が効かない
 const ironOn = (slot, now) => mode === 'pvp' && ((stats.get(slot) || {}).ironUntil || 0) > now;
-function pvpReset(now) { clearTimeout(pvp.endTimer); pvp = { nextMob: now + 2500, nextBig: now + 20000, over: false, endTimer: 0 }; }
-// 親：島に雑魚を出し続け、大きめの魔物は倒されて30秒たつとまた出る（最初は20秒後）
+function pvpReset(now) { clearTimeout(pvp.endTimer); pvp = { nextRelic: now + 15000, over: false, endTimer: 0 }; }   // (the first treasure after 15 s)
+// 親：島の仕掛けと、時々落ちる秘宝（敵は出ない。2026-12-07b）
 function stepPvp(now) {
   if (pvp.over) return;
   stepIsleTraps(now);
-  const list = [...enemies.values()].filter(e => e.sc === SC), n = Math.max(1, stats.size);
-  if (now >= pvp.nextMob) {
-    pvp.nextMob = now + 3000;
-    if (list.filter(e => !ENEMY_TYPES[e.type].mid).length < 3 + Math.round(partyN(n))) spawnEnemy(pickOne(ISLE_KINDS[isleKind].mobs), 1, false);
-  }
-  if (list.some(e => ENEMY_TYPES[e.type].mid)) pvp.nextBig = now + 30000;
-  else if (now >= pvp.nextBig) {
-    const e = spawnEnemy(pickOne(PVP_BIGS), 1 + .25 * (partyN(n) - 1), false); pvp.nextBig = now + 30000;
-    sendBossFx('pvpbig', e.x, e.y, { c: ENEMY_TYPES[e.type].name });
+  if (now >= pvp.nextRelic) {
+    pvp.nextRelic = now + PVP_RELIC_MS;
+    const lying = [...pickups.values()].filter(pk => String(pk.w).startsWith('relic_')).length;
+    if (lying < 2 && freeRelics().length) { const p = randomLandSpot(), k = pvpDropRelic(p.x, p.y); toastAll(RELICS[k].name + 'が島のどこかに落ちた！ 拾うとため攻撃が使える'); }
   }
 }
-// 親：大きめの魔物が倒れたら秘宝を1つ落とす（だれも持っていない・落ちていないものから）
-function pvpDropRelic(x, y) {
+// だれも持っていない・落ちていない秘宝
+function freeRelics() {
   const taken = new Set();
   for (const st of stats.values()) for (const k of (st.prel || [])) taken.add(k);
   for (const pk of pickups.values()) if (String(pk.w).startsWith('relic_')) taken.add(pk.w.slice(6));
-  const free = PVP_RELICS.filter(k => !taken.has(k)), k = pickOne(free.length ? free : PVP_RELICS);
+  return PVP_RELICS.filter(k => !taken.has(k));
+}
+// 親：秘宝を1つ落とす（だれも持っていない・落ちていないものから）
+function pvpDropRelic(x, y) {
+  const free = freeRelics(), k = pickOne(free.length ? free : PVP_RELICS);
   dropAt('relic_' + k, x, y);
   return k;
 }

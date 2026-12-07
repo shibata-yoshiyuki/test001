@@ -78,22 +78,22 @@
     <p class="msg" id="s-msg"></p>
   </section>
 
-  <!-- ===== 協力（塔・迷宮チャレンジ） ===== -->
+  <!-- ===== 協力（島めぐり） ===== -->
   <section class="card" id="coop">
-    <h2>協力（塔・迷宮チャレンジ）</h2>
+    <h2>協力（島めぐり）</h2>
     <h3>記録</h3>
     <div class="row">
-      <label>協力の最高記録 <input type="number" id="c-best" min="0" max="15"> 階（15 でクリアずみ）</label>
+      <label>協力の最高記録 <input type="number" id="c-best" min="0" max="5"> つ目の島までのりこえた（5 でクリアずみ）</label>
     </div>
     <div class="btns">
       <button class="primary" id="c-save">記録を保存</button>
       <button class="danger" id="c-clear">記録を消す</button>
     </div>
     <h3>始め方</h3>
-    <p class="note">ここで決めてからゲームを開き、<strong>自分で協力の部屋を作る</strong>と、この設定で始まります（このタブの中だけ有効）。デバッグで始めた回は、階をクリアしても協力の記録には残しません。無敵は上の「好きな場所から始める」の無敵と同じです。</p>
+    <p class="note">ここで決めてからゲームを開き、<strong>自分で協力の部屋を作る</strong>と、この設定で始まります（このタブの中だけ有効）。デバッグで始めた回は、島をのりこえても協力の記録には残しません。無敵は上の「好きな場所から始める」の無敵と同じです。</p>
     <div class="row">
-      <label>場所 <select id="c-tower"><option value="">ランダム（ふだんどおり）</option><option value="skyT">天空の塔</option><option value="underT">深淵の迷宮</option></select></label>
-      <label>始める階 <input type="number" id="c-floor" min="1" max="15" value="1"> 階（3・6・9・12・15 はボス）</label>
+      <label>始める島 <input type="number" id="c-stage" min="1" max="5" value="1"> つ目（5 は魔王の島）</label>
+      <label>その島の種類 <select id="c-map"><option value="">ランダム（ふだんどおり）</option><option value="grass">草原の島</option><option value="lava">溶岩の島</option><option value="wind">嵐の高原</option><option value="ruin">雷の遺跡</option><option value="water">水の島</option><option value="sky">天空の島</option><option value="abyss">深淵の地</option></select></label>
       <label><input type="checkbox" id="c-relics"> 秘宝を6つ全部持って始める（部屋の全員。あとから入った人も）</label>
     </div>
     <div class="btns">
@@ -125,7 +125,7 @@
 
 <script>
 // ゲームと同じ保存場所（js/story-data.js・js/story2-data.js の SAVE_KEY）
-const KEY_NEW = 'dotwalk_story_new_v1', KEY_DEBUG = 'dotwalk_debug', KEY_COOP = 'dotwalk_coop_best';
+const KEY_NEW = 'dotwalk_story_new_v1', KEY_DEBUG = 'dotwalk_debug', KEY_COOP = 'dotwalk_coop_v2';
 const $ = id => document.getElementById(id);
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const blank = () => ({ v: 2, cleared: 0, talked: false, info: [], tower: { sky: 0, under: 0 }, combos: [], gear: { heart: false, shoes: false, map: false, book: false, might: false } });
@@ -183,21 +183,22 @@ function fillPlaces(keep) {
   if (keep) sel.value = keep;
 }
 function readDebug() { try { return JSON.parse(sessionStorage.getItem(KEY_DEBUG) || 'null') || {}; } catch (e) { return {}; } }
-function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopTower: $('c-tower').value, coopFloor: Math.max(1, Math.min(15, $('c-floor').value | 0)), coopRelics: $('c-relics').checked, pvpIsle: $('p-isle').value, pvpShape: $('p-shape').value, sizeLog: $('z-log').checked })); }
+function writeDebug() { sessionStorage.setItem(KEY_DEBUG, JSON.stringify({ start: $('s-start').value, god: $('s-god').checked, coopMap: $('c-map').value, coopStage: Math.max(1, Math.min(5, $('c-stage').value | 0)), coopRelics: $('c-relics').checked, pvpIsle: $('p-isle').value, pvpShape: $('p-shape').value, sizeLog: $('z-log').checked })); }
 $('s-start').addEventListener('change', writeDebug);
 $('s-god').addEventListener('change', writeDebug);
 $('s-go').addEventListener('click', writeDebug);
-$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-tower').value = ''; $('c-floor').value = 1; $('c-relics').checked = false; $('p-isle').value = ''; $('p-shape').value = ''; $('z-log').checked = false; flash('s-msg', '解除しました'); });
+$('s-off').addEventListener('click', () => { sessionStorage.removeItem(KEY_DEBUG); fillPlaces(''); $('s-god').checked = false; $('c-map').value = ''; $('c-stage').value = 1; $('c-relics').checked = false; $('p-isle').value = ''; $('p-shape').value = ''; $('z-log').checked = false; flash('s-msg', '解除しました'); });
 // 協力：記録と始め方
-function showCoop() { $('c-best').value = Math.max(0, parseInt(localStorage.getItem(KEY_COOP), 10) || 0); }
-$('c-save').addEventListener('click', () => { const v = Math.max(0, Math.min(15, $('c-best').value | 0)); if (v) localStorage.setItem(KEY_COOP, String(v)); else localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を ' + v + ' 階にしました'); });
+const readCoop = () => { try { return JSON.parse(localStorage.getItem(KEY_COOP) || 'null') || {}; } catch (e) { return {}; } };   // { best: islands cleared 0–5, time: the fastest clear in seconds }
+function showCoop() { $('c-best').value = Math.max(0, Math.min(5, readCoop().best | 0)); }
+$('c-save').addEventListener('click', () => { const v = Math.max(0, Math.min(5, $('c-best').value | 0)); if (v) localStorage.setItem(KEY_COOP, JSON.stringify({ ...readCoop(), best: v })); else localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を ' + v + ' つ目の島までにしました'); });
 $('c-clear').addEventListener('click', () => { localStorage.removeItem(KEY_COOP); showCoop(); flash('c-msg', '協力の記録を消しました'); });
-for (const id of ['c-tower', 'c-floor', 'c-relics', 'p-isle', 'p-shape', 'z-log']) $(id).addEventListener('change', writeDebug);
+for (const id of ['c-map', 'c-stage', 'c-relics', 'p-isle', 'p-shape', 'z-log']) $(id).addEventListener('change', writeDebug);
 $('c-go').addEventListener('click', writeDebug);
 
 // 最初の表示
 fillNew(readNew()); showNew();
-{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-tower').value = D.coopTower || ''; $('c-floor').value = D.coopFloor || 1; $('c-relics').checked = !!D.coopRelics; $('p-isle').value = D.pvpIsle || ''; $('p-shape').value = D.pvpShape || ''; $('z-log').checked = !!D.sizeLog; }
+{ const D = readDebug(); fillPlaces(D.start || ''); $('s-god').checked = !!D.god; $('c-map').value = D.coopMap || ''; $('c-stage').value = D.coopStage || 1; $('c-relics').checked = !!D.coopRelics; $('p-isle').value = D.pvpIsle || ''; $('p-shape').value = D.pvpShape || ''; $('z-log').checked = !!D.sizeLog; }
 showCoop();
 addEventListener('storage', () => { fillNew(readNew()); showNew(); showCoop(); });   // changed by the game in another tab
 </script>

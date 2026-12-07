@@ -1,45 +1,135 @@
 // ================================================================================================
-// js/coop.js — 協力モード「塔・迷宮チャレンジ」（15階）
-// co-op: the tower or the labyrinth of this room, 15 floors, treasures picked up inside, its own record, the debug start
-// The floors themselves run on the story's tower code (story.js stepTower); this file holds what only co-op does.
+// js/coop.js — 協力モード「島めぐり」（4つの島＋魔王の島。2026-12-07b に塔・迷宮チャレンジから作り直し）
+// co-op: 5 islands in a row (4 picked at random from 7 kinds, then 魔王's island). On each: small fry → a mid-boss → the boss →
+// stairs to the next island. Treasures drop from the bosses. Everyone down: back to the 1st island, treasures gone.
+// The islands are made like the battle's (pvp.js setIsle), on the same place 'island'.
 // (loaded 14/17: may use anything from the files loaded before it)
 // ================================================================================================
 
 // ---- 決まりと記録 --------------------------------------------------
-// 15階まで。ボスは TOWERS の coop の5体（3・6・9・12・15階）。強さは塔の2倍の階と同じ（1階＝1階、15階＝29階）
-const COOP_TOP = 15;
-const towerFe = f => mode === 'coop' ? 2 * f - 1 : f;
-// 協力の最高記録（このブラウザ。ストーリーとは別で、塔と迷宮で1つ）
-const COOP_KEY = 'dotwalk_coop_best';
-function coopBest() { try { return Math.max(0, parseInt(localStorage.getItem(COOP_KEY), 10) || 0); } catch (e) { return 0; } }
-// 各自：1つの階をクリアした（dbg：デバッグで始めた回は記録しない）
-function onCoopFloor(k, f, dbg) {
-  if (dbg) { toast(towerLabel(k) + f + '階クリア！（デバッグ中なので記録には残しません）'); return; }
-  const best = coopBest() < f; if (best) { try { localStorage.setItem(COOP_KEY, String(f)); } catch (e) {} }
-  toast(towerLabel(k) + f + '階クリア！' + (f >= COOP_TOP ? ' 15階をのりこえた！' : best ? ' 協力の最高記録！' : ''));
+const COOP_TOP = 5;                                    // 4 islands + 魔王's island (10–15 minutes for the whole run)
+const COOP_KINDS = ['grass', 'lava', 'wind', 'ruin', 'water', 'sky', 'abyss'];   // the 4 first islands come from these (ISLE_KINDS)
+const COOP_SIZES = [...COOP_SIZES_, [84, 63]];        // smaller than the battle's: 1–4 / 5–7 / 8–10 players (pvp.js lets setIsle take them)
+const coopSizeFor = n => COOP_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
+// 島ごとの中ボスとボス（ENEMY_TYPES の番号）。魔王の島のボスは魔王
+const COOP_FOES = {
+  grass: { mid: [5, 6, 8],  boss: [0, 1, 2, 3, 9] },
+  lava:  { mid: [5, 8],     boss: [10] },
+  wind:  { mid: [6, 5],     boss: [12, 34] },
+  ruin:  { mid: [7, 8],     boss: [13, 32] },
+  water: { mid: [5, 7],     boss: [14, 37] },
+  sky:   { mid: [23],       boss: [33, 24] },
+  abyss: { mid: [30, 7],    boss: [36, 38, 31] },
+  maou:  { mid: [5, 6, 7, 8, 23, 30], boss: [16] },
+};
+// 協力の記録（このブラウザ。best＝のりこえた島の数 0〜5、time＝いちばん速いクリアの秒数）
+const COOP_KEY = 'dotwalk_coop_v2';
+function coopRec() { try { const v = JSON.parse(localStorage.getItem(COOP_KEY) || 'null'); return { best: Math.max(0, Math.min(COOP_TOP, v && v.best | 0)), time: Math.max(0, v && v.time | 0) }; } catch (e) { return { best: 0, time: 0 }; } }
+const mmss = s => Math.floor(s / 60) + '分' + String(s % 60).padStart(2, '0') + '秒';
+// 各自：1つの島をのりこえた（secs：クリアしたときだけ、かかった秒数。dbg：デバッグで始めた回は記録しない）
+function onCoopStage(d) {
+  const f = Math.max(1, Math.min(COOP_TOP, d.f | 0)), secs = d.secs | 0;
+  if (d.dbg) { toast(f + 'つ目の島をのりこえた！（デバッグ中なので記録には残しません）'); return; }
+  const r = coopRec(), best = r.best < f, fast = f >= COOP_TOP && secs > 0 && (!r.time || secs < r.time);
+  if (best || fast) { try { localStorage.setItem(COOP_KEY, JSON.stringify({ best: Math.max(r.best, f), time: fast ? secs : r.time })); } catch (e) {} }
+  toast(f >= COOP_TOP ? '魔王の島をのりこえた！' + (fast ? ' いちばん速いクリア！' : '') : f + 'つ目の島をのりこえた！' + (best ? ' 協力の最高記録！' : ''));
 }
-// 親：部屋を作るとき、天空の塔か深淵の迷宮か（ランダム。debug.html で選べる）
-function coopPickTower() { const D = debugOpts(); return TOWERS[D.coopTower] ? D.coopTower : pickOne(['skyT', 'underT']); }
+
+// ---- 島を作る（親） ---------------------------------------------------
+// 1回の挑戦の島の並び：7種類から4つ（ちがうもの）＋魔王の島。debug.html で最初の島の種類と、始める島を選べる
+function coopNewRun(A, now) {
+  const D = debugOpts(), pool = COOP_KINDS.slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  A.maps = pool.slice(0, COOP_TOP - 1).concat('maou');
+  A.stage = Math.max(1, Math.min(COOP_TOP, A.startStage | 0 || 1));
+  if (COOP_KINDS.includes(D.coopMap) && A.stage < COOP_TOP) {                 // debug: this kind for the first island played
+    const i = A.maps.indexOf(D.coopMap); if (i >= 0) A.maps[i] = A.maps[A.stage - 1]; A.maps[A.stage - 1] = D.coopMap;
+  }
+  A.startAt = now; A.result = '';
+  coopBuildMap(A, now);
+}
+// 親：今の島（A.stage）を作り、みんなを島のまん中に並べる（子は gameOut の isl で同じ島を作り、自分で並ぶ）
+function coopBuildMap(A, now) {
+  const [w, h] = coopSizeFor(stats.size || 1);
+  clearPlace('island'); for (const pk of [...pickups.values()]) if (pk.sc === 'island') pickups.delete(pk.id);
+  for (const [id, sh] of [...shots]) if (sh.sc === 'island') shots.delete(id);
+  setIsle([w, h, A.maps[A.stage - 1], 1 + Math.floor(Math.random() * 2147483000), pickOne(SHAPE_KEYS)]);
+  loadScene('island');
+  const p = spawnPoint(me.slot); me.x = p.x; me.y = p.y;
+  for (const rec of conns.values()) {
+    const sp = spawnPoint(rec.slot), o = others.get(rec.conn.peer); rec.sp = sp;
+    if (o) { o.x = o.dx = sp.x; o.y = o.dy = sp.y; }
+  }
+  Object.assign(A, { phase: 'intro', until: now + 3500, bossName: '', left: 0, stairs: null, vents: [], panels: [] });
+  reviveAll(now);
+}
 
 // ---- 進み方（親） ---------------------------------------------------
-// 部屋ごとに天空の塔か深淵の迷宮（ランダム）。全員でのぼり、15階のボスをたおすとクリア。全滅すると秘宝もなくなって1階から。
-// 秘宝は拾うもの：ボス（人数が多いと2〜4個）と大きな魔物（25%）が、みんなの持っていないものから落とす。記録はこのブラウザに（ストーリーとは別、塔と迷宮で1つ）
-function stepCoop(now) {               // host, co-op only (SC = coopSc)
-  const sc = coopSc, A = areaOf(sc), inside = [...stats.entries()];
+// 島ごとに：雑魚の群れ（mobs）→ 中ボス（mid）→ ボス（boss）→ 階段（stairs）→ 次の島。5つ目（魔王の島）のボスを倒すとクリア。
+// ダウンした人は、雑魚の群れ・中ボス・ボスのどれかを倒しきったときに起き上がる。全員ダウンで全滅：1つ目の島から、秘宝もなくなる
+function stepCoop(now) {               // host, co-op only (SC = 'island')
+  const A = areaOf('island'), inside = [...stats.entries()];
   if (!inside.length) return;
-  if (A.phase === 'over' || A.phase === 'win') { if (now >= A.until) coopRestart(sc, A, now); return; }
-  if (A.phase === 'idle') { A.startAt = now; A.result = ''; }
-  else if (!inside.some(([, st]) => !st.down)) { clearPlace(sc); A.phase = 'over'; A.until = now + 6000; A.rage = 0; return; }   // everyone is down: wiped out
-  stepTower(sc, A, inside, now);
+  if (A.phase === 'over' || A.phase === 'win') { if (now >= A.until) coopRestart(A, now); return; }
+  if (A.phase === 'idle') { coopNewRun(A, now); return; }
+  if (!inside.some(([, st]) => !st.down)) { clearPlace('island'); A.phase = 'over'; A.until = now + 6000; return; }   // everyone is down: wiped out
+  const S = SCENES.island; if (S.vents) stepVents(A, now); if (S.panels) stepPanels(A, now);   // the island's traps
+  const stage = A.stage, n = partyN(inside.length), F = COOP_FOES[A.maps[stage - 1]] || COOP_FOES.grass;
+  const here = [...enemies.values()].filter(e => e.sc === 'island');
+  const mobs = ISLE_KINDS[A.maps[stage - 1]].mobs, mobHp = 1 + .12 * (stage - 1);
+  const trickle = (gap, most) => {                                        // a few small fry keep coming during the mid-boss and the boss
+    if (now < (A.nextMob || 0)) return; A.nextMob = now + gap;
+    if (here.filter(e => !e.boss && !ENEMY_TYPES[e.type].mid).length < most) spawnEnemy(pickOne(mobs), mobHp);
+  };
+  if (A.phase === 'intro' && now >= A.until) {                            // small fry first
+    const need = 10 + 2 * stage + Math.round(2 * (n - 1));
+    A.mobQ = Array.from({ length: need }, () => pickOne(mobs)); A.cap = 3 + Math.round(n) + Math.min(stage, 3); A.nextMob = now; A.spawned = 0;
+    A.phase = 'mobs';
+  } else if (A.phase === 'mobs') {
+    A.left = A.mobQ.length + here.length;
+    if (!A.mobQ.length && !here.length) {                                  // all beaten: the mid-boss comes
+      reviveAll(now);
+      const k = 1 + (n >= 3 ? 1 : 0), mult = (1 + .5 * (n - 1)) / k * (1.5 + .25 * (stage - 1)), names = [];
+      for (let i = 0; i < k; i++) { const e = spawnEnemy(pickOne(F.mid), mult); if (e) names.push(ENEMY_TYPES[e.type].name); }
+      A.bossName = [...new Set(names)].join('・'); A.phase = 'mid'; A.nextMob = now + 4000;
+      return;
+    }
+    if (A.mobQ.length && here.length < A.cap && now >= A.nextMob) { spawnEnemy(A.mobQ.shift(), mobHp); A.nextMob = now + (A.spawned++ < A.cap ? 250 : 900); }
+  } else if (A.phase === 'mid') {
+    A.left = here.filter(e => ENEMY_TYPES[e.type].mid).length;
+    if (!A.left) {                                                         // the mid-boss is down: the boss
+      clearPlace('island'); reviveAll(now);
+      const last = stage >= COOP_TOP, bt = pickOne(F.boss), hp = (last ? 60 : 26 + 6 * (stage - 1)) * (1 + .5 * (n - 1));
+      const e = spawnEnemy(bt, hp / BOSS_HP[bt], true, stage);
+      if (e) { e.baseHaste = e.haste = 1 + .04 * stage; }
+      A.bossName = BOSS_NAMES[bt] || ENEMY_TYPES[bt].name; A.phase = 'boss'; A.nextMob = now + 5000;
+      return;
+    }
+    trickle(3500, 1 + Math.round(n));
+  } else if (A.phase === 'boss') {
+    const boss = here.find(e => e.boss);
+    if (!boss) {                                                           // the boss is down
+      const at = A.lastBoss || { x: WORLD_W / 2, y: WORLD_H / 2 };
+      clearPlace('island'); reviveAll(now);
+      for (const [sl] of inside) { const m = { t: 'cstage', f: stage, dbg: A.debug ? 1 : 0, secs: stage >= COOP_TOP ? Math.round((now - A.startAt) / 1000) : 0 }; if (!sendTo(sl, m)) onCoopStage(m); }
+      if (stage >= COOP_TOP) { coopWin(A, now); return; }
+      A.stairs = standableNear(at.x, at.y, 10) || randomLandSpot(); A.phase = 'stairs';
+      return;
+    }
+    A.lastBoss = { x: boss.x, y: boss.y };
+    trickle(Math.max(2500, 6000 - stage * 500), 2 + Math.round(n) + stage);
+  } else if (A.phase === 'stairs') {                                       // someone steps on the stairs: everyone goes on
+    if (alivePlayers().some(p => Math.hypot(p.x - A.stairs.x, (p.y - A.stairs.y) * 1.3) < 16)) { A.phase = 'next'; A.until = now + 1200; }
+  } else if (A.phase === 'next' && now >= A.until) { A.stage++; coopBuildMap(A, now); }
 }
-function coopWin(A, now) {             // the boss of the 15th floor is down
-  A.phase = 'win'; A.until = now + 15000; A.rage = 0;
+function coopWin(A, now) {             // 魔王 is down: the run is cleared
+  A.phase = 'win'; A.until = now + 15000; A.stairs = null;
   const secs = Math.round((now - (A.startAt || now)) / 1000);
   const rows = [...stats.entries()].sort((a, b) => a[0] - b[0]).map(([sl, st]) => 'P' + sl + ' ' + nameOf(st) + ' ' + st.ko + '体');
-  A.result = 'クリアタイム ' + Math.floor(secs / 60) + '分' + String(secs % 60).padStart(2, '0') + '秒 ／ 撃破数 ' + rows.join('・');
+  A.result = 'クリアタイム ' + mmss(secs) + ' ／ 撃破数 ' + rows.join('・');
 }
-function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, treasures gone, the count of beaten monsters back to 0
-  clearPlace(sc); for (const pk of [...pickups.values()]) if (pk.sc === sc) pickups.delete(pk.id);
+function coopRestart(A, now) {         // back to the 1st island: lives full, treasures gone, the count of beaten monsters back to 0
+  clearPlace('island'); for (const pk of [...pickups.values()]) if (pk.sc === 'island') pickups.delete(pk.id);
   for (const [sl, st] of stats) {
     st.ko = 0; st.life = lifeMaxOf(st); st.relic = '';
     if (st.prel && st.prel.size) { st.prel.clear(); const m = { t: 'prel', slot: sl, rs: [] }; if (!sendTo(sl, m)) onPickedRelics(m); }
@@ -47,11 +137,11 @@ function coopRestart(sc, A, now) {     // back to the 1st floor: lives full, tre
   }
   for (const g of gone.values()) Object.assign(g.st, { ko: 0, prel: new Set(), relic: '', down: false, downUntil: 0, life: g.st.lm });   // (someone away now comes back to the new start too)
   reviveAll(now);
-  Object.assign(A, { phase: 'idle', floor: 1, rage: 0, bossName: '', left: 0 });
+  coopNewRun(A, now);
 }
-// 親：協力で秘宝を落とす。だれも持っていない（少ない）ものから、ちがう種類を n 個。手の届く地面に
+// 親：協力で秘宝を落とす。ボスは人数で1〜4個、中ボスは25%で1個（魔王は落とさない）。だれも持っていない（少ない）ものから、ちがう種類を。手の届く地面に
 function coopDropRelics(e) {
-  const A = areaOf(coopSc); if (e.boss && A.floor >= COOP_TOP) return [];   // the last boss: nothing more to climb
+  const A = areaOf('island'); if (e.boss && A.stage >= COOP_TOP) return [];   // 魔王: nothing more to go on to
   const n = e.boss ? Math.min(4, 1 + Math.floor(stats.size / 2)) : Math.random() < .25 ? 1 : 0;
   const keys = Object.keys(RELICS), got = [];
   const count = k => [...stats.values()].filter(st => st.prel && st.prel.has(k)).length + [...pickups.values()].filter(p => p.w === 'relic_' + k).length;
@@ -68,14 +158,51 @@ function coopDropRelics(e) {
   if (got.length) { const text = (ENEMY_TYPES[e.type].boss ? BOSS_NAMES[e.type] || 'ボス' : ENEMY_TYPES[e.type].name) + 'が' + got.map(k => RELICS[k].name).join('・') + 'を落とした！ 拾うとため攻撃が使える'; for (const [sl] of stats) sendNote(sl, text); }
   return got;
 }
+// 協力の進み具合（親→子）。isl で子も同じ島を作る。sx・sy は階段
+function coopOut() {
+  const A = areaOf('island');
+  return { m: 'coop', sc: 'island', isl: isleNow(), st: A.stage || 1, ph: A.phase, left: A.phase === 'mobs' || A.phase === 'mid' ? A.left | 0 : 0, bn: A.bossName || '', res: A.result || '',
+    sx: A.stairs ? Math.round(A.stairs.x) : undefined, sy: A.stairs ? Math.round(A.stairs.y) : undefined };
+}
+
+// ---- 上の表示とバナー（みんな） ----------------------------------------
+let coopStairs = null;                 // where the stairs are (drawn by render.js)
+function coopUI(g) {
+  coopStairs = g.ph === 'stairs' && g.sx !== undefined ? { x: +g.sx, y: +g.sy } : null;
+  const st = Math.max(1, Math.min(COOP_TOP, g.st | 0)), r = coopRec(), last = st >= COOP_TOP;
+  const chip = '協力　' + st + '/' + COOP_TOP + ' ' + isleName() +
+    (g.ph === 'mobs' ? '　のこり ' + g.left + '体' : g.ph === 'mid' ? '　中ボス：' + g.bn : g.ph === 'boss' ? '　ボス：' + g.bn : g.ph === 'stairs' ? '　▶ 階段へ' : g.ph === 'win' ? '　クリア！' : g.ph === 'over' ? '　全滅' : '') +
+    '　（' + (r.best >= COOP_TOP ? '協力 クリアずみ' + (r.time ? '・最速 ' + mmss(r.time) : '') : '協力の最高 ' + r.best + '/' + COOP_TOP) + '）';
+  if ($('mode-chip').textContent !== chip) $('mode-chip').textContent = chip;
+  if ($('boss-rage').textContent) { $('boss-rage').textContent = ''; $('bossbar').classList.remove('angry'); }   // (no anger meter in co-op)
+  storyPh = g.ph;
+  const key = 'coop:' + st + ':' + g.ph;
+  if (key === lastUI) return;
+  lastUI = key;
+  const K = ISLE_KINDS[isleKind] || ISLE_KINDS.grass;
+  if (g.ph === 'intro') { banner((last ? '最後の島' : st + 'つ目の島') + '　' + isleName() + '<small>' + K.msg + '<br>雑魚 → 中ボス → ボス。' + (last ? '魔王を倒せばクリア！' : 'ボスを倒すと階段が出る') + '</small>', 3400); }
+  else if (g.ph === 'mobs') toast('魔物の群れを全部たおせ！（' + g.left + '体）');
+  else if (g.ph === 'mid') { banner('中ボス<small>' + g.bn + 'があらわれた！</small>', 2200); sfx('boss'); }
+  else if (g.ph === 'boss') { bossBanner(g.bn); if (last) say([{ n: '魔王', t: 'よくぞここまで来た。だが、ここで終わりだ！' }], null, true); }
+  else if (g.ph === 'stairs') { banner('ボスをたおした！<small>階段があらわれた。だれかが階段にのると、次の島へ</small>', 3200); sfx('clear'); }
+  else if (g.ph === 'next') banner('次の島へ……', 1200);
+  else if (g.ph === 'over') { banner('全滅……<small>' + st + 'つ目の島まで到達。秘宝もなくなり、1つ目の島から</small>', 5500); sfx('wipe'); }
+  else if (g.ph === 'win') { banner('魔王をたおした！ 協力クリア！<small>' + (g.res || '') + '<br>15秒後に、もう一度1つ目の島から</small>', 9000); sfx('win'); }
+}
 
 // ---- デバッグ（debug.html） -----------------------------------------
-// 親：「始める階」「秘宝を全部持って始める」を、ゲームを始めたときに当てる
+// 親：ゲームを始めるとき（wait.js の startGame）。debug.html の「始める島」「最初の島の種類」を読んで、1回目の島を作る
+function coopStart(now) {
+  const A = areaOf('island'), D = debugOpts();
+  A.startStage = Math.max(1, Math.min(COOP_TOP, D.coopStage | 0 || 1));
+  A.debug = A.startStage > 1 || !!D.coopRelics || COOP_KINDS.includes(D.coopMap);
+  coopNewRun(A, now);
+}
+// 親：「秘宝を全部持って始める」を当てて、デバッグで始めたことを知らせる（ゲームの画面になってから）
 function coopApplyDebug(D) {
-  const A = areaOf(coopSc), f = Math.max(1, Math.min(COOP_TOP, D.coopFloor | 0));
-  A.startFloor = f; A.debug = f > 1 || !!D.coopRelics;
+  const A = areaOf('island');
   if (D.coopRelics) for (const [sl] of stats) debugGiveRelics(sl);
-  if (A.debug) toast('デバッグ：' + (PLACE_NAME[coopSc] || coopSc) + ' ' + f + '階から' + (D.coopRelics ? '・秘宝を全部持って' : '') + '（記録には残しません）');
+  if (A.debug) toast('デバッグ：' + A.startStage + 'つ目の島から' + (COOP_KINDS.includes(D.coopMap) && A.startStage < COOP_TOP ? '（' + ISLE_KINDS[D.coopMap].name + '）' : '') + (D.coopRelics ? '・秘宝を全部持って' : '') + '（記録には残しません）');
 }
 // 親：デバッグ（debug.html）で「秘宝を全部持って始める」とき、その人に6つ全部わたす
 function debugGiveRelics(sl) {
