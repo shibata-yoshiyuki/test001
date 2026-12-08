@@ -42,57 +42,77 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .seg .btn small{display:block;color:var(--mute);font-size:12px}
 .go{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .go .btn{min-height:56px;font-size:18px;background:#3a2f17;border-color:#7a6530}
+#menu .page{min-height:calc(100dvh - 40px)}
+.topbar{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:0 0 12px}
+.topbar b{font-size:20px;color:var(--acc);margin-right:auto}
+.btn.sm{min-height:38px;padding:2px 12px;font-size:14px}
+.bigs{display:grid;gap:12px;max-width:460px;margin:24px auto 0}
+.btn.big{min-height:84px;font-size:24px;background:#3a2f17;border-color:#7a6530;text-align:center}
+.btn.big.alt{background:var(--panel);border-color:var(--line)}
+.btn.big small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.go .btn small{display:block;font-size:12px;color:var(--mute)}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.cards .btn{text-align:left;min-height:88px;padding:10px 14px}
+.cards .btn b{display:block;font-size:20px;color:var(--acc)}
+.cards .btn span{display:block;font-size:14px;color:var(--ink);margin-top:2px}
+.cards .btn small{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.rulebox ul{margin:0;padding-left:1.2em;font-size:14px;line-height:1.6}
+.joinbox{margin:0}.joinbox h2{font-size:16px}
+.rph{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}.rph b{font-size:18px;color:var(--acc)}.rph span{color:var(--mute);font-size:13px}
+#rpBody p{color:var(--ink);font-size:15px;line-height:1.65;margin:0 0 6px}
+.rpn{display:flex;justify-content:space-between;margin-top:10px}
+
 </style>
 <div class="wrap" id="menu">
-  <h1>スクエア・スタック</h1>
-  <p class="lead">試作版：歩いて積んで、自分の色の正方形で消す。</p>
-  <div class="nrow"><button class="btn" id="mSnd">音</button></div>
-  <div class="go" style="margin-bottom:12px"><button class="btn" id="goTut">はじめての人へ：チュートリアル（約1分）<small id="tutDone" style="display:block;font-size:12px;color:var(--mute)"></small></button></div>
-  <div class="sec">
-    <h2>キャラ</h2>
-    <div class="chars" id="chars"></div>
-    <p>この試作では、キャラごとの違いは見た目だけです（足の速さはみんな同じ。特性とわざはまだ入っていません）。</p>
+  <div id="pTitle" class="page">
+    <div class="topbar"><span></span><button class="btn sm" id="mSnd">音</button></div>
+    <h1>スクエア・スタック</h1>
+    <p class="lead">歩いて積んで、自分の色の正方形で消す。</p>
+    <div class="bigs">
+      <button class="btn big" data-go="solo">ひとりで遊ぶ<small>CPUと対戦・チャレンジ</small></button>
+      <button class="btn big" data-go="multi">みんなで遊ぶ<small>部屋コードで、それぞれの端末から</small></button>
+      <button class="btn big alt" data-go="rule">ルール説明<small id="tutBadge"></small></button>
+    </div>
   </div>
-  <div class="sec">
-    <h2>マップの広さ</h2>
-    <div class="seg">
+  <div id="pSolo" class="page hide">
+    <div class="topbar"><button class="btn sm" data-go="title">← もどる</button><b>ひとりで遊ぶ</b></div>
+    <div class="cards" id="modeCards"></div>
+  </div>
+  <div id="pPrep" class="page hide">
+    <div class="topbar"><button class="btn sm" data-go="solo">← もどる</button><b id="prepTitle"></b></div>
+    <div class="sec rulebox"><ul id="prepRule"></ul></div>
+    <div class="sec" id="prepTut"><p style="margin:0">はじめての人は、先にチュートリアル（約1分）がおすすめです。</p><div class="nrow" style="margin:8px 0 0"><button class="btn sm" id="prepTutGo">チュートリアルをやる</button></div></div>
+    <div class="sec"><h2>キャラ</h2><div class="chars" id="chars"></div></div>
+    <div class="sec" id="prepTs"><h2>チームの人数</h2><div class="seg">
+      <button class="btn" data-ts="1">1対1</button><button class="btn" data-ts="2">2対2</button><button class="btn" data-ts="3">3対3</button><button class="btn" data-ts="4">4対4</button>
+    </div><p>あなたのチームの残りは、CPUの味方です。</p></div>
+    <div class="sec"><h2>マップの広さ</h2><div class="seg">
       <button class="btn" data-sz="8">せまい<small>8×8マス</small></button>
       <button class="btn" data-sz="12">ふつう<small>12×12マス</small></button>
       <button class="btn" data-sz="16">ひろい<small>16×16マス</small></button>
+    </div></div>
+    <div class="go"><button class="btn" id="prepStart">スタート</button></div>
+  </div>
+  <div id="pMulti" class="page hide">
+    <div class="topbar"><button class="btn sm" data-go="title">← もどる</button><b>みんなで遊ぶ</b></div>
+    <div class="sec">
+      <p style="margin:0 0 10px">1人が部屋を作って、4けたの部屋コードを仲間に伝えてください（赤と青のチームに分かれて、最大8人）。</p>
+      <div class="nrow"><label for="nm">なまえ</label><input id="nm" maxlength="8" autocomplete="off"></div>
     </div>
-  </div>
-  <div class="go">
-    <button class="btn" id="goSolo">ひとりで（90秒）</button>
-    <button class="btn" id="goCpu">CPUとライフバトル（120秒）</button>
-  </div>
-  <div class="sec" style="margin-top:12px">
-    <h2>CPU戦のチーム人数</h2>
-    <div class="seg">
-      <button class="btn" data-ts="1">1対1</button><button class="btn" data-ts="2">2対2</button><button class="btn" data-ts="3">3対3</button><button class="btn" data-ts="4">4対4</button>
+    <div class="bigs">
+      <button class="btn big" id="goHost">部屋を作る<small>あなたが親になります</small></button>
+      <div class="sec joinbox"><h2>部屋に入る</h2><div class="nrow" style="margin:0"><input id="jc" inputmode="numeric" maxlength="4" placeholder="部屋コード" autocomplete="off"><button class="btn" id="goJoin">入る</button></div></div>
     </div>
-    <p>チームは赤と青の2つ。色はチームで1色で、味方のタイルは自分のタイルと同じあつかいです。キャラどうしは敵も味方もすり抜けられます。「CPUと対戦」と「CPUと取り合い」で使います（あなたのチームの残りはCPUの味方）。</p>
-  </div>
-  <div class="sec" style="margin-top:12px">
-    <h2>みんなで対戦（オンライン・チーム戦・最大8人）</h2>
-    <p style="margin:0 0 10px">このページを開いている人どうしで、赤と青のチームに分かれて同じマップで遊べます（1対1から最大8人まで。人数はチームごとに自由）。1人が部屋を作り、4けたの部屋コードを仲間に伝えてください。仲間には同じページのURLを送ってください。</p>
-    <div class="nrow"><label for="nm">なまえ</label><input id="nm" maxlength="8" autocomplete="off"></div>
-    <div class="nrow"><button class="btn" id="goHost">部屋を作る</button><input id="jc" inputmode="numeric" maxlength="4" placeholder="部屋コード" autocomplete="off"><button class="btn" id="goJoin">入る</button></div>
     <p id="netErr" class="err"></p>
   </div>
-  <div class="sec">
-    <h2>取り合いモード（スクエア・ビンゴ）</h2>
-    <p style="margin:0 0 10px">大きさ（2×2〜4×4）と高さ（1〜3段）のお題9マス（3×3の表）を、正方形で取り合います。大きさはぴったりで判定（5×5以上は4×4あつかい）。相手のマスも同じお題で奪えます。たて・よこ・ななめ1列そろうとラインになり、そのマスは確定。2本そろえば即勝ち。時間切れのときはライン数、同じならマスの数で勝敗を決めます。盤は12×12以上。</p>
-    <div class="go">
-      <button class="btn" id="goBingo">CPUと取り合い（120秒）</button>
-      <button class="btn" id="goFill">シート埋めチャレンジ</button>
+  <div id="pRule" class="page hide">
+    <div class="topbar"><button class="btn sm" data-go="title">← もどる</button><b>ルール説明</b></div>
+    <div class="go" style="margin-bottom:12px"><button class="btn" id="goTut">チュートリアル（約1分）<small id="tutDone"></small></button></div>
+    <div class="sec rulepg">
+      <div class="rph"><b id="rpTitle"></b><span id="rpNo"></span></div>
+      <div id="rpBody"></div>
+      <div class="rpn"><button class="btn sm" id="rpPrev">← まえ</button><button class="btn sm" id="rpNext">つぎ →</button></div>
     </div>
-  </div>
-  <div class="sec">
-    <h2>ルール</h2>
-    <p>マスに入るたびに、自分の色のタイルが1枚積まれます（3段まで。3段のマスは、いちばん上の色だけ変わる）。今立っているマスより高いマスには入れません（同じ高さと低い所はOK）。いちばん上が自分の色の2×2以上の正方形は、3秒光ってから下の段ごと消えます。光っている間に広げると大きな正方形になり、相手に1枚積まれると解除されます。</p>
-    <p>得点＝基本点（自分のタイル1枚10点、相手のタイル1枚20点）×大きさ（2×2は×1、3×3は×2、4×4は×3、5×5以上は×4）×高さ（全マス2段以上で×1.5、全マス3段で×2）×連続（消してから6秒以内に次の正方形を光らせると×1.5、×2…最大×3）。光っている間は予想点が出ます。</p>
-    <p>ライフバトル：正方形を消すと、相手チームのライフにダメージ。ダメージ＝消したタイルの枚数（相手のタイルは2枚分）×大きさ（2×2は×1、3×3は×1.5、4×4は×2、5×5以上は×2.5）×高さ（全マス2段以上で×1.25、3段で×1.5）×連続（1回ごとに＋10%、最大×1.5）。ライフは200×相手チームの人数。相手のライフを0にするか、120秒たったときにライフの割合が多いチームの勝ち。ラスト20秒はダメージ2倍。</p>
-    <p>動かし方：画面のどこかを押したままずらす（スティック）。PCは矢印キー／WASD（効かないときは、盤面を1回クリック）。ゲーム中の「見え方」で、盤を大きく映すか全体を映すかを切り替えられます。</p>
   </div>
 </div>
 
@@ -178,6 +198,7 @@ body.playing{overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-
     <p id="lInfo"></p>
     <ul id="lMem"></ul>
   </div>
+  <div class="sec"><h2 style="font-size:18px;margin:0 0 8px">あなたのキャラ</h2><div class="chars" id="lChars"></div></div>
   <div class="sec" id="lHost">
     <h2 style="font-size:18px;margin:0 0 8px;color:var(--ink)">ルール（親が決める）</h2>
     <div class="seg" style="margin-bottom:8px">
@@ -799,9 +820,9 @@ function tutNext(){
   try{localStorage.setItem('sq-stack-tut','1')}catch(e){}
   G.over=true;
   const ov=$('#ov');ov.innerHTML='';const box=document.createElement('div');box.className='box';
-  const h=document.createElement('h3');h.textContent='チュートリアル完了！';const pp=document.createElement('p');pp.textContent='これで準備OK。\nまずは「ひとりで」から遊んでみよう。';
+  const h=document.createElement('h3');h.textContent='チュートリアル完了！';const pp=document.createElement('p');pp.textContent='これで準備OK。\nまずは「ひとりで遊ぶ」のライフバトルから遊んでみよう。';
   const row=document.createElement('div');row.className='btns';
-  [['ひとりで',()=>start('solo')],['CPUと対戦',()=>start('cpu')],['メニュー',()=>show('menu')]].forEach(([t,fn])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=fn;row.appendChild(b)});
+  [['ライフバトル',()=>{prepMode='cpu';menuPage='prep';show('menu')}],['ひとりで遊ぶ',()=>{menuPage='solo';show('menu')}],['タイトル',()=>{menuPage='title';show('menu')}]].forEach(([t,fn])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=fn;row.appendChild(b)});
   box.append(h,pp,row);ov.appendChild(box);ov.classList.remove('hide');
 }
 function drawTutRow(r){
@@ -937,8 +958,8 @@ function finish(){
     title=G.bingoBy===0?'ビンゴ！ あなたのチームの勝ち!':G.bingoBy===1?'ビンゴ… 相手チームの勝ち':ta>0?'あなたのチームの勝ち!':ta<0?'相手チームの勝ち…':'引き分け';
     msg=`あなたのチーム ライン${a}本（${ca}マス）\n相手チーム ライン${b}本（${cb}マス）`+(a===b?`\nライン数が同じなので、マスの数で決めます`:'');
   }else if(G.mode==='solo'){
-    const s=me.score,m=BW*BW/64,st=s>=500*m?3:s>=300*m?2:s>=150*m?1:0;
-    title='★'.repeat(st)+'☆'.repeat(3-st);msg=`得点 ${s}\n（★${150*m}　★★${300*m}　★★★${500*m}）`;
+    const s=me.score,m=BW*BW/64,q=[150,300,500].map(v=>Math.round(v*m/10)*10),st=s>=q[2]?3:s>=q[1]?2:s>=q[0]?1:0;
+    title='★'.repeat(st)+'☆'.repeat(3-st);msg=`得点 ${s}\n（★${q[0]}　★★${q[1]}　★★★${q[2]}）`;
   }else{
     const a=me.hp/me.max,b=op.hp/op.max,ko=me.hp<=0||op.hp<=0;
     title=(ko?'KO！ ':'')+(a>b?'あなたのチームの勝ち!':a<b?'相手チームの勝ち…':'引き分け');msg=`あなたのチーム 残りライフ ${me.hp}／${me.max}\n相手チーム 残りライフ ${op.hp}／${op.max}`;
@@ -1159,29 +1180,76 @@ function show(w){
   document.body.classList.toggle('playing',w==='game');ptr=null;stick=null;stEl.classList.add('hide');
   $('#menu').classList.toggle('hide',w!=='menu');$('#lobby').classList.toggle('hide',w!=='lobby');$('#game').classList.toggle('hide',w!=='game');$('#ov').classList.add('hide');
   $('#tut').classList.add('hide');
-  if(w==='game'){layout();syncBtns();grabFocus()}else{G=null;if(w==='menu')renderMenu()}
+  if(w==='game'){layout();syncBtns();grabFocus()}else{G=null;if(w==='menu')renderMenu();if(w==='lobby')lobbyChars()}
   held=[];scrollTo(0,0);
 }
 const SNDL=['音：あり','音：効果音だけ','音：なし'];
 function syncBtns(){
   $('#bSnd').textContent=SNDL[opt.snd||0];$('#mSnd').textContent=SNDL[opt.snd||0];
-    document.querySelectorAll('[data-sz]').forEach(b=>b.classList.toggle('on',+b.dataset.sz===opt.size));
+    document.querySelectorAll('[data-sz]').forEach(b=>b.classList.toggle('on',+b.dataset.sz===(menuPage==='prep'?prepSize():opt.size)));
     document.querySelectorAll('[data-ts]').forEach(b=>b.classList.toggle('on',+b.dataset.ts===(opt.tsz||1)));
 }
-function renderMenu(){
-  let td=false;try{td=localStorage.getItem('sq-stack-tut')==='1'}catch(e){}
-  $('#tutDone').textContent=td?'クリア済み（もう一度できます）':'まずはここから。ルールを1つずつ覚えよう';
-  const box=$('#chars');box.innerHTML='';
+const MODES={
+  cpu:{name:'ライフバトル',desc:'CPUチームのライフを0にしたら勝ち',time:'120秒・チーム戦',sz:[12,16],ts:true,
+    rule:['正方形を消すと、相手チームのライフにダメージ','相手の色のタイルを巻き込むと2倍、大きい・高い・連続でもっと強く','ラスト20秒はフィーバー（ダメージ2倍）']},
+  bingo:{name:'取り合い',desc:'お題シートのマスを取り合う',time:'120秒・チーム戦',sz:[12,16],ts:true,
+    rule:['お題（大きさ×段）ぴったりの正方形を消すと、そのマスが取れる','相手のマスも同じお題で奪える。たて・よこ・ななめ1列そろうとライン（確定）','ライン2本で即勝ち。時間切れはライン数、同じならマスの数']},
+  fill:{name:'シート埋め',desc:'お題9マスを全部うめる',time:'最大10分・ひとり',sz:[12,16],ts:false,
+    rule:['お題（大きさ×段）ぴったりの正方形を消して、9マスを全部うめる','早くうめるほど★が多い（3分以内で★★★、5分以内で★★）','いたずらネコがじゃまをしに来る']},
+  solo:{name:'スコアアタック',desc:'正方形を消して点を稼ぐ',time:'90秒・ひとり',sz:[8,12,16],ts:false,
+    rule:['正方形を消すと点が入る。大きい・高い・連続ほど高得点','いたずらネコが青いタイルを置いていく。巻き込むと点が2倍','★の数で腕前がわかる']}
+};
+const RULE_PAGES=[
+  ['歩くとタイルが積まれる',['マスに入るたびに、自分の色のタイルが1枚積まれます（3段まで）。3段のマスは、いちばん上の色だけ変わります。','今立っているマスより高いマスには入れません（同じ高さと低い所はOK）。高い壁で道をふさぐこともできます。']],
+  ['正方形で消える',['いちばん上が自分の色の2×2以上の正方形は、3秒光ってから下の段ごと消えます。長方形は消えません。','光っている間に相手の色を積まれると取り消し。消してから6秒以内に次の正方形を光らせると「連続」になります。']],
+  ['ライフバトル',['正方形を消すと、相手チームのライフにダメージ。相手のライフを0にしたら勝ちです。','ダメージは、消したタイルの数（相手の色は2倍）×大きさ×高さ×連続。ラスト20秒はフィーバーで2倍。']],
+  ['取り合い・シート埋め',['お題シートには「3×3・2段」のようなお題が9マス。ぴったりの正方形を消すとそのマスが取れます。','取り合いは、たて・よこ・ななめ1列そろえるとライン。2本で即勝ち。シート埋めは9マス全部うめたらクリア。']],
+  ['動かし方',['スマホ：画面のどこかを押したままずらすとスティックになります。少しでも動かすと次のマスまで進みます。','PC：矢印キーかWASD。ゲーム中の「見え方」で、盤を大きく映すか全体を映すかを切り替えられます。']]
+];
+let menuPage='title',prepMode='cpu',rulePg=0;
+const tutCleared=()=>{try{return localStorage.getItem('sq-stack-tut')==='1'}catch(e){return false}};
+function charGrid(box,onPick){
+  box.innerHTML='';
   CH.forEach((c,i)=>{
     const b=document.createElement('button');b.className=i===opt.c?'on':'';
     const k=document.createElement('canvas');k.width=FW;k.height=FH;
     const kc=k.getContext('2d');const dr=()=>{kc.clearRect(0,0,FW,FH);kc.drawImage(c.im,0,0,FW,FH,0,0,FW,FH)};
     if(c.im.complete)dr();else c.im.onload=dr;
-    const s=document.createElement('span');s.textContent=c.name;
-    b.append(k,s);b.onclick=()=>{opt.c=i;saveOpt();renderMenu()};box.appendChild(b);
+    const sp=document.createElement('span');sp.textContent=c.name;
+    b.append(k,sp);b.onclick=()=>{opt.c=i;saveOpt();onPick()};box.appendChild(b);
   });
+}
+function goPage(p){menuPage=p;renderMenu();scrollTo(0,0)}
+function renderMenu(){
+  for(const [id,p] of [['pTitle','title'],['pSolo','solo'],['pPrep','prep'],['pMulti','multi'],['pRule','rule']])$('#'+id).classList.toggle('hide',menuPage!==p);
+  const td=tutCleared();
+  $('#tutBadge').textContent=td?'チュートリアルとルール早見':'はじめての人はここから';
+  $('#tutDone').textContent=td?'クリア済み（もう一度できます）':'遊びながらルールを1つずつ覚えよう';
+  if(menuPage==='solo'){
+    const box=$('#modeCards');box.innerHTML='';
+    for(const k of ['cpu','bingo','fill','solo']){const m=MODES[k],b=document.createElement('button');b.className='btn';
+      const t=document.createElement('b');t.textContent=m.name;const d=document.createElement('span');d.textContent=m.desc;const tm=document.createElement('small');tm.textContent=m.time;
+      b.append(t,d,tm);b.onclick=()=>{prepMode=k;goPage('prep')};box.appendChild(b)}
+  }
+  if(menuPage==='prep'){
+    const m=MODES[prepMode];$('#prepTitle').textContent=m.name;
+    const ul=$('#prepRule');ul.innerHTML='';for(const r of m.rule){const li=document.createElement('li');li.textContent=r;ul.appendChild(li)}
+    $('#prepTut').classList.toggle('hide',td);$('#prepTs').classList.toggle('hide',!m.ts);
+    document.querySelectorAll('#pPrep [data-sz]').forEach(b=>b.classList.toggle('hide',!m.sz.includes(+b.dataset.sz)));
+    charGrid($('#chars'),renderMenu);
+  }
+  if(menuPage==='multi'){try{$('#nm').value=$('#nm').value||localStorage.getItem('sq-stack-name')||''}catch(e){}}
+  if(menuPage==='rule'){const [t,ps]=RULE_PAGES[rulePg];$('#rpTitle').textContent=t;$('#rpNo').textContent=`${rulePg+1}／${RULE_PAGES.length}`;
+    const bd=$('#rpBody');bd.innerHTML='';for(const p of ps){const e=document.createElement('p');e.textContent=p;bd.appendChild(e)}
+    $('#rpPrev').disabled=rulePg===0;$('#rpNext').disabled=rulePg===RULE_PAGES.length-1}
   syncBtns();
 }
+function prepSize(){const m=MODES[prepMode];return m.sz.includes(opt.size)?opt.size:12}
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>goPage(b.dataset.go));
+$('#rpPrev').onclick=()=>{if(rulePg>0){rulePg--;renderMenu()}};
+$('#rpNext').onclick=()=>{if(rulePg<RULE_PAGES.length-1){rulePg++;renderMenu()}};
+$('#prepStart').onclick=()=>{opt.size=prepSize();saveOpt();start(prepMode)};
+$('#prepTutGo').onclick=()=>startTut();
 document.querySelectorAll('[data-sz]').forEach(b=>b.onclick=()=>{opt.size=+b.dataset.sz;saveOpt();syncBtns()});
 document.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{opt.tsz=+b.dataset.ts;saveOpt();syncBtns()});
 const cycleSnd=()=>{opt.snd=((opt.snd||0)+1)%3;saveOpt();syncBtns();if(opt.snd!==0)stopSong();else{audio();MUS.cur=null;musTick()}};
@@ -1191,13 +1259,9 @@ $('#bFull').onclick=async()=>{try{if(document.fullscreenElement)await document.e
 if(!document.documentElement.requestFullscreen)$('#bFull').classList.add('hide');
 document.addEventListener('fullscreenchange',()=>{$('#bFull').textContent=document.fullscreenElement?'全画面をやめる':'全画面';setTimeout(layout,60)});
 $('#bMenu').onclick=()=>{if(NET)netLeave();else show('menu')};
-$('#goSolo').onclick=()=>start('solo');
-$('#goCpu').onclick=()=>start('cpu');
 $('#goTut').onclick=()=>startTut();
 $('#tRetry').onclick=()=>{if(G&&G.tut&&!G.over)tutSetup()};
 $('#tSkip').onclick=()=>{if(G&&G.tut&&!G.over)tutNext()};
-$('#goBingo').onclick=()=>start('bingo');
-$('#goFill').onclick=()=>start('fill');
 addEventListener('resize',()=>{clearTimeout(window.__rz);window.__rz=setTimeout(()=>G&&layout(),120)});
 let roPend=false;const infoRO=new ResizeObserver(()=>{if(roPend)return;roPend=true;requestAnimationFrame(()=>{roPend=false;if(G&&!$('#game').classList.contains('hide'))layout()})});infoRO.observe($('#info'));infoRO.observe($('#info2'));
 document.fonts&&document.fonts.ready.then(()=>{});
@@ -1301,7 +1365,7 @@ function myPeer(){const me=NET.room.peers().find(p=>p.sameTab);return me?me.peer
 function codePeers(){return NET.room.peers().filter(p=>p.presence&&p.presence.code===NET.code)}
 function hostPeerObj(){return codePeers().find(p=>p.presence.role==='host')}
 async function netOpen(role,code){
-  myName=cleanName($('#nm').value)||CH[opt.c].name;try{localStorage.setItem('sq-stack-name',myName)}catch(e){}
+  myName=cleanName($('#nm').value);try{localStorage.setItem('sq-stack-name',myName)}catch(e){}
   netErr('つないでいます…');
   let room=null;
   if(!IN_CLAUDE)netErr(role==='host'?'部屋を作っています…':'部屋の親につないでいます…');
@@ -1329,7 +1393,7 @@ function memList(){
   for(const p of ps)if(!NET.seen.has(p.peer))NET.seen.set(p.peer,Date.now());
   const others=ps.filter(p=>p.peer!==me&&p.presence.role==='guest').sort((a,b)=>NET.seen.get(a.peer)-NET.seen.get(b.peer));
   const tmOf=pr=>pr&&(pr.tm===0||pr.tm===1)?pr.tm:-1;
-  const all=[{peer:me,name:myName,c:opt.c,t:NET.myTm},...others.map(p=>({peer:p.peer,name:cleanName(p.presence.name)||'だれか',c:Number.isInteger(p.presence.c)&&p.presence.c>=0&&p.presence.c<CH.length?p.presence.c:0,t:tmOf(p.presence)}))].slice(0,8);
+  const all=[{peer:me,name:myName,c:opt.c,t:NET.myTm},...others.map(p=>({peer:p.peer,name:cleanName(p.presence.name)||'',c:Number.isInteger(p.presence.c)&&p.presence.c>=0&&p.presence.c<CH.length?p.presence.c:0,t:tmOf(p.presence)}))].slice(0,8);
   const cnt=[0,0];for(const m of all)if(m.t>=0)cnt[m.t]++;
   NET.auto=NET.auto||new Map();
   for(const m of all)if(m.t<0&&NET.auto.has(m.peer)){m.t=NET.auto.get(m.peer);cnt[m.t]++}
@@ -1350,6 +1414,7 @@ function netPeers(){
   }
   if(!$('#lobby').classList.contains('hide'))renderLobby();
 }
+function lobbyChars(){charGrid($('#lChars'),()=>{lobbyChars();if(NET){pres({c:opt.c});netPeers()}})}
 function renderLobby(){
   if(!NET)return;
   $('#lCode').textContent=NET.code;
@@ -1367,13 +1432,13 @@ function renderLobby(){
       const li=document.createElement('li');
       const k=document.createElement('canvas');k.width=FW;k.height=FH;const c=CH[Number.isInteger(m[2])&&m[2]>=0&&m[2]<CH.length?m[2]:0];
       const dr=()=>k.getContext('2d').drawImage(c.im,0,0,FW,FH,0,0,FW,FH);if(c.im.complete)dr();else c.im.onload=dr;
-      const nm=document.createElement('span');nm.textContent=cleanName(m[1])||'だれか';
+      const nm=document.createElement('span');nm.textContent=cleanName(m[1])||(CH[m[2]]&&CH[m[2]].name)||'だれか';
       const tag=document.createElement('small');tag.textContent=[m[0]===hostPeer?'親':'',m[0]===me?'あなた':''].filter(Boolean).join('・');
       li.append(k,nm,tag);ul.appendChild(li);
     });
   });
   const n=mem.length,cpu=host?NET.cfg.cpu:(hp&&hp.presence.cfg&&hp.presence.cfg.cpu),ca=mem.filter(m=>m[3]===0).length,cb=n-ca;
-  $('#lInfo').textContent=`${n}人（${ca}対${cb}）${cpu&&ca!==cb?`。少ないチームにCPUが${Math.abs(ca-cb)}人入ります`:''}。最大8人。仲間は、メニューの「入る」にこの部屋コードを入れます。`;
+  $('#lInfo').textContent=`${n}人（${ca}対${cb}）${cpu&&ca!==cb?`。少ないチームにCPUが${Math.abs(ca-cb)}人入ります`:''}。最大8人。仲間は、「みんなで遊ぶ」の「部屋に入る」にこの部屋コードを入れます。`;
   $('#lHost').classList.toggle('hide',!host);
   if(host){
     document.querySelectorAll('[data-om]').forEach(b=>b.classList.toggle('on',b.dataset.om===NET.cfg.mode));
@@ -1400,7 +1465,7 @@ function buildOnline(cfg,slots,mine){
   G={mode:bingo?'bingo':'cpu',bingo,online:true,sheet:Array.from({length:12},()=>({o:-1,lock:false,m:1,t:-1e9})),lineOwner:{},st:Array.from({length:N},()=>[]),fresh:new Float64Array(N).fill(-1e9),pl:[],fix:[],fx:[],parts:[],start:now+3000,dur:120000,life:!bingo,over:false,shake:-1e9,
      ids:[0,1],tm:mkTeams(),chain:{},bd:[],hi:{},col:TCOL.slice(),myTeam:mine>=0?slots[mine].t:-1,evq:[],evs:0,lastQ:0};
   const per=[0,1].map(t=>slots.filter(s=>s.t===t).length),sp=teamSpots(Math.max(per[0],per[1],1)),used=[0,0];
-  slots.forEach((sl,i)=>{const t=sl.t===1?1:0,cell=sp[t][used[t]++];const p=mkPlayer(i,sl.k==='cpu'?'cpu':'net',sl.c,cell,t);p.isMe=i===mine;p.peer=sl.peer||null;p.name=sl.k==='cpu'?'CPU':cleanName(sl.name)||'だれか';p.tx=p.x;p.ty=p.y;G.pl.push(p)});
+  slots.forEach((sl,i)=>{const t=sl.t===1?1:0,cell=sp[t][used[t]++];const p=mkPlayer(i,sl.k==='cpu'?'cpu':'net',sl.c,cell,t);p.isMe=i===mine;p.peer=sl.peer||null;p.name=sl.k==='cpu'?'CPU':cleanName(sl.name)||(CH[sl.c]&&CH[sl.c].name)||'だれか';p.tx=p.x;p.ty=p.y;G.pl.push(p)});
   const tn=[0,1].map(t=>TNAME[t]+(G.myTeam===t?'（あなた）':''));
   if(G.life){setupHP(per,cfg.hcap!==false);lifeBars([0,1].map(t=>G.myTeam===t?(t?'青':'赤')+'（あなた）':TNAME[t]))}else{teamChips(tn);[0,1].forEach(t=>{const e=$('#s'+t);if(e)e.insertAdjacentText('afterend','本')})}
   G.mine=mine;G.pend={};G.q=[];G.delay=0;
