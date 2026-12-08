@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ゲームのいりぐち</title>
+<meta name="claude:search" content="ブラウザで遊べる2本のドット絵ゲームへの入り口ページ。見下ろし型アクション「ドット王国」と、タイルを積んで正方形で消すパズルアクション「スクエア・スタック」を、画面写真と短い説明つきのカードで並べ、ボタンから各ゲームを開ける。夜のゲームセンターのような暗い背景に、ドット風の文字。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+1p:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 友だちに渡す、わくわくするゲームの入口。短く楽しく
+   IDEA: 夜のゲームセンターに並ぶ2台の筐体（カード）
+   PICTURE: 実際のゲーム画面をドットのままくっきり大きく
+   COLOUR and TYPE: 深い藍の床、金の見出し、ゲームごとの色（赤じゅうたん／赤青タイル）。DotGothic16＋M PLUS 1p
+   LAYOUT: 小さな見出し→2枚のカードを横並び、600px以下で縦並び */
+:root{color-scheme:light dark;--bg:light-dark(#efeae0,#16131f);--card:light-dark(#fffdf8,#221d30);--ink:light-dark(#1d1a26,#f3efe6);--sub:light-dark(#5c566a,#b9b2c7);--gold:light-dark(#9a6b00,#f2c94c);--line:light-dark(#d9d1c2,#3a3350)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "M PLUS 1p",system-ui,sans-serif;overflow-x:clip;
+ background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;background-position:-1px -1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,56px) max(5vw,16px) 8px}
+h1{font:400 clamp(32px,6vw,48px)/1.1 "DotGothic16",monospace;margin:0;color:var(--gold);text-shadow:3px 3px 0 light-dark(#e2d6bd,#000)}
+header p{margin:10px 0 0;color:var(--sub)}
+</style>
+<header>
+  <h1>ゲームのいりぐち</h1>
+  <p>遊びたいゲームの「遊ぶ」を押してください。スマホでもパソコンでも、ブラウザだけで遊べます。</p>
+</header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:20px max(5vw,16px) 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,32px)}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr)}}
+.game{background:var(--card);border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;box-shadow:6px 6px 0 light-dark(#d9d1c2,#0b0912)}
+.shot{display:block;aspect-ratio:3/2;background:#111;position:relative;overflow:hidden}
+.shot img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;display:block;transition:transform .3s}
+.game:hover .shot img{transform:scale(1.03)}
+.tag{position:absolute;left:12px;bottom:12px;font:13px/1 "DotGothic16",monospace;background:rgba(0,0,0,.72);color:#fff;padding:7px 9px;border-radius:3px}
+.body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:10px;flex:1}
+h2{font:400 28px/1.15 "DotGothic16",monospace;margin:0}
+.lead{margin:0;font-weight:700}
+.body ul{margin:0;padding-left:1.2em;color:var(--sub)}
+.body li{margin:2px 0}
+.play{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:4px;text-decoration:none;font:400 20px/1 "DotGothic16",monospace;color:#fff;background:var(--c);box-shadow:0 4px 0 var(--d);transition:transform .08s,box-shadow .08s}
+.play:hover{filter:brightness(1.08)}
+.play:active{transform:translateY(3px);box-shadow:0 1px 0 var(--d)}
+.play:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.dot{--c:#c0392b;--d:#7d2219}
+.stack{--c:#2f7fd1;--d:#1d4f85}
+</style>
+<main>
+  <article class="game dot">
+    <a class="shot" href="https://shibata-yoshiyuki.github.io/test001/">
+      <img src="dot.webp" alt="ドット王国のお城の中。赤いじゅうたんの先に王様がいて、騎士や仲間が立っている" width="720" height="480">
+      <span class="tag">アクション・最大10人</span>
+    </a>
+    <div class="body">
+      <h2>ドット王国</h2>
+      <p class="lead">見下ろし型のドット絵アクション。仲間といっしょに冒険しよう。</p>
+      <ul>
+        <li>ストーリー：城を守り、4つの秘宝を集めて魔王を倒す</li>
+        <li>協力：島めぐり。みんなで島を越えて魔王の島へ</li>
+        <li>対戦：プレイヤー同士で倒し合う</li>
+      </ul>
+      <a class="play" href="https://shibata-yoshiyuki.github.io/test001/">遊ぶ ▶</a>
+    </div>
+  </article>
+
+  <article class="game stack">
+    <a class="shot" href="https://shibata-yoshiyuki.github.io/test001/stack/">
+      <img src="stack.webp" alt="スクエア・スタックの対戦中の盤面。赤と青のタイルが積み上がり、予想ダメージが表示されている" width="660" height="440">
+      <span class="tag">パズルアクション・最大8人</span>
+    </a>
+    <div class="body">
+      <h2>スクエア・スタック</h2>
+      <p class="lead">歩いて積んで、四角で消す。自分の色の正方形で相手のライフを削ろう。</p>
+      <ul>
+        <li>ひとりで：CPUとチーム戦、スコアアタックなど</li>
+        <li>みんなで：部屋コードで、赤と青のチーム戦</li>
+        <li>はじめての人は「ルール説明」から（約1分）</li>
+      </ul>
+      <a class="play" href="https://shibata-yoshiyuki.github.io/test001/stack/">遊ぶ ▶</a>
+    </div>
+  </article>
+</main>
+</body>
+</html>
