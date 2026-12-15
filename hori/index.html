@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
 <title>ほりほりピクロス</title>
 <meta name="claude:search" content="みんなで同じピクロスの盤の上を歩き回り、正しいマスの床を掘っていくパズルアクションゲーム。正しく掘ると点数が入り、間違えると減点。ドット絵のキャラを選んで、CPUと点数を競うか、ひとりでタイムアタックをするか、部屋の番号でオンライン対戦をする。全部掘ると色つきのドット絵が完成する。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,7 +10,7 @@
 <style>
 :root{color-scheme:dark;--bg:#24170f;--pan:#3a2717;--pan2:#4b331f;--ink:#fff1d6;--sub:#cfae85;--acc:#ffcf3f;--red:#ff6b5a;--grn:#8fd16a}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DotGothic16",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
@@ -32,6 +32,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #tm{font-size:15px;color:var(--sub);white-space:nowrap}
 #stage{flex:1;position:relative}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#app,#app *{touch-action:none}
+.ov,.ov *{touch-action:pan-y}
 #pad{display:none;justify-content:space-between;align-items:center;padding:6px 14px 14px;gap:10px}
 body.touch #pad{display:flex}
 #dp{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px}
@@ -649,6 +651,25 @@ function netTick(){if(!NET)return;const now=performance.now();
   if(G&&!G.over){const q=ME(),pos=[+q.x.toFixed(2),+q.y.toFixed(2),ROWS[q.dir],q.mv?1:0],k=pos.join(',');if(k!==NET.posK&&now-(NET.posT||0)>60){NET.posK=k;NET.posT=now;pres({pos})}}}
 addEventListener('beforeunload',()=>{if(NET)netLeave()});
 
+/* ---------- 拡大させない ---------- */
+// iPad の Safari は「拡大させない」の設定を無視するので、2本指・ダブルタップ・Ctrl＋ホイールを止める。それでも拡大されたら元の大きさに戻す
+['gesturestart','gesturechange','gestureend'].forEach(k=>document.addEventListener(k,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault()},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0',';'].includes(e.key))e.preventDefault()});
+// 遊ぶ画面（ボタン・盤）では、すばやく続けてタップしても拡大しないように、タッチの既定の動きを止める（ボタンは pointer で動く）
+let lastTouch=0;
+$('#app').addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouch<350)e.preventDefault();lastTouch=now},{passive:false});
+['#pad','#cv'].forEach(s=>$(s).addEventListener('touchstart',e=>e.preventDefault(),{passive:false}));
+let unzoomAt=-1e9;
+function unzoom(){const vv=window.visualViewport;if(!vv||vv.scale<=1.01||performance.now()-unzoomAt<800)return;unzoomAt=performance.now();
+  const m=document.querySelector('meta[name=viewport]');if(!m)return;const c=m.content;
+  m.content=c.replace(/maximum-scale=[\d.]+/,'maximum-scale=1.01');   // (変えると Safari が1倍にもどる)
+  setTimeout(()=>{m.content=c;window.scrollTo(0,0);resize()},60)}
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>setTimeout(unzoom,250));visualViewport.addEventListener('scroll',()=>setTimeout(unzoom,250))}
+setInterval(unzoom,1500);
+
 /* ---------- input ---------- */
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
 addEventListener('keydown',e=>{if(!G||$('#res').classList.contains('on')||e.target.tagName==='INPUT')return;const d=KM[e.code];
@@ -660,7 +681,7 @@ cv.addEventListener('pointerdown',e=>{if(!G||G.over||G.cd>0)return;const r=cv.ge
   if(i<0||j<0||i>=N||j>=N)return;const q=ME();if(e.pointerType!=='mouse')document.body.classList.add('touch');
   if(!q.mv&&q.tx===j&&q.ty===i)startDig(q);else{pathTo(q,j,i);q.digAfter=0}});
 document.querySelectorAll('#dp button').forEach(b=>{const d=b.dataset.d;
-  const on=e=>{e.preventDefault();b.classList.add('on');if(!held.includes(d))held.push(d);if(G)ME().path=[]};
+  const on=e=>{e.preventDefault();b.classList.add('on');if(!held.includes(d))held.push(d);if(G){const q=ME();q.path=[];q.digAfter=0;if(G.cd<=0&&!G.over&&!q.mv&&q.dg<=0&&q.stun<=0&&!stepTo(q,d))q.dir=d}};
   const off=()=>{b.classList.remove('on');const k=held.indexOf(d);if(k>=0)held.splice(k,1)};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
 $('#dig').addEventListener('pointerdown',e=>{e.preventDefault();if(G)startDig(ME())});
