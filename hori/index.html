@@ -34,24 +34,18 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #app,#app *{touch-action:none}
 .ov,.ov *{touch-action:pan-y}
-#pad{display:none;justify-content:space-between;align-items:center;padding:6px 14px 14px;gap:10px}
-body.touch #pad{display:flex}
-#dp{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px}
-#dp button{background:var(--pan2);border-radius:10px;font-size:22px;box-shadow:0 4px 0 #1a0f08}
-#dp button:active,#dp button.on{transform:translateY(3px);box-shadow:0 1px 0 #1a0f08;background:#5e4128}
-#dig{width:112px;height:112px;border-radius:50%;background:var(--acc);color:#3a2310;font-size:26px;box-shadow:0 6px 0 #a87a12}
-#dig:active{transform:translateY(4px);box-shadow:0 2px 0 #a87a12}
-#help{font-size:13px;color:var(--sub);text-align:center;padding:2px 8px 8px}
-body.touch #help{display:none}
+#stick{position:fixed;z-index:4;width:72px;height:72px;margin:-36px 0 0 -36px;border:2px solid rgba(255,241,214,.4);border-radius:50%;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:rgba(255,207,63,.6)}
+#help{font-size:13px;color:var(--sub);text-align:center;padding:2px 8px 10px}
+#help .t{display:none}
+body.touch #help .t{display:inline}
+body.touch #help .k{display:none}
 </style>
 <div id="app">
   <div id="hud"><span class="ttl">ほりほりピクロス</span><span id="tm"></span><button id="quit">やめる</button><div id="scores"></div></div>
   <div id="stage"><canvas id="cv"></canvas></div>
-  <div id="help">矢印キー・WASDで歩く／スペース・Jで掘る／マスをクリックでそこへ歩く（自分のマスをクリックで掘る）</div>
-  <div id="pad">
-    <div id="dp"><span></span><button data-d="up">▲</button><span></span><button data-d="left">◀</button><span></span><button data-d="right">▶</button><span></span><button data-d="down">▼</button><span></span></div>
-    <button id="dig">ほる</button>
-  </div>
+  <div id="help"><span class="k">矢印キー・WASDで歩く／スペース・Jで足もとを掘る（マウスでも：押したままずらすと歩く・クリックで掘る）</span><span class="t">どこでも押したままずらすと歩く／タップで足もとを掘る</span></div>
+  <div id="stick" hidden><i></i></div>
 </div>
 
 <style>
@@ -285,7 +279,7 @@ function newGame(spec){
   G={p,solo,role:spec.role,me:spec.me,gid:spec.gid||0,spec:{pz:spec.pz,pl:spec.pl},ev:[],evN:0,evSeen:0,pv:0,dug:p.a.map(r=>r.map(()=>0)),miss:p.a.map(r=>r.map(()=>0)),rowD:p.rc.map(c=>c.length?0:1),colD:p.cc.map(c=>c.length?0:1),left:p.fill,
     t:0,cd:3.2,over:0,fx:[],pops:[],
     pl:pl.map((q,i)=>Object.assign(q,{i,col:PCOL[i],nx:starts[i][0],ny:starts[i][1],x:starts[i][0],y:starts[i][1],tx:starts[i][0],ty:starts[i][1],dir:'up',mv:0,dg:0,dc:null,stun:0,score:0,ok:0,ng:0,ln:0,path:[],anim:0}))};
-  hudInit();['#title','#res','#wait'].forEach(s=>$(s).classList.remove('on'));held.length=0;lastCd=4;resize();
+  hudInit();['#title','#res','#wait'].forEach(s=>$(s).classList.remove('on'));held.length=0;stick=null;ptr=null;$('#stick').hidden=true;lastCd=4;resize();
 }
 const pname=q=>q.i===G.me?'あなた':q.name+(q.cpu&&(G.role==='host'||G.role==='guest')?'・CPU':'');
 function hudInit(){$('#scores').innerHTML=G.pl.map(q=>`<div class="sc${q.i===G.me?' me':''}" style="--c:${q.col}"><i class="fc"></i><div><div class="nm">${pname(q)}</div><div class="pt">0</div></div></div>`).join('');
@@ -305,9 +299,9 @@ const kc=new Map();
 function known(d){const key=G.pv+':'+d;if(!kc.has(key)){if(kc.size>40)kc.clear();kc.set(key,deduce(pub(),d))}return kc.get(key)}
 
 /* ---------- actions ---------- */
-function canDig(x,y){return !G.dug[y][x]&&!G.miss[y][x]}
+function canDig(x,y){return !G.dug[y][x]&&!G.miss[y][x]&&!G.rowD[y]&&!G.colD[x]}   // (完成した行・列の残りは空白とわかっているので掘らない)
 function startDig(q){if(q.mv||q.dg>0||q.stun>0||G.over||G.cd>0)return;const x=q.tx,y=q.ty;
-  if(!canDig(x,y)){if(q.i===G.me)pop(x,y,G.miss[y][x]?'×のマス':'もう掘った','#cfae85');return}
+  if(!canDig(x,y)){if(q.i===G.me){pop(x,y,G.dug[y][x]?'もう掘った':'×のマス','#cfae85')}return}
   if(G.role==='guest'){q.dg=DIG;q.dc=[x,y];q.path=[];snd('dig');netDig(x,y);return}
   beginDig(q,x,y)}
 function beginDig(q,x,y){q.dg=DIG;q.dc=[x,y];q.path=[];if(G.p.a[y][x]&&G.left===1&&!G.slow){G.slow=1;G.slowC=[x,y];snd('slow')}if(q.i===G.me)snd('dig')}
@@ -330,17 +324,18 @@ function endGame(){G.over=1;G.endT=0;G.slow=0;const top=Math.max(...G.pl.map(q=>
 
 /* ---------- movement ---------- */
 const DV={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
-const held=[];
+const held=[];let stick=null;
+const curDir=()=>held.length?held[held.length-1]:stick;
 function stepTo(q,d){const [dx,dy]=DV[d];q.dir=d;const nx=q.tx+dx,ny=q.ty+dy;if(nx<0||ny<0||nx>=N||ny>=N)return 0;q.tx=nx;q.ty=ny;q.mv=1;return 1}
 function pathTo(q,x,y){const p=[];let cx=q.tx,cy=q.ty;while(cx!==x){const d=x>cx?'right':'left';p.push(d);cx+=DV[d][0]}while(cy!==y){const d=y>cy?'down':'up';p.push(d);cy+=DV[d][1]}q.path=p}
 function move(q,dt,spd){
   if(q.dg>0){q.dg-=dt;if(q.dg<=0){if(G.role==='guest')q.dc=null;else finishDig(q)}return}
   if(q.stun>0){q.stun-=dt;return}
-  if(!q.mv){let d=null;if(q.i===G.me&&held.length){d=held[held.length-1];q.path=[]}else if(q.path.length)d=q.path.shift();
+  if(!q.mv){let d=null;if(q.i===G.me&&curDir()){d=curDir();q.path=[]}else if(q.path.length)d=q.path.shift();
     if(d&&!stepTo(q,d))q.dir=d}
   if(q.mv){const s=spd*dt,dx=q.tx-q.x,dy=q.ty-q.y,dist=Math.hypot(dx,dy);q.anim+=dt;
     if(dist<=s){q.x=q.tx;q.y=q.ty;q.mv=0;
-      if(q.i===G.me&&held.length){const d=held[held.length-1];if(!stepTo(q,d))q.dir=d}else if(q.path.length)stepTo(q,q.path.shift());
+      if(q.i===G.me&&curDir()){const d=curDir();if(!stepTo(q,d))q.dir=d}else if(q.path.length)stepTo(q,q.path.shift());
       if(q.i===G.me&&q.digAfter&&!q.mv&&!q.path.length){q.digAfter=0;startDig(q)}}
     else{q.x+=dx/dist*s;q.y+=dy/dist*s}}}
 
@@ -661,7 +656,7 @@ addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0',';'].
 // 遊ぶ画面（ボタン・盤）では、すばやく続けてタップしても拡大しないように、タッチの既定の動きを止める（ボタンは pointer で動く）
 let lastTouch=0;
 $('#app').addEventListener('touchend',e=>{const now=Date.now();if(now-lastTouch<350)e.preventDefault();lastTouch=now},{passive:false});
-['#pad','#cv'].forEach(s=>$(s).addEventListener('touchstart',e=>e.preventDefault(),{passive:false}));
+$('#stage').addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 let unzoomAt=-1e9;
 function unzoom(){const vv=window.visualViewport;if(!vv||vv.scale<=1.01||performance.now()-unzoomAt<800)return;unzoomAt=performance.now();
   const m=document.querySelector('meta[name=viewport]');if(!m)return;const c=m.content;
@@ -673,18 +668,28 @@ setInterval(unzoom,1500);
 /* ---------- input ---------- */
 const KM={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right'};
 addEventListener('keydown',e=>{if(!G||$('#res').classList.contains('on')||e.target.tagName==='INPUT')return;const d=KM[e.code];
-  if(d){e.preventDefault();if(!held.includes(d))held.push(d);const q=ME();q.path=[];q.digAfter=0;if(G.cd<=0&&!G.over&&!q.mv&&q.dg<=0&&q.stun<=0&&!stepTo(q,d))q.dir=d}
+  if(d){e.preventDefault();if(!held.includes(d))held.push(d);ME().digAfter=0;stepNow(d)}
   else if(e.code==='Space'||e.code==='KeyJ'||e.code==='Enter'){e.preventDefault();if(!e.repeat)startDig(ME())}});
 addEventListener('keyup',e=>{const d=KM[e.code];if(d){const k=held.indexOf(d);if(k>=0)held.splice(k,1)}});
-addEventListener('blur',()=>held.length=0);
-cv.addEventListener('pointerdown',e=>{if(!G||G.over||G.cd>0)return;const r=cv.getBoundingClientRect(),j=Math.floor((e.clientX-r.left-ox)/cs),i=Math.floor((e.clientY-r.top-oy)/cs);
-  if(i<0||j<0||i>=N||j>=N)return;const q=ME();if(e.pointerType!=='mouse')document.body.classList.add('touch');
-  if(!q.mv&&q.tx===j&&q.ty===i)startDig(q);else{pathTo(q,j,i);q.digAfter=0}});
-document.querySelectorAll('#dp button').forEach(b=>{const d=b.dataset.d;
-  const on=e=>{e.preventDefault();b.classList.add('on');if(!held.includes(d))held.push(d);if(G){const q=ME();q.path=[];q.digAfter=0;if(G.cd<=0&&!G.over&&!q.mv&&q.dg<=0&&q.stun<=0&&!stepTo(q,d))q.dir=d}};
-  const off=()=>{b.classList.remove('on');const k=held.indexOf(d);if(k>=0)held.splice(k,1)};
-  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
-$('#dig').addEventListener('pointerdown',e=>{e.preventDefault();if(G)startDig(ME())});
+addEventListener('blur',()=>{held.length=0;stick=null});
+// 画面のどこでも：押したままずらすとスティック（上下左右のいちばん強い向きに歩く）、ずらさずに離すと足もとを掘る
+let ptr=null;const stEl=$('#stick');
+const playing=()=>G&&!G.over&&!['#title','#res','#wait'].some(s=>$(s).classList.contains('on'));
+function tapDig(){const q=ME();if(q.mv){q.digAfter=1}else startDig(q)}
+function stepNow(d){const q=ME();q.path=[];if(G.cd<=0&&!G.over&&!q.mv&&q.dg<=0&&q.stun<=0&&!stepTo(q,d))q.dir=d}
+$('#app').addEventListener('pointerdown',e=>{if(ptr||!playing()||e.target.closest('button'))return;if(e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();if(e.pointerType!=='mouse')document.body.classList.add('touch');
+  ptr={id:e.pointerId,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:0};
+  const m=40;stEl.style.left=Math.min(innerWidth-m,Math.max(m,e.clientX))+'px';stEl.style.top=Math.min(innerHeight-m,Math.max(m,e.clientY))+'px';stEl.firstChild.style.transform='';stEl.hidden=false;
+  try{$('#app').setPointerCapture(e.pointerId)}catch(_){}},{passive:false});
+$('#app').addEventListener('pointermove',e=>{if(!ptr||e.pointerId!==ptr.id)return;
+  const dx=e.clientX-ptr.sx,dy=e.clientY-ptr.sy,len=Math.hypot(dx,dy);
+  const k=Math.min(len,24)/(len||1);stEl.firstChild.style.transform=`translate(${dx*k}px,${dy*k}px)`;
+  if(len>12){ptr.moved=1;const d=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');if(d!==stick){stick=d;if(G&&!held.length)stepNow(d)}}
+  else if(ptr.moved&&len<6)stick=null});
+function endPtr(e){if(!ptr||e.pointerId!==ptr.id)return;const tap=!ptr.moved&&performance.now()-ptr.t<400;ptr=null;stick=null;stEl.hidden=true;
+  if(tap&&e.type==='pointerup'&&playing())tapDig()}
+['pointerup','pointercancel','lostpointercapture'].forEach(k=>$('#app').addEventListener(k,endPtr));
 if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
 addEventListener('pointerdown',e=>{if(e.pointerType==='touch')document.body.classList.add('touch')},{once:true});
 }
