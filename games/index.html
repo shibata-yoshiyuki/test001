@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ゲームのいりぐち</title>
-<meta name="claude:search" content="ブラウザで遊べる4本のドット絵ゲームへの入り口ページ。見下ろし型アクション「ドット王国」、タイルを積んで正方形で消すパズルアクション「スクエア・スタック」、みんなで同じピクロスの盤を掘る「ほりほりピクロス」、雲に乗って飛ぶ横スクロールシューティング「そらの大さわぎ」を、画面写真と短い説明つきのカードで並べ、ボタンから各ゲームを開ける。夜のゲームセンターのような暗い背景に、ドット風の文字。">
+<meta name="claude:search" content="ブラウザで遊べる4本のドット絵ゲームへの入り口ページ。見下ろし型アクション「ドット王国」、タイルを積んで正方形で消すパズルアクション「スクエア・スタック」、みんなで同じピクロスの盤を掘る「ほりほりピクロス」、雲に乗って飛び、乗り物を乗りかえていく横スクロールシューティング「ドット王国 おそらでドッカン！」を、画面写真と短い説明つきのカードで並べ、ボタンから各ゲームを開ける。夜のゲームセンターのような暗い背景に、ドット風の文字。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=M+PLUS+1p:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "M PLUS 1p",s
 </head>
 <body>
 <style>
-header{max-width:1100px;margin:0 auto;padding:clamp(28px,5vw,56px) max(5vw,16px) 8px}
+header{max-width:960px;margin:0 auto;padding:clamp(28px,5vw,56px) max(5vw,16px) 8px}
 h1{font:400 clamp(32px,6vw,48px)/1.1 "DotGothic16",monospace;margin:0;color:var(--gold);text-shadow:3px 3px 0 light-dark(#e2d6bd,#000)}
 header p{margin:10px 0 0;color:var(--sub)}
 </style>
@@ -33,7 +33,7 @@ header p{margin:10px 0 0;color:var(--sub)}
 </header>
 
 <style>
-main{max-width:1100px;margin:0 auto;padding:20px max(5vw,16px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(18px,3vw,32px)}
+main{max-width:960px;margin:0 auto;padding:20px max(5vw,16px) 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,32px)}
 .game{background:var(--card);border:2px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column;box-shadow:6px 6px 0 light-dark(#d9d1c2,#0b0912)}
 .shot{display:block;aspect-ratio:3/2;background:#111;position:relative;overflow:hidden}
 .shot img{width:100%;height:100%;object-fit:cover;image-rendering:pixelated;display:block;transition:transform .3s}
@@ -51,7 +51,8 @@ h2{font:400 28px/1.15 "DotGothic16",monospace;margin:0}
 .dot{--c:#c0392b;--d:#7d2219}
 .stack{--c:#2f7fd1;--d:#1d4f85}
 .hori{--c:#c7861a;--d:#7a520d}
-.sora{--c:#3b7fd6;--d:#24508a}
+.sora{--c:#d9566f;--d:#8f3048}
+@media(max-width:700px){main{grid-template-columns:minmax(0,1fr)}}
 </style>
 <main>
   <article class="game dot">
@@ -106,14 +107,15 @@ h2{font:400 28px/1.15 "DotGothic16",monospace;margin:0}
   </article>
   <article class="game sora">
     <a class="shot" href="https://shibata-yoshiyuki.github.io/test001/sora/">
-      <img src="sora.webp" alt="そらの大さわぎの画面。雲に乗ったキャラが斬撃を撃ち、スライムの隊列やプロペラのコウモリが飛んでくる。ケーキの雲が浮かぶ青空" width="648" height="432">
+      <img src="sora.webp" alt="おそらでドッカン！の画面。紙飛行機に乗ったキャラが、王冠をかぶった巨大スライムの船と戦っている。ケーキの雲が浮かぶ青空" width="648" height="432">
       <span class="tag">シューティング・最大4人</span>
     </a>
     <div class="body">
-      <h2>そらの大さわぎ</h2>
+      <h2><small style="display:block;font-size:15px;color:var(--sub)">ドット王国</small>おそらでドッカン！</h2>
       <p class="lead">雲に乗って空を飛ぶ、にぎやかな横スクロールのシューティング。</p>
       <ul>
         <li>9人から選べる。キャラごとに撃ち方がちがう</li>
+        <li>紙飛行機・たこ焼き・カメ…敵が落とす乗り物に乗りかえ</li>
         <li>地図から4つの地方を好きな順に。最後は魔王の城</li>
         <li>みんなで：部屋の番号で、最大4人の協力</li>
       </ul>
