@@ -390,15 +390,15 @@ const IMG_SRC={
 };
 const IMG={};for(const k in IMG_SRC){const im=new Image();im.src=IMG_SRC[k];IMG[k]=im}
 const CH=[
- {id:'shibata',name:'柴田さん',wp:'刀',life:4,spd:1.18,d:'ふつう：前へ飛ぶ斬撃／ななめ：前と上ななめ／ひっさつ：長い斬撃（近いほど強い・敵の弾も消す）'},
- {id:'cyber',name:'サイバー',wp:'赤い杖',life:3,spd:0.82,d:'ふつう：赤い弾／ななめ：3方向／ひっさつ：太い炎のビーム'},
- {id:'yami',name:'ヤミさん',wp:'緑の杖',life:3,spd:0.82,d:'ふつう：緑の弾／ななめ：前と後ろ／ひっさつ：敵を追いかける緑の玉'},
- {id:'kitamura',name:'北村さん',wp:'大ハンマー',life:5,spd:1,d:'ふつう：大きくて遅い強いハンマー／ななめ：前と上下／ひっさつ：ためて離すと衝撃波／まもり：体のまわりの丸い盾'},
- {id:'yamada',name:'山田さん',wp:'いやしの杖',life:3,spd:1,d:'ふつう：ピンクの弾／ななめ：前と上ななめ／ひっさつ：広がるハートの輪／まもり：1回分の守り。20秒ごとにライフ＋1'},
- {id:'shindo',name:'新藤さん',wp:'弓',life:3,spd:1,d:'ふつう：敵を貫く矢／ななめ：前と上ななめの矢／ひっさつ：画面のはしまで貫く長い矢'},
- {id:'takeda',name:'武田さん',wp:'鞭',life:4,spd:1,d:'ふつう：前に伸びる鞭／ななめ：上下にも払う／ひっさつ：しなって前の広い範囲を払う'},
- {id:'kikuchi',name:'菊地さん',wp:'投げ斧',life:4,spd:1,d:'ふつう：もどってくる斧／ななめ：上ななめへも投げる／ひっさつ：大きな斧が自機のまわりを回る'},
- {id:'mabuchi',name:'馬淵さん',wp:'ロケット砲',life:3,spd:0.82,d:'ふつう：当たると爆発するロケット／ななめ：前と下ななめ／ひっさつ：大爆発のロケット'}];
+ {id:'shibata',name:'柴田さん',wp:'刀',life:4,spd:1.18,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と上ななめ／ひっさつ：長い斬撃（近いほど強い・敵の弾も消す）'},
+ {id:'cyber',name:'サイバー',wp:'赤い杖',life:3,spd:0.82,d:'ふつう：小さな弾（みんな同じ）／ななめ：3方向／ひっさつ：太い炎のビーム'},
+ {id:'yami',name:'ヤミさん',wp:'緑の杖',life:3,spd:0.82,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と後ろ／ひっさつ：敵を追いかける緑の玉'},
+ {id:'kitamura',name:'北村さん',wp:'大ハンマー',life:5,spd:1,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と上下／ひっさつ：ためて離すと衝撃波／まもり：体のまわりの丸い盾'},
+ {id:'yamada',name:'山田さん',wp:'いやしの杖',life:3,spd:1,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と上ななめ／ひっさつ：広がるハートの輪／まもり：1回分の守り。20秒ごとにライフ＋1'},
+ {id:'shindo',name:'新藤さん',wp:'弓',life:3,spd:1,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と上ななめの矢／ひっさつ：画面のはしまで貫く長い矢'},
+ {id:'takeda',name:'武田さん',wp:'鞭',life:4,spd:1,d:'ふつう：小さな弾（みんな同じ）／ななめ：上下にも払う／ひっさつ：しなって前の広い範囲を払う'},
+ {id:'kikuchi',name:'菊地さん',wp:'投げ斧',life:4,spd:1,d:'ふつう：小さな弾（みんな同じ）／ななめ：上ななめへも投げる／ひっさつ：大きな斧が自機のまわりを回る'},
+ {id:'mabuchi',name:'馬淵さん',wp:'ロケット砲',life:3,spd:0.82,d:'ふつう：小さな弾（みんな同じ）／ななめ：前と下ななめ／ひっさつ：大爆発のロケット'}];
 let chosen=(()=>{try{return localStorage.getItem('sora-char')||'shibata'}catch(e){return 'shibata'}})();
 if(!CH.some(c=>c.id===chosen))chosen='shibata';
 const RC=(rows,ov)=>mk(rows,Object.assign({},PAL,ov||{}));
@@ -1273,11 +1273,11 @@ function damage(){
 function updPlayer(){
   const p=G.p;if(!p.alive){touch.ax=touch.ay=0;return}
   if(p.inv>0)p.inv--;
-  p.speed=1.36*p.ch.spd+p.pw.speed*0.45;
+  p.speed=1.0*p.ch.spd+p.pw.speed*0.4;
   let dx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
   let dy=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
   if(dx||dy){const l=Math.hypot(dx,dy);p.x+=dx/l*p.speed;p.y+=dy/l*p.speed}
-  if(touch.ax||touch.ay){const cap=5;
+  if(touch.ax||touch.ay){const cap=p.speed*1.3,bk=24;touch.ax=Math.max(-bk,Math.min(bk,touch.ax));touch.ay=Math.max(-bk,Math.min(bk,touch.ay));
     const mx=Math.max(-cap,Math.min(cap,touch.ax)),my=Math.max(-cap,Math.min(cap,touch.ay));
     p.x+=mx;p.y+=my;touch.ax-=mx;touch.ay-=my}
   p.x=Math.max(10,Math.min(W-16,p.x));p.y=Math.max(18,Math.min(H-16,p.y));
@@ -1308,37 +1308,39 @@ function sweep(x,y,vis){G.fx.push({x,y,r:0,life:16,sw:1});sfx.swish();
   for(let i=0;i<10;i++)G.parts.push({x:x-10+Math.random()*60,y:y+8+Math.random()*40,vx:(Math.random()-0.5)*0.6,vy:0.8+Math.random(),life:30+Math.random()*20,col:i%2?'#ffcd75':'#ffffff'});
   if(vis)return;for(const e of G.en)if(!e.dead&&e.x>x-26&&e.x<x+66&&e.y>y-6&&e.y<y+76)hitEnemy(e,4)}
 function srcPos(i,ow){const a=ow||G.srcs||[G.p];return a[Math.min(i,a.length-1)]||G.p}
+const PEA={shibata:'#94b0c2',cyber:'#ef7d57',yami:'#a7f070',kitamura:'#ffcd75',yamada:'#ff77a8',shindo:'#73eff7',takeda:'#c28552',kikuchi:'#b0b0c8',mabuchi:'#ffa300'};
 function fire(p,o,i,ow){
   const m=p.pw.mode,nn=m==='nanami',hs=m==='hissatsu';
   const S=(k,q)=>G.shots.push(Object.assign({k,x:o.x+12,y:o.y,vx:5,vy:0,w:6,h:6,dmg:1,src:i,ow,age:0,hit:new Map(),re:1e9},q));
+  if(m==='normal'){S('pea',{w:4,h:3,dmg:1,col:PEA[p.ch.id]||'#ffffff'});return 10}
   switch(p.ch.id){
   case 'shibata':
     if(hs){S('big',{vx:5.5,w:10,h:26,dmg:3,erase:true});return 12}
-    S('slash',{w:6,h:9});if(nn)S('slash',{vx:4,vy:-2.6,w:6,h:9});return 8;
+    S('slash',{w:6,h:7});if(nn)S('slash',{vx:4,vy:-2.6,w:6,h:7});return 10;
   case 'cyber':
     if(hs){S('beam',{vx:8,w:24,h:8,dmg:0.5,pierce:true,re:1e9});return 3}
-    S('orb',{img:'orbR',dmg:1.45});if(nn){S('orb',{img:'orbR',vx:4.6,vy:-1.8,dmg:0.8});S('orb',{img:'orbR',vx:4.6,vy:1.8,dmg:0.8})}return 10;
+    S('orb',{img:'orbR',dmg:1});if(nn){S('orb',{img:'orbR',vx:4.6,vy:-1.8,dmg:0.6});S('orb',{img:'orbR',vx:4.6,vy:1.8,dmg:0.6})}return 10;
   case 'yami':
     if(hs){S('home',{img:'orbG',vx:3.5,vy:(p.ringc++%2?-1.5:1.5),dmg:2.2,w:7,h:7});return 9}
-    S('orb',{img:'orbG',dmg:1.45});if(nn)S('orb',{img:'orbG',x:o.x-6,vx:-5,dmg:1.45});return 10;
+    S('orb',{img:'orbG',dmg:1});if(nn)S('orb',{img:'orbG',x:o.x-6,vx:-5,dmg:1});return 10;
   case 'kitamura':
-    S('ham',{vx:3,w:20,h:20,dmg:2.6});if(nn){S('ham',{x:o.x,vx:0,vy:-3,w:20,h:20,dmg:2.6});S('ham',{x:o.x,vx:0,vy:3,w:20,h:20,dmg:2.6})}return 22;
+    S('ham',{vx:3,w:hs?20:12,h:hs?20:12,dmg:hs?2.6:2});if(nn){S('ham',{x:o.x,vx:0,vy:-3,w:12,h:12,dmg:2});S('ham',{x:o.x,vx:0,vy:3,w:12,h:12,dmg:2})}return hs?22:20;
   case 'yamada':
-    S('orb',{img:'orbM',dmg:1.5});if(nn)S('orb',{img:'orbM',vx:4,vy:-2.6,dmg:1.5});
+    S('orb',{img:'orbM',dmg:hs?1.4:1});if(nn)S('orb',{img:'orbM',vx:4,vy:-2.6,dmg:1});
     if(hs&&p.ringc++%4===0)G.shots.push({k:'ring',x:o.x+6,y:o.y,r:4,dmg:3.2,hit:new Map(),re:1e9,life:60,src:i,ow,age:0,vx:1,vy:0,w:0,h:0});
     return 10;
   case 'shindo':
     if(hs){S('larrow',{vx:9,w:44,h:5,dmg:3.6,pierce:true});return 15}
-    S('arrow',{vx:6.5,w:12,h:4,dmg:1.3,pierce:true});if(nn)S('arrow',{vx:5.6,vy:-2.6,w:10,h:6,dmg:1.3,pierce:true});return 9;
+    S('arrow',{vx:6.5,w:12,h:4,dmg:1,pierce:true});if(nn)S('arrow',{vx:5.6,vy:-2.6,w:10,h:6,dmg:1,pierce:true});return 11;
   case 'takeda':{
     const Wp=(dir,L,th,dmg,life)=>G.shots.push({k:'whip',dir,L,th,dmg,life,src:i,ow,age:0,pierce:true,hit:new Map(),re:1e9,x:o.x,y:o.y,vx:0,vy:0,w:0,h:0});
     if(hs){Wp('f',124,30,3.2,13);return 15}
-    Wp('f',88,7,2,10);if(nn){Wp('u',52,7,2,10);Wp('d',52,7,2,10)}return 12}
+    Wp('f',88,6,1.4,10);if(nn){Wp('u',52,6,1.4,10);Wp('d',52,6,1.4,10)}return 14}
   case 'kikuchi':
-    S('axe',{vx:6.4,w:hs?16:10,h:hs?16:10,dmg:hs?1.5:1,pierce:true,re:16,big:hs});if(nn)S('axe',{vx:5.4,vy:-2.6,w:10,h:10,dmg:1,pierce:true,re:16});return 20;
+    S('axe',{vx:6.4,w:hs?16:10,h:hs?16:10,dmg:hs?1.5:0.55,pierce:true,re:16,big:hs});if(nn)S('axe',{vx:5.4,vy:-2.6,w:10,h:10,dmg:0.55,pierce:true,re:16});return 20;
   case 'mabuchi':
     if(hs){S('rocket',{vx:2,w:12,h:7,dmg:5,rad:48,big:true});return 32}
-    S('rocket',{vx:2,w:9,h:5,dmg:2.2,rad:20});if(nn)S('rocket',{vx:2,vy:1.6,w:9,h:5,dmg:2.2,rad:20});return 26;
+    S('rocket',{vx:2,w:9,h:5,dmg:1.4,rad:14});if(nn)S('rocket',{vx:2,vy:1.6,w:9,h:5,dmg:1.4,rad:14});return 28;
   }
   return 9;
 }
@@ -1503,6 +1505,7 @@ function drawShot(s){
   switch(s.k){
   case 'big':at(SP.big,s.x-5,s.y-8);break;
   case 'm':at(SP.mis,s.x-2,s.y-1);break;
+  case 'pea':ctx.fillStyle=s.col;ctx.fillRect(R(s.x-2),R(s.y-1),3,2);ctx.fillStyle='#ffffff';ctx.fillRect(R(s.x),R(s.y-1),1,1);break;
   case 'pplane':at(MINI.pplane,s.x-5,s.y-2);break;
   case 'pbird':at(MINI.pbird,s.x-5,s.y-3+(s.age%8<4?0:1));break;
   case 'slash':at(SP.slash,s.x-3,s.y-4);break;
