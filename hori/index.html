@@ -155,6 +155,8 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
     <div class="seg" id="wlv"><button data-v="0" aria-pressed="false">よわい</button><button data-v="1" aria-pressed="true">ふつう</button><button data-v="2" aria-pressed="false">つよい</button></div>
   </div>
   <div id="wview"></div>
+  <div id="wtally"></div>
+  <button class="sub" id="wreset" hidden>成績をリセット</button>
   <button class="go" id="wstart">はじめる</button>
   <button class="sub" id="wleave">部屋を出る</button>
 </div></div>
@@ -178,6 +180,11 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
 .row2{display:flex;gap:8px;max-width:460px;margin:18px auto 0}
 .row2 button{flex:1;border-radius:12px;padding:12px;font-size:18px;background:var(--pan2);min-height:48px}
 .row2 button.pri{background:var(--acc);color:#3a2310}
+.row2{flex-wrap:wrap}
+#tally,#wtally{max-width:460px;margin:22px auto 0;text-align:start}
+#tally h2,#wtally h2{text-align:center;margin:0 0 4px}
+.tnote{color:var(--sub);font-size:13px;text-align:center;margin:0 0 8px}
+.rk.dim{opacity:.55}
 </style>
 <div class="ov" id="res"><div class="in">
   <h1 id="rt"></h1>
@@ -185,7 +192,8 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
   <canvas id="art" width="280" height="280"></canvas>
   <div id="rb"></div>
   <p class="pn" id="rnote"></p>
-  <div class="row2"><button id="again" class="pri">もう一度</button><button id="back">タイトルへ</button></div>
+  <div class="row2"><button id="next" class="pri">次の作品</button><button id="again" class="pri">もう一度</button><button id="back">タイトルへ</button></div>
+  <div id="tally"></div>
 </div></div>
 
 <script>
@@ -325,7 +333,7 @@ function pop(x,y,t,c,big){G.pops.push({x,y,t,c,a:0,big:big||1})}
 function burst(x,y,c,n){for(let k=0;k<n;k++)G.fx.push({x:x+.5,y:y+.5,vx:(Math.random()-.5)*4,vy:-Math.random()*4-1,a:0,c})}
 function lineFx(k,i){G.fx.push({line:k,i,a:0})}
 function saveClear(){const cl=ls.get('clear',{});cl[G.p.n]=1;ls.set('clear',cl)}
-function endGame(){G.over=1;G.endT=0;G.slow=0;const top=Math.max(...G.pl.map(q=>q.score));G.win=G.solo?[G.me]:G.pl.filter(q=>q.score===top).map(q=>q.i);snd('end');saveClear();
+function endGame(){G.over=1;G.endT=0;G.slow=0;const top=Math.max(...G.pl.map(q=>q.score));G.win=G.solo?[G.me]:G.pl.filter(q=>q.score===top).map(q=>q.i);snd('end');saveClear();tallyAdd();
   if(G.solo&&!G.p.tut){G.final=G.t+ME().ng*10;const b=ls.get('best.'+G.p.n,0);G.newBest=!b||G.final<b;if(G.newBest)ls.set('best.'+G.p.n,+G.final.toFixed(1))}}
 
 /* ---------- movement ---------- */
@@ -469,11 +477,31 @@ function tick(now){const dt=Math.min(.05,(now-last)/1000)*(G&&G.slow?.25:1);last
   requestAnimationFrame(tick)}
 requestAnimationFrame(tick);
 
+/* ---------- 何回か遊んだ成績（順位の回数） ---------- */
+// rows: {k:だれか, c:キャラ, cnt:[1位の回数, 2位, …], sum:合計点, n:遊んだ回数}。1位の多い順 → 2位の多い順 … → 合計点
+let TALLY=null;
+const rankOf=pl=>pl.map(q=>1+pl.filter(o=>o.score>q.score).length);
+function tallyAdd(){if(G.solo||G.p.tut||G.role==='guest')return;const rk=rankOf(G.pl);
+  if(!TALLY)TALLY={n:0,rows:[]};TALLY.n++;
+  G.pl.forEach((q,i)=>{if(G.role==='host'&&q.cpu)return;const k=G.role==='host'?(q.peer||'host'):'s'+i;
+    let r=TALLY.rows.find(r=>r.k===k);if(!r){r={k,c:q.c,cpu:q.cpu?1:0,cnt:[0,0,0,0,0,0],sum:0,n:0};TALLY.rows.push(r)}
+    r.c=q.c;r.cnt[rk[i]-1]++;r.sum+=q.score;r.n++})}
+const tallyOut=T=>T?{n:T.n,r:T.rows.map(r=>[r.k,r.c,r.cnt,r.sum,r.n,r.cpu])}:0;
+function tallyIn(o){if(!o||typeof o!=='object'||!Array.isArray(o.r))return null;
+  return {n:num(o.n),rows:o.r.filter(Array.isArray).slice(0,12).map(a=>({k:String(a[0]),c:cleanC(a[1]),cnt:(Array.isArray(a[2])?a[2]:[]).slice(0,6).map(num),sum:num(a[3]),n:num(a[4]),cpu:a[5]?1:0}))}}
+function tallySort(rows){return [...rows].sort((a,b)=>{for(let i=0;i<6;i++){const d=(b.cnt[i]||0)-(a.cnt[i]||0);if(d)return d}return b.sum-a.sum})}
+function tallyHTML(T,meK,title){if(!T||!T.n)return '';const rs=tallySort(T.rows);let rank=0,prev='';
+  return `<h2>${title||'これまでの成績'}（${T.n}回）</h2><p class="tnote">1位の多い順。同じなら2位の多い順、それも同じなら合計点</p>`+rs.map((r,i)=>{const key=r.cnt.join(',')+'|'+r.sum;if(key!==prev){rank=i+1;prev=key}
+    const cs=r.cnt.map((v,j)=>v?`${j+1}位 ${v}回`:'').filter(Boolean).join('・')||'—';
+    return `<div class="rk${rank===1?' win':''}${r.k===meK?'':''}" style="--c:${rank===1?'#ffcf3f':'#6b4a2c'}"><span class="no">${rank}</span><i class="fc" data-c="${r.c}"></i><span class="who">${r.k===meK?'あなた（'+CH[r.c][1]+'）':CH[r.c][1]+(r.cpu?'・CPU':'')}<small>${cs}${r.n<T.n?`（${r.n}回参加）`:''}</small></span><span class="pt">${r.sum}点</span></div>`}).join('')}
+function tallyFaces(sel){document.querySelectorAll(sel+' .fc').forEach(e=>face(e,+e.dataset.c))}
+const myKey=()=>!G?null:G.role==='local'?'s'+G.me:G.role==='host'?(ME().peer||'host'):myPeer();
+
 /* ---------- results ---------- */
 function artAnim(){const c=$('#art'),x=c.getContext('2d');x.fillStyle='#2e1e12';x.fillRect(0,0,280,280);const s=Math.floor(220/N),o=(280-N*s)/2;drawPic(x,G.p,o,o,s,G.endT)}
 function showRes(){artAnim();
   $('#rp').textContent='作品「'+G.p.n+'」';
-  const on=G.role==='host'||G.role==='guest';$('#again').hidden=G.role==='guest';$('#again').textContent=on?'部屋にもどる':'もう一度';$('#back').textContent=on?'部屋を出る':'タイトルへ';
+  const on=G.role==='host'||G.role==='guest';$('#again').hidden=G.role==='guest';$('#again').textContent=on?'部屋にもどる':'もう一度';$('#next').hidden=G.role!=='local';$('#again').classList.toggle('pri',G.role!=='local');$('#back').textContent=on?'部屋を出る':'タイトルへ';
   $('#rnote').textContent=G.role==='guest'?'親が次の作品をえらぶと、部屋の画面にもどります。':'';
   if(G.p.tut&&G.solo){const q=ME();$('#rt').textContent='れんしゅうクリア！';$('#rb').innerHTML=`<div class="big">${fmt(G.t)}</div><p class="pn">歩く・掘る・数字の見方はばっちり。次は「10×10」の作品で遊んでみよう。</p>`}
   else if(G.solo){const q=ME();$('#rt').textContent=G.newBest?'ベスト更新！':'かんせい！';
@@ -482,10 +510,12 @@ function showRes(){artAnim();
     const W1=G.win||[],tie=W1.length>1;$('#rt').textContent=G.p.tut?'れんしゅうクリア！':W1.includes(G.me)?(tie?'同点で1位！':'あなたの勝ち！'):(G.pl[W1[0]]?G.pl[W1[0]].name+'の勝ち'+(tie?'（同点）':''):'かんせい！');
     let rank=0,prev=null;$('#rb').innerHTML='<div id="rank">'+r.map((q,k)=>{if(q.score!==prev){rank=k+1;prev=q.score}return `<div class="rk${G.win.includes(q.i)?' win':''}" style="--c:${q.col}"><span class="no">${rank}</span><i class="fc" data-c="${q.c}"></i><span class="who">${q.i===G.me?'あなた（'+q.name+'）':pname(q)}<small>正解 ${q.ok}・まちがい ${q.ng}・れつ完成 ${q.ln}</small></span><span class="pt">${q.score}点</span></div>`}).join('')+'</div>';
     document.querySelectorAll('#rank .fc').forEach(e=>face(e,+e.dataset.c))}
+  const T=G.role==='guest'?G.tally:TALLY;$('#tally').innerHTML=G.solo||G.p.tut?'':tallyHTML(T,myKey());tallyFaces('#tally');
   $('#res').classList.add('on')}
-function toTitle(){netLeave();G=null;puzList();$('#wait').classList.remove('on');$('#res').classList.remove('on');$('#title').classList.add('on');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,cv.width,cv.height)}
+function toTitle(){netLeave();G=null;TALLY=null;puzList();$('#wait').classList.remove('on');$('#res').classList.remove('on');$('#title').classList.add('on');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,cv.width,cv.height)}
 $('#start').onclick=()=>{snd('cnt');newGame(localSpec())};
-$('#again').onclick=()=>{if(G&&G.role==='host')hostToWait();else newGame(localSpec())};
+$('#again').onclick=()=>{if(G&&G.role==='host')hostToWait();else if(G&&G.role==='local')newGame({pz:G.spec.pz,pl:G.spec.pl,me:0,role:'local'});else newGame(localSpec())};
+$('#next').onclick=()=>{if(!G)return;const n=G.p.N,list=PUZ.map((p,i)=>i).filter(i=>PUZ[i].N===n&&!PUZ[i].tut),k=list[(list.indexOf(G.spec.pz)+1)%list.length];opt.pz=k;ls.set('opt',opt);newGame({pz:k,pl:G.spec.pl,me:0,role:'local'})};
 $('#back').onclick=toTitle;
 $('#quit').onclick=()=>{if(G&&G.role==='host')hostToWait();else toTitle()};
 
@@ -593,7 +623,7 @@ function memList(){const ps=NET.room.peers(),now=Date.now();ps.forEach(p=>{if(!N
   ps.filter(p=>!p.sameTab&&p.presence&&p.presence.role==='guest').sort((a,b)=>NET.seen.get(a.peer)-NET.seen.get(b.peer)).forEach(p=>{if(out.length<MAXP)add(p.peer,p.presence.c)});
   return out}
 function hostPresence(){if(!NET||NET.role!=='host')return;
-  let o;if(NET.ph==='wait'){NET.mem=memList();NET.wn=Math.min(NET.wn,MAXP-NET.mem.length);o={role:'host',ph:'wait',mem:NET.mem,cfg:{pz:opt.pz,sz:opt.sz,wn:NET.wn,lv:opt.lv},gs:null}}
+  let o;if(NET.ph==='wait'){NET.mem=memList();NET.wn=Math.min(NET.wn,MAXP-NET.mem.length);o={role:'host',ph:'wait',mem:NET.mem,cfg:{pz:opt.pz,sz:opt.sz,wn:NET.wn,lv:opt.lv},tl:tallyOut(TALLY),gs:null}}
   else o={role:'host',ph:'game',mem:NET.mem};
   const k=JSON.stringify(o);if(k===NET.lastP)return 0;NET.lastP=k;pres(o);return 1}
 function netPeers(){if(!NET)return;
@@ -616,6 +646,7 @@ function renderWait(){if(!NET||!$('#wait').classList.contains('on'))return;const
   $('#wchars').innerHTML=CH.map((c,i)=>`<button class="ch" data-v="${i}" aria-pressed="${i===myC}" ${taken.has(i)?'disabled':''}><i></i>${c[1]}</button>`).join('');
   document.querySelectorAll('#wchars .ch').forEach(b=>{face(b.querySelector('i'),+b.dataset.v);b.onclick=()=>{opt.c=+b.dataset.v;ls.set('opt',opt);if(host)hostPresence();else pres({c:opt.c});renderWait()}});
   $('#wset').hidden=!host;$('#wstart').hidden=!host;$('#wview').hidden=host;
+  const T=host?TALLY:tallyIn((hostPeer()||{presence:{}}).presence.tl);$('#wtally').innerHTML=tallyHTML(T,me||(host?'host':''),'この部屋の成績');tallyFaces('#wtally');$('#wreset').hidden=!host||!T||!T.n;
   if(host){puzList('#wpuz');
     $('#wncpu').innerHTML=[0,1,2,3,4,5].map(k=>`<button data-v="${k}" aria-pressed="${k===NET.wn}" ${k>MAXP-NET.mem.length||PUZ[opt.pz].tut&&k?'disabled':''}>${k?k+'人':'なし'}</button>`).join('')+(PUZ[opt.pz].tut?'<p class="note" style="width:100%">れんしゅうでは、CPUは出ません。</p>':'');
     document.querySelectorAll('#wncpu button').forEach(b=>b.onclick=()=>{NET.wn=+b.dataset.v;opt.wn=NET.wn;ls.set('opt',opt);hostPresence();renderWait()})}
@@ -628,6 +659,7 @@ $('#wlv').addEventListener('click',()=>setTimeout(hostPresence));
 $('#wpuz').addEventListener('click',()=>setTimeout(()=>{ls.set('opt',opt);hostPresence()}));
 $('#mkroom').onclick=netCreate;$('#jroom').onclick=netJoin;$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')netJoin()});
 $('#wleave').onclick=toTitle;
+$('#wreset').onclick=()=>{TALLY=null;hostPresence();renderWait()};
 $('#wstart').onclick=()=>{if(!NET||NET.role!=='host')return;snd('cnt');NET.mem=memList();
   const used=new Set(NET.mem.map(m=>m[1])),pool=CH.map((_,k)=>k).filter(k=>!used.has(k)).sort(()=>Math.random()-.5);
   const pl=NET.mem.map(m=>[m[1],-1,m[0]]);for(let k=0;k<(PUZ[opt.pz].tut?0:NET.wn)&&pl.length<MAXP;k++)pl.push([pool[k],opt.lv,null]);
@@ -638,7 +670,7 @@ function hostToWait(){if(!NET)return toTitle();NET.ph='wait';G=null;$('#res').cl
 function buildGs(){return {id:G.gid,sp:G.spec,ph:G.over?'over':G.cd>0?'cd':'play',cd:+Math.max(0,G.cd).toFixed(2),
   g:G.dug.map((r,i)=>r.map((v,j)=>v?1:G.miss[i][j]?2:0).join('')).join(''),
   pl:G.pl.map(q=>[+q.x.toFixed(2),+q.y.toFixed(2),ROWS[q.dir],q.mv?1:0,q.dg>0?1:0,q.stun>0?1:0,q.score,q.ok,q.ng,q.ln]),
-  ev:G.ev,sl:G.slow&&G.slowC?G.slowC:0,win:G.win||0}}
+  ev:G.ev,sl:G.slow&&G.slowC?G.slowC:0,win:G.win||0,tl:G.over?tallyOut(TALLY):0}}
 /* 親：子の位置と「掘る」を受けとる */
 function readGuests(){const ps=NET.room.peers();
   G.pl.forEach(q=>{if(!q.remote||!q.peer)return;const p=ps.find(x=>x.peer===q.peer);if(!p||!p.presence)return;const pr=p.presence;
@@ -671,6 +703,7 @@ function applyGs(gs){
     if(e[1]===0){pop(x,y,'+10',q.col);burst(x,y,'#8a5a34',10);if(q.i===G.me)snd('ok');if(e[5]){pop(x,y-.6,'れつ完成 +'+20*num(e[5]),q.col,1.4);snd('line')}}
     else{pop(x,y,'−30','#ff5a4a');burst(x,y,'#ff5a4a',6);if(q.i===G.me){snd('ng');q.stun=STUN;q.dg=0;q.dc=null;if(navigator.vibrate)try{navigator.vibrate(80)}catch(err){}}}});
   const sl=Array.isArray(gs.sl)?gs.sl:null;if(sl&&!G.slow&&!G.over)snd('slow');G.slow=sl&&!G.over?1:0;G.slowC=sl;
+  if(gs.ph==='over'&&gs.tl)G.tally=tallyIn(gs.tl);
   if(gs.ph==='over'&&!G.over){G.over=1;G.endT=0;G.slow=0;G.win=Array.isArray(gs.win)?gs.win.filter(Number.isInteger):[];snd('end');saveClear()}}
 /* 毎フレーム */
 function netTick(){if(!NET)return;const now=performance.now();
