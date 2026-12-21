@@ -247,6 +247,11 @@ function buildWorld(sc, paint) {
     }
   };
   flood();
+  if (sc === 'island' && mode === 'coop') {   // co-op: ground cut off by the sea / lava (no way to walk there) turns into sea / lava, so the map shows only what you can reach (2026-12-21)
+    let cut = 0;
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (land[y][x] && !reach[y][x] && !obst[y][x]) { land[y][x] = false; beach[y][x] = false; road.delete(x + ',' + y); bridge.delete(x + ',' + y); cut++; }   // (open ground and bridges that lead nowhere; trees and rocks stay)
+    if (cut) { for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) { let s = false; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isLand(x + dx, y + dy)) s = true; beach[y][x] = land[y][x] && s && !road.has(x + ',' + y); } flood(); }
+  }
   if (!paint) return;
   const T = THEME, f = world.getContext('2d');
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
@@ -283,6 +288,11 @@ function buildWorld(sc, paint) {
       continue;
     }
     f.fillStyle = (x + y) % 2 ? T.g[0] : T.g[1]; f.fillRect(px, py, TILE, TILE);
+    if (FLOW[y] && sc === 'island' && mode === 'coop') {   // co-op: a shallow stream you can walk in, light so it does not look like the sea / lake you cannot enter (2026-12-21)
+      f.fillStyle = (x + y) % 2 ? '#8fd3e3' : '#88ccdd'; f.fillRect(px, py, TILE, TILE);
+      f.fillStyle = '#c9a97a'; f.fillRect(px + 3 + (x * 5 + y) % 9, py + 7, 2, 2); f.fillRect(px + 2 + (x * 3 + y * 7) % 11, py + 13, 2, 1);   // pebbles on the bottom
+      f.fillStyle = '#e8f7fb'; f.fillRect(px + (y % 2) * 8 + 2, py + 4, 5, 1); f.fillRect(px + ((y + 1) % 2) * 8 + 3, py + 10, 5, 1); continue;
+    }
     if (FLOW[y]) { f.fillStyle = (x + y) % 2 ? '#3d7fa6' : '#3a7aa0'; f.fillRect(px, py, TILE, TILE); f.fillStyle = '#7ec3e6'; f.fillRect(px + (y % 2) * 8 + 2, py + 5, 5, 1); f.fillRect(px + ((y + 1) % 2) * 8 + 3, py + 11, 5, 1); continue; }   // a stream
     if (T.deco === 'cracks') { f.fillStyle = 'rgba(0,0,0,.25)'; f.fillRect(px, py + 15, TILE, 1); f.fillRect(px + 15, py, 1, TILE); }
     for (let k = 0; k < 3; k++) { f.fillStyle = rnd() > .5 ? T.sp[0] : T.sp[1]; f.fillRect(px + (rnd() * 14 | 0), py + (rnd() * 14 | 0), 2, 1); }

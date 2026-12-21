@@ -86,10 +86,12 @@ const darkCv = document.createElement('canvas');
 function drawDark(list, now) {
   if (darkCv.width !== VW || darkCv.height !== VH) { darkCv.width = VW; darkCv.height = VH; }
   const g = darkCv.getContext('2d');
-  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH); g.fillStyle = 'rgba(6, 4, 10, .86)'; g.fillRect(0, 0, VW, VH);
+  const co = mode === 'coop' && isleKind === 'ruin', big = co && (storyPh === 'boss' || storyPh === 'mid');   // co-op 雷の遺跡: lighter, and wider during the mid-boss / boss (2026-12-21)
+  g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, VW, VH); g.fillStyle = 'rgba(6, 4, 10, ' + (big ? .55 : co ? .7 : .86) + ')'; g.fillRect(0, 0, VW, VH);
   g.globalCompositeOperation = 'destination-out';
   const hole = (x, y, r) => { const gr = g.createRadialGradient(x - camX, y - camY, r * .35, x - camX, y - camY, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x - camX, y - camY, r, 0, Math.PI * 2); g.fill(); };
-  for (const p of list) hole(p.x, p.y - 12, (p.lt ? 160 : 100) + Math.sin(now / 300 + p.slot) * 3);   // (a glowing lantern: much wider)
+  for (const p of list) hole(p.x, p.y - 12, (p.lt ? 160 : big ? 170 : co ? 140 : 100) + Math.sin(now / 300 + p.slot) * 3);   // (a glowing lantern: much wider)
+  if (co) for (const e of enemies.values()) { const T = ENEMY_TYPES[e.type]; hole(isHost ? e.x : e.dx, (isHost ? e.y : e.dy) - 12, e.boss ? 190 : T.mid ? 130 : 46); }   // co-op: every monster glows a little, big ones a lot
   for (const e of enemies.values()) if (ENEMY_TYPES[e.type].key === 'spark_slime') hole(isHost ? e.x : e.dx, (isHost ? e.y : e.dy) - 6, 22);   // the thunder slimes glow
   ctx.drawImage(darkCv, camX, camY);
 }

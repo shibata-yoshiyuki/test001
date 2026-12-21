@@ -7,7 +7,11 @@
 // ================================================================================================
 
 // ---- 決まりと記録 --------------------------------------------------
-const COOP_TOP = 5;                                    // 4 islands + 魔王's island (10–15 minutes for the whole run)
+const COOP_STAIRS_HOLD = 20000;                        // the stairs wait up to 20 s while a treasure someone can pick up still lies on the island
+const COOP_TOP = 5;
+// 敵の攻撃の間かく（1＝ふつう。小さいほど撃つ回数が少ない）。1つ目の島はやさしく、天空の島は弾が多いので少なく（2026-12-21）
+const COOP_PACE_FIRST = .7, COOP_PACE_SKY = .6;
+const coopPace = (stage, kind) => (stage <= 1 ? COOP_PACE_FIRST : 1) * (kind === 'sky' ? COOP_PACE_SKY : 1);                                    // 4 islands + 魔王's island (10–15 minutes for the whole run)
 const COOP_KINDS = ['grass', 'lava', 'wind', 'ruin', 'water', 'sky', 'abyss'];   // the 4 first islands come from these (ISLE_KINDS)
 const COOP_SIZES = [...COOP_SIZES_, [84, 63]];        // smaller than the battle's: 1–4 / 5–7 / 8–10 players (pvp.js lets setIsle take them)
 const coopSizeFor = n => COOP_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
@@ -36,11 +40,27 @@ function onCoopStage(d) {
 }
 
 // ---- 島を作る（親） ---------------------------------------------------
+// 島の順番のための乱数（ブラウザの暗号用の乱数と時刻もまぜる）と、このブラウザで前に遊んだ順番（2026-12-21）
+const COOP_ORDER_KEY = 'dotwalk_coop_order';
+let coopMix = Date.now() % 1000003;
+function coopRand() {
+  let v = Math.random();
+  try { const a = new Uint32Array(1); crypto.getRandomValues(a); v += a[0] / 4294967296; } catch (e) {}
+  coopMix = (coopMix * 48271 + (Date.now() % 65536)) % 2147483647; v += coopMix / 2147483647;
+  return v % 1;
+}
+function coopLastOrder() { try { const v = JSON.parse(localStorage.getItem(COOP_ORDER_KEY) || '[]'); return Array.isArray(v) ? v.filter(k => COOP_KINDS.includes(k)) : []; } catch (e) { return []; } }
 // 1回の挑戦の島の並び：7種類から4つ（ちがうもの）＋魔王の島。debug.html で最初の島の種類と、始める島を選べる
 function coopNewRun(A, now) {
-  const D = debugOpts(), pool = COOP_KINDS.slice();
-  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const D = debugOpts(), last = coopLastOrder();
+  let pool;
+  for (let t = 0; t < 30; t++) {                                             // a new order each run: not the same as last time, nor the same 1st island
+    pool = COOP_KINDS.slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(coopRand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    if (!last.length || (pool[0] !== last[0] && pool.slice(0, COOP_TOP - 1).join() !== last.join())) break;
+  }
   A.maps = pool.slice(0, COOP_TOP - 1).concat('maou');
+  try { localStorage.setItem(COOP_ORDER_KEY, JSON.stringify(A.maps.slice(0, COOP_TOP - 1))); } catch (e) {}
   A.stage = Math.max(1, Math.min(COOP_TOP, A.startStage | 0 || 1));
   if (COOP_KINDS.includes(D.coopMap) && A.stage < COOP_TOP) {                 // debug: this kind for the first island played
     const i = A.maps.indexOf(D.coopMap); if (i >= 0) A.maps[i] = A.maps[A.stage - 1]; A.maps[A.stage - 1] = D.coopMap;
@@ -76,14 +96,16 @@ function stepCoop(now) {               // host, co-op only (SC = 'island')
   const S = SCENES.island; if (S.vents) stepVents(A, now); if (S.panels) stepPanels(A, now);   // the island's traps
   const stage = A.stage, n = partyN(inside.length), F = COOP_FOES[A.maps[stage - 1]] || COOP_FOES.grass;
   const here = [...enemies.values()].filter(e => e.sc === 'island');
-  const mobs = ISLE_KINDS[A.maps[stage - 1]].mobs, mobHp = 1 + .12 * (stage - 1);
+  const mobs = ISLE_KINDS[A.maps[stage - 1]].mobs, mobHp = 1 + .12 * (stage - 1), first = stage <= 1, sky = A.maps[stage - 1] === 'sky';
+  const pace = coopPace(stage, A.maps[stage - 1]);
+  for (const e of here) if (e.pace === undefined) { e.pace = pace; if (e.boss) e.haste = (e.baseHaste || 1) * pace; }   // everything on this island (summoned ones too)
   const trickle = (gap, most) => {                                        // a few small fry keep coming during the mid-boss and the boss
     if (now < (A.nextMob || 0)) return; A.nextMob = now + gap;
     if (here.filter(e => !e.boss && !ENEMY_TYPES[e.type].mid).length < most) spawnEnemy(pickOne(mobs), mobHp);
   };
   if (A.phase === 'intro' && now >= A.until) {                            // small fry first
-    const need = 10 + 2 * stage + Math.round(2 * (n - 1));
-    A.mobQ = Array.from({ length: need }, () => pickOne(mobs)); A.cap = 3 + Math.round(n) + Math.min(stage, 3); A.nextMob = now; A.spawned = 0;
+    const need = (first ? 8 : 10 + 2 * stage) + Math.round(2 * (n - 1));   // (the 1st island: 8 instead of 12)
+    A.mobQ = Array.from({ length: need }, () => pickOne(mobs)); A.cap = (first ? 2 : 3) + Math.round(n) + (first ? 0 : Math.min(stage, 3)) - (sky ? 1 : 0); A.nextMob = now; A.spawned = 0;
     A.phase = 'mobs';
   } else if (A.phase === 'mobs') {
     A.left = A.mobQ.length + here.length;
@@ -99,13 +121,13 @@ function stepCoop(now) {               // host, co-op only (SC = 'island')
     A.left = here.filter(e => ENEMY_TYPES[e.type].mid).length;
     if (!A.left) {                                                         // the mid-boss is down: the boss
       clearPlace('island'); reviveAll(now);
-      const last = stage >= COOP_TOP, bt = pickOne(F.boss), hp = (last ? 60 : 26 + 6 * (stage - 1)) * (1 + .5 * (n - 1));
+      const last = stage >= COOP_TOP, bt = pickOne(F.boss), hp = (last ? 60 : first ? 20 : 26 + 6 * (stage - 1)) * (1 + .5 * (n - 1));   // (the 1st island's boss: 20)
       const e = spawnEnemy(bt, hp / BOSS_HP[bt], true, stage);
-      if (e) { e.baseHaste = e.haste = 1 + .04 * stage; }
+      if (e) { e.baseHaste = 1 + .04 * stage; e.pace = pace; e.haste = e.baseHaste * pace; }
       A.bossName = BOSS_NAMES[bt] || ENEMY_TYPES[bt].name; A.phase = 'boss'; A.nextMob = now + 5000;
       return;
     }
-    trickle(3500, 1 + Math.round(n));
+    trickle(first ? 5000 : 3500, (first ? 0 : 1) + Math.round(n));
   } else if (A.phase === 'boss') {
     const boss = here.find(e => e.boss);
     if (!boss) {                                                           // the boss is down
@@ -113,14 +135,36 @@ function stepCoop(now) {               // host, co-op only (SC = 'island')
       clearPlace('island'); reviveAll(now);
       for (const [sl] of inside) { const m = { t: 'cstage', f: stage, dbg: A.debug ? 1 : 0, secs: stage >= COOP_TOP ? Math.round((now - A.startAt) / 1000) : 0 }; if (!sendTo(sl, m)) onCoopStage(m); }
       if (stage >= COOP_TOP) { coopWin(A, now); return; }
-      A.stairs = standableNear(at.x, at.y, 10) || randomLandSpot(); A.phase = 'stairs';
+      A.stairs = coopStairsSpot(at); A.stairsAt = now; A.holdNote = 0; A.phase = 'stairs';
       return;
     }
     A.lastBoss = { x: boss.x, y: boss.y };
-    trickle(Math.max(2500, 6000 - stage * 500), 2 + Math.round(n) + stage);
+    trickle(first ? 7000 : Math.max(2500, 6000 - stage * 500), first ? 1 + Math.round(n) : 2 + Math.round(n) + stage - (sky ? 1 : 0));
   } else if (A.phase === 'stairs') {                                       // someone steps on the stairs: everyone goes on
-    if (alivePlayers().some(p => Math.hypot(p.x - A.stairs.x, (p.y - A.stairs.y) * 1.3) < 16)) { A.phase = 'next'; A.until = now + 1200; }
-  } else if (A.phase === 'next' && now >= A.until) { A.stage++; coopBuildMap(A, now); }
+    if (alivePlayers().some(p => Math.hypot(p.x - A.stairs.x, (p.y - A.stairs.y) * 1.3) < 16)) {
+      const wait = (A.stairsAt || 0) + COOP_STAIRS_HOLD - now;
+      if (coopRelicsLeft() && wait > 0) {                                  // a treasure is still lying here: pick it up first (2026-12-21)
+        if (now >= (A.holdNote || 0)) { A.holdNote = now + 4000; for (const [sl] of stats) sendNote(sl, 'まだ拾える秘宝が落ちています。拾ってから階段へ（あと' + Math.ceil(wait / 1000) + '秒で、拾わなくても進めます）'); }
+      } else { A.phase = 'next'; A.until = now + 1200; }
+    }
+  } else if (A.phase === 'next' && now >= A.until) {
+    A.stage++; coopBuildMap(A, now);
+  }
+}
+// 親：階段の場所。ボスが倒れた所（秘宝・ケーキが落ちる所）から少しはなす。前は真上に出て、秘宝を拾いに行くと階段にのってしまっていた（2026-12-21）
+function coopStairsSpot(at) {
+  for (const r of [80, 100, 120, 60]) for (let i = 0; i < 16; i++) {
+    const a = i / 16 * Math.PI * 2, x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r * .75;
+    const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+    if (x < 24 || y < 40 || x > WORLD_W - 24 || y > WORLD_H - 16 || !(reach[ty] && reach[ty][tx])) continue;
+    if (canStandE(x, y, 10)) return { x, y };
+  }
+  return standableNear(at.x, at.y, 10) || randomLandSpot();
+}
+// 親：この島に、生きている仲間のだれかがまだ拾える秘宝が落ちているか
+function coopRelicsLeft() {
+  const ps = alivePlayers().map(p => stats.get(p.slot)).filter(Boolean);
+  return [...pickups.values()].some(pk => pk.sc === 'island' && String(pk.w).startsWith('relic_') && ps.some(st => !(st.prel && st.prel.has(pk.w.slice(6)))));
 }
 function coopWin(A, now) {             // 魔王 is down: the run is cleared
   A.phase = 'win'; A.until = now + 15000; A.stairs = null;
@@ -184,7 +228,7 @@ function coopUI(g) {
   else if (g.ph === 'mobs') toast('魔物の群れを全部たおせ！（' + g.left + '体）');
   else if (g.ph === 'mid') { banner('中ボス<small>' + g.bn + 'があらわれた！</small>', 2200); sfx('boss'); }
   else if (g.ph === 'boss') { bossBanner(g.bn); if (last) say([{ n: '魔王', t: 'よくぞここまで来た。だが、ここで終わりだ！' }], null, true); }
-  else if (g.ph === 'stairs') { banner('ボスをたおした！<small>階段があらわれた。だれかが階段にのると、次の島へ</small>', 3200); sfx('clear'); }
+  else if (g.ph === 'stairs') { banner('ボスをたおした！<small>落ちた秘宝を拾ってから、階段へ。だれかが階段にのると次の島へ</small>', 3200); sfx('clear'); }
   else if (g.ph === 'next') banner('次の島へ……', 1200);
   else if (g.ph === 'over') { banner('全滅……<small>' + st + 'つ目の島まで到達。秘宝もなくなり、1つ目の島から</small>', 5500); sfx('wipe'); }
   else if (g.ph === 'win') { banner('魔王をたおした！ 協力クリア！<small>' + (g.res || '') + '<br>15秒後に、もう一度1つ目の島から</small>', 9000); sfx('win'); }

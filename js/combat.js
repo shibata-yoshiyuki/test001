@@ -405,6 +405,10 @@ function spawnPickup(w, x, y, extra) {
 // 敵が倒れた場所に落とし物
 function dropAt(key, x, y) {
   for (let i = 0; i < 12; i++) { const px = x + (Math.random() - .5) * 24 * (i > 0), py = y + (Math.random() - .5) * 16 * (i > 0); if (canStand(px, py)) { spawnPickup(key, px, py); return; } }
+  for (let r = 16; r <= 160; r += 12) for (let i = 0; i < 12; i++) {   // over water or trees (a flying boss): the nearest ground (2026-12-21)
+    const a = (i + r / 16) / 12 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r * .7;
+    if (canStand(px, py)) { spawnPickup(key, px, py); return; }
+  }
 }
 function dropItem(key, x, y) { dropAt(key, x, y); }
 function stepPickups(now) {      // host

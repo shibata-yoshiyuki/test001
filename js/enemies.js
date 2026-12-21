@@ -97,7 +97,7 @@ function midStep(e, T, dt, now, tgt, best, ux, uy, ps) {
     }
     return { stop: true };
   }
-  e.cd -= dt;
+  e.cd -= dt * (e.pace || 1);
   if (e.cd <= 0 && best < 200) { e.act = 1; e.stT = .5; e.cd = T.key === 'masked_orc' ? 1.8 : 2.6; return { stop: true }; }
   if (T.shooter) { if (best < 80) return { vx: -ux, vy: -uy, spd: T.spd }; if (best > 130) return { vx: ux, vy: uy, spd: T.spd }; return { vx: -uy * .6, vy: ux * .6, spd: T.spd }; }
   return { vx: ux, vy: uy, spd: T.spd };
@@ -431,7 +431,7 @@ function runLater(now) {
   for (const q of due) try { q.fn(); } catch (er) {}
 }
 function aiStep(e, T, dt, now, tgt, best, ux, uy, ps) {
-  e.cd = (e.cd || 0) - dt; e.stT = (e.stT || 0) - dt;
+  e.cd = (e.cd || 0) - dt * (e.pace || 1);   // (pace: co-op attacks less often on some islands) e.stT = (e.stT || 0) - dt;
   stepBombs(e, ps, now);
   if (!tgt) return { stop: true };
   const keep = (lo, hi, sp) => best < lo ? { vx: -ux, vy: -uy, spd: sp } : best > hi ? { vx: ux, vy: uy, spd: sp } : { vx: -uy * .7, vy: ux * .7, spd: sp * .8 };
@@ -712,7 +712,7 @@ function stepEnemies(dt, now) {
       if (T.shooter) {             // keep some distance and shoot
         let vx, vy;
         if (best < 70) { vx = -ux; vy = -uy; } else if (best > 115) { vx = ux; vy = uy; } else { vx = -uy * .6; vy = ux * .6; }
-        e.cd -= dt;
+        e.cd -= dt * (e.pace || 1);
         if (e.cd <= 0 && best < 180) { e.cd = 2.4; enemyShot(e, ux, uy, 85, 210); }
         mv = { vx, vy, spd: T.spd };
       } else mv = { vx: ux, vy: uy, spd: T.spd };
