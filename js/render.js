@@ -535,7 +535,7 @@ function frame(now) {
       me.t += dt * (run ? 12 : 8);
     }
     if (!me.m) me.t = 0;
-    if (!me.down && mode !== 'coop') {
+    if (!me.down) {   // (co-op too since 2026-12-21: 嵐の高原の風・水の島の川で流される。対戦と同じ強さ)
       const iron = mode === 'pvp' && (me.bu.ir || 0) > now;                                         // battle: iron boots, nothing pushes you
       const w = windNow(); if (w && w.on && !iron) drift(w.dx * 38, w.dy * 38, dt);              // the mountain wind (and 嵐の高原)
       const fr = FLOW[Math.floor(me.y / TILE)]; if (fr && !iron) drift(fr * 46, 0, dt);             // a stream in the cave (and 水の島)
