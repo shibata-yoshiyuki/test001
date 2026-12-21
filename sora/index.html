@@ -99,6 +99,17 @@ body.portrait #bCharge{display:none!important}
 #ovEnd{background:rgba(16,18,48,.45);justify-content:flex-start;padding-top:5%}
 #endList{font-size:clamp(12px,2.6vw,15px);line-height:1.6;background:rgba(16,18,48,.7);border-radius:10px;padding:4px 14px}
 .hidden{display:none!important}
+#ovHow{z-index:30;background:rgba(16,18,48,.94);justify-content:flex-start;overflow:auto}
+#ovHow h1{font-size:clamp(18px,4.6vw,30px)}
+#howBody{max-width:560px;width:100%;text-align:left;display:grid;gap:6px;font-size:clamp(12px,2.6vw,15px);color:#dfe3ff;line-height:1.55}
+#howBody b{color:#ffe08a}
+#howBody ul{margin:0;padding-left:1.2em}
+#howBody .gm{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+#howBody .gm span{border:2px solid #1a1c2c;background:rgba(41,54,111,.9);color:#c9d3ff;text-align:center;font-weight:700;font-size:11px;line-height:1.6;border-radius:3px;white-space:nowrap;overflow:hidden}
+#howBody .gm span.on{background:#ffcd75;color:#1a1c2c}
+#howBody .gm span.pair{border-color:#8b93c9}
+#howDots{font-size:12px;color:#aab}
+#ovHow .row button{min-height:38px;padding:4px 16px;font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -116,9 +127,9 @@ body.portrait #bCharge{display:none!important}
 
     <div id="ovTitle" class="ov">
       <h1><small style="display:block;font-size:.5em;color:#fff;text-shadow:2px 2px 0 #29366f">ドット王国</small>おそらでドッカン！</h1>
-      <p>試作 9：強さの見直し</p>
+      <p>試作 10：あそびかた・みんなでの調整</p>
       <p>赤い敵や隊列の最後の1体がカプセルを落とします。取るとゲージが進み、「決定」でパワーアップ。中ボスと箱の敵は乗り物を落とします</p>
-      <div class="row"><button id="bStart" type="button">はじめから</button><button id="bCont" class="hidden" type="button">冒険の続きから</button><button id="bNet" class="sub" type="button">みんなで</button></div>
+      <div class="row"><button id="bStart" type="button">はじめから</button><button id="bCont" class="hidden" type="button">冒険の続きから</button><button id="bNet" class="sub" type="button">みんなで</button><button id="bHow" class="sub" type="button">あそびかた</button></div>
       <p>PC：矢印キー／WASDで移動　弾は自動　X/Kで決定（長押しで「おそく」）　C/Lでため（北村さん）　Escで一時停止<br>スマホ：画面の左側（縦向きなら下）を押したままずらす</p>
       <small id="best"></small>
       <button id="bTips" class="sub hidden" type="button" style="min-height:32px;font-size:12px;padding:2px 12px">はじめての案内をもう一度見る</button>
@@ -135,6 +146,7 @@ body.portrait #bCharge{display:none!important}
     <div id="ovNet" class="ov hidden">
       <h1>みんなで</h1>
       <p>最大4人の協力プレイ。1人が部屋をつくり、ほかの人は4けたの番号で入ります</p>
+      <p><small>人数が多いほど中ボス・ボスはかたくなり、カプセルも少し多く出ます。<a href="#" id="howNet" style="color:#ffe08a">みんなで遊ぶときのきまり</a></small></p>
       <div class="row"><button id="bMk" type="button">部屋をつくる</button></div>
       <div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="1234" aria-label="部屋の番号"><button id="bJoin" type="button">番号で入る</button></div>
       <p id="netErr"></p>
@@ -148,7 +160,7 @@ body.portrait #bCharge{display:none!important}
       <div class="grid" id="wChars"></div>
       <div class="seg" id="diff2">難しさ：<button type="button" data-d="0">ふつう</button><button type="button" data-d="1">やさしい</button></div>
       <p id="wNote"></p>
-      <div class="row"><button id="bReady" type="button">準備OK</button><button id="bWStart" type="button">出発</button><button id="bInvite" class="sub" type="button">招待リンクをコピー</button><button id="bWLeave" class="sub" type="button">部屋を出る</button></div>
+      <div class="row"><button id="bReady" type="button">準備OK</button><button id="bWStart" type="button">出発</button><button id="bInvite" class="sub" type="button">招待リンクをコピー</button><button id="bHow2" class="sub" type="button">あそびかた</button><button id="bWLeave" class="sub" type="button">部屋を出る</button></div>
     </div>
 
     <div id="ovPause" class="ov hidden">
@@ -181,6 +193,12 @@ body.portrait #bCharge{display:none!important}
       <h1>ダウン…</h1>
       <p id="overScore"></p>
       <div class="row"><button id="bRetry" type="button">コンティニュー（区切りから）</button><button id="bQuit2" class="sub" type="button">地図へ</button></div>
+    </div>
+    <div id="ovHow" class="ov hidden" role="dialog" aria-label="あそびかた">
+      <h1 id="howTitle"></h1>
+      <div id="howBody"></div>
+      <div id="howDots"></div>
+      <div class="row"><button id="howPrev" class="sub" type="button">まえへ</button><button id="howNext" type="button">つぎへ</button><button id="howClose" class="sub" type="button">とじる</button></div>
     </div>
   </div>
   <div id="pad"><b>このあたりを押したままずらすと動きます</b><div class="row"><button id="bCharge2" class="dec hidden" type="button">ため</button><button id="bDecide2" class="dec" type="button">決定</button></div><span>横向きのほうが遊びやすいです</span></div>
@@ -756,6 +774,7 @@ const sfx={
 /* ---------- 入力 ---------- */
 const keys={};
 addEventListener('keydown',e=>{
+  if(howKey(e))return;
   keys[e.code]=true;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   if(e.code==='Escape'||e.code==='KeyP'){if(NET);else if(state==='play')pause();else if(state==='pause')resume()}
@@ -1129,7 +1148,7 @@ function newGame(){
   G={net:NET?NET.role:null,run:NET?(NET.role==='host'?NET.run:NET.started):0,rem:new Map(),enById:new Map(),scores:{},gives:[],gotGv:new Set(),eid:0,iid:0,bid:0,ebDead:new Set(),cn:0,cp:0,
     cam:0,easy:!!ADV.easy,order:ADV.order||ADV.cleared.length+1,stage:ADV.stageId||'wind',hold:false,dying:0,score:0,frame:0,
     p:{ch:CH.find(c=>c.id===ADV.char),x:60,y:108,life:4,max:4,inv:90,alive:true,cd:0,mcd:0,charge:0,ringc:0,heal:0,g:-1,pw:{speed:0,down:0,mode:'normal',opt:0,shield:0},trail:[]},
-    shots:[],fx:[],en:[],eb:[],items:[],parts:[],pops:[],forms:{},nextForm:1,shake:0,deadT:0,noDown:true};
+    shots:[],fx:[],en:[],eb:[],items:[],parts:[],pops:[],forms:{},nextForm:1,shake:0,deadT:0,noDown:true,np:NET?Math.max(1,Math.min(MAXP,memOf().length)):1};
   G.p.life=G.p.max=G.p.ch.life;G.p.pw=JSON.parse(JSON.stringify(ADV.pw));G.p.pw.opt=Math.min(G.p.pw.opt||0,2);if(G.p.pw.shield>4)G.p.pw.shield=3;
   if(NET){const m=memOf(),i=Math.max(0,m.findIndex(x=>x[0]===myPeer()));G.p.y=G.startY=108+(i-(m.length-1)/2)*26}
   setupLoop();updGauge();
@@ -1139,6 +1158,7 @@ function E(type,o){const d=DEF[type];
   const sk=G.stage!=='demon'?G.stage:(type==='mid'||type==='boss'||type==='hop')?'demon':SKN[Math.floor(G.rng()*5)];
   const e=Object.assign({id:++G.eid,type,sk,t:0,hp:Math.ceil(d.hp*G.rank.hp),w:d.w,h:d.h,score:d.score,flash:0,y:0},o);
   if((type==='mid'||type==='boss')&&G.stage!=='demon')e.hp=Math.ceil(e.hp*[1,1.2,1.33,1.43][Math.min(G.order,4)-1]);
+  if((type==='mid'||type==='boss'||type==='carrier')&&G.np>1)e.hp=Math.ceil(e.hp*(1+.5*(G.np-1)));   // みんなで: 2人で1.5倍・3人で2倍・4人で2.5倍（試作10）
   const k=SKIN[sk]&&SKIN[sk][type==='hop'?'slime':type];if(k&&k.hw){e.w=k.hw;e.h=k.hh}return e}
 
 function spawn(it){
@@ -1222,13 +1242,14 @@ function killEnemy(e){
   const kv=vehOf(e.hitBy);if(kv==='tako'&&!G.inTako){G.inTako=true;takoPop(e.x,e.y,e.hitBy);G.inTako=false}
   let cap=!!e.red;
   if(e.form){const f=G.forms[e.form];f.k++;if(f.k===f.n){addScore(Math.round(100*G.rank.sc),e.x,e.y-16,e.hitBy);sfx.bonus();cap=true}}
-  if(big){const r=G.rng();if(r<0.3)cap=true;else if(r<0.42)addItem({x:e.x,y:e.y,t:0})}
+  if(big){const r=G.rng(),cp=0.3+0.1*((G.np||1)-1);if(r<cp)cap=true;else if(r<cp+0.12)addItem({x:e.x,y:e.y,t:0})}   // (みんなで: カプセルが出やすい)
   if(cap)addItem({x:e.x,y:e.y,t:0,cap:true});
 }
 function bigKill(e){
   G.eb.length=0;addScore(Math.round(e.score*G.rank.sc),e.x,e.y-20,e.hitBy);
   burst(e.x,e.y,30,['#ffcd75','#ffa300','#ffffff','#ef7d57'],2.6);sfx.boom();G.shake=16;
   addItem({x:e.x,y:e.y,t:0,cap:true});
+  for(let i=1;i<Math.ceil((G.np||1)/2);i++)addItem({x:e.x-12*i,y:e.y+10*i,t:0,cap:true});   // みんなで3〜4人: カプセルをもう1つ
   if(e.type==='mid')addItem({x:e.x,y:e.y+16,t:0,veh:STAGE_VEH[G.stage]||'plane'});
   if(e.type==='boss'){for(const o of G.en)if(o!==e&&!o.dead){o.dead=true;burst(o.x,o.y,8,['#ffcd75','#fff'],1.2)}
     G.dying=170;G.dx=e.x;G.dy=e.y;stopMusic();G.p.inv=Math.max(G.p.inv,400);if(G.p.alive)say('boss',true)}
@@ -1621,6 +1642,11 @@ function tipCheck(){
   if(p.alive&&p.g>=0)tip('decide',TOUCH?'<b>「決定」</b>ボタンでパワーアップ！<br>ためると<b>強いもの</b>を選べます':'<b>「決定」</b>（<b>X</b>キー）でパワーアップ！<br>カプセルをためると光が右へ進み、<b>強いもの</b>を選べます',[gaugeOn,()=>TOUCH?$(document.body.classList.contains('portrait')?'bDecide2':'bDecide'):null]);
   if(G.items.some(it=>it.veh&&it.x<W-10))tip('veh','<b>乗り物</b>が落ちました。<br>取ると<b>乗りかえ</b>られます');
   if(p.pw.veh&&p.pw.veh!=='cloud'&&(G.tipUntil||0)<=G.frame)tip('vhp','ハートの横の<b>●●●</b>は乗り物の残り。<br><b>3回当たると</b>こわれます');
+  if(G.net){
+    if(!p.alive)tip('mdown','仲間が残っていれば<b>5秒</b>で左から復活します。<br>パワーアップは<b>なくなる</b>ので、また集めよう');
+    else if(G.rem&&[...G.rem.values()].some(r=>!r.alive))tip('mmate','仲間がダウン中。<b>あなたが残っていれば</b>、<br>5秒で戻ってきます。全員ダウンで区切りから');
+    if(G.items.some(it=>it.cap&&it.x<W-10))tip('mcap','カプセルは<b>先に取った人</b>のもの。<br>ゆずり合うのも作戦です');
+  }
 }
 function decide(){
   if(!G||state!=='play'||!G.p.alive)return;const p=G.p,w=p.pw,i=p.g;
@@ -1633,6 +1659,27 @@ function decide(){
   if(i===3)say('hiss',true);
   p.g=-1;sfx.power();updCharge();G.pops.push({x:p.x,y:p.y-14,s:'',life:1});toast(sw?GN[i===2?3:2]+' → '+GN[i]+' に入れかえ':GN[i]+'！');updGauge();
 }
+
+/* ---------- あそびかた（試作10。いつでも開ける。ゲームは止めない） ---------- */
+const HOW=[
+ ['動かしかた',()=>(TOUCH?'<p>画面の<b>左側</b>（縦向きなら<b>下</b>）を押したまま指をずらすと動きます。指の動いた分だけ動くので、自機が指でかくれません。</p>':'<p><b>矢印キー</b>か<b>WASD</b>で動きます。</p>')+'<p>弾は<b>自動</b>で出ます。敵の弾をよけながら、右から来る敵をたおしましょう。</p><p>当たる所は<b>自機のまん中の小さな四角</b>だけです。思ったより近くをすりぬけられます。</p>'],
+ ['カプセルとゲージ',()=>'<p><b>赤く光る敵</b>、<b>隊列の最後の1体</b>、ときどき<b>ゴブリン</b>が、赤いカプセルを落とします。</p><p>取るたびに、下のゲージの光が<b>1つ右</b>へ進みます。</p><div class="gm"><span>はやく</span><span>した撃ち</span><span class="on">ひろく</span><span class="pair">つよく</span><span>おとも</span><span>まもり</span></div><p>この例では、あと1つ取ると「つよく」が光ります。</p>'],
+ ['「決定」でパワーアップ',()=>'<p>'+(TOUCH?'<b>「決定」</b>ボタン':'<b>X</b>（または<b>K</b>）キー')+'で、光っている枠のパワーアップがつきます。光は左はしにもどります。</p><ul><li><b>はやく</b>：動きが速くなる（5段まで）</li><li><b>した撃ち</b>：下へ進む弾がふえる</li><li><b>ひろく</b>：弾が広がる（キャラで向きがちがう）</li><li><b>つよく</b>：そのキャラの強い攻撃。ひろくと<b>どちらか1つ</b></li><li><b>おとも</b>：同じ弾を撃つ分身（2つまで）</li><li><b>まもり</b>：前の盾（3回ふせぐ）</li></ul><p>すぐ決定するか、ためて強いものを取るかが作戦です。速くなりすぎたら'+(TOUCH?'「決定」の<b>長押し</b>':'Xの<b>長押し</b>')+'で「おそく」。</p>'],
+ ['乗り物とライフ',()=>'<p>中ボスと<b>箱を持った敵</b>は、乗り物を落とします。取ると乗りかえて、ハートの横の<b>●●●</b>が乗り物の残り（3回当たるとこわれる）。</p><p>敵や弾に当たるとライフが1へり、少しのあいだ点滅して無敵。<b>ケーキ</b>でライフが1もどり、ステージをクリアすると満タンになります。</p><p>ライフが0になると<b>ダウン</b>。パワーアップと乗り物は<b>なくなります</b>。</p>'],
+ ['地図とステージ',()=>'<p>地図で、4つの地方（風・雷・炎・水）を<b>好きな順</b>に選べます。あとに行くほど敵が強くなります。</p><p>4つクリアすると橋がかかり、最後は<b>魔王の城</b>。</p><p>1つのステージは「道中 → 中ボス → 道中 → ボス」。ボスをたおしたら、落ちた物を取ってからクリアです。</p>'],
+ ['みんなで遊ぶとき',()=>'<ul><li>最大<b>4人</b>で同じ画面を進む協力プレイ。点数は1人ずつで、ステージのおわりに順位が出ます</li><li>カプセルとケーキは<b>先に取った人</b>のもの</li><li>ダウンしても、仲間が残っていれば<b>5秒</b>で左から復活</li><li><b>全員</b>がダウンすると、区切りからコンティニュー（何回でも）</li><li>地図では行きたい場所を<b>タップして投票</b>。全員そろうと3秒で出発（20秒で多い所に決まる）</li><li>人数が多いほど<b>中ボス・ボスがかたく</b>、カプセルも少し多く出ます</li><li>みんなで遊んでいるときは<b>一時停止しません</b></li></ul>'],
+];
+let howI=0;
+function openHow(i){howI=i||0;drawHow();$('ovHow').classList.remove('hidden');try{localStorage.setItem('sora-how','1')}catch(e){}markHow();$('howNext').focus()}
+function closeHow(){$('ovHow').classList.add('hidden')}
+const howOpen=()=>!$('ovHow').classList.contains('hidden');
+function drawHow(){const [t,b]=HOW[howI];$('howTitle').textContent=t;$('howBody').innerHTML=b();$('howDots').textContent=(howI+1)+' / '+HOW.length;
+  $('howPrev').disabled=howI===0;$('howNext').textContent=howI===HOW.length-1?'おわり':'つぎへ'}
+function howStep(d){const n=howI+d;if(n>=HOW.length){closeHow();return}if(n<0)return;howI=n;drawHow()}
+function howKey(e){if(!howOpen())return false;
+  if(e.code==='ArrowRight'||e.code==='Enter'||e.code==='KeyZ')howStep(1);else if(e.code==='ArrowLeft')howStep(-1);else if(e.code==='Escape')closeHow();
+  e.preventDefault();return true}
+function markHow(){let seen=false;try{seen=!!localStorage.getItem('sora-how')}catch(e){}const b=$('bHow');b.classList.toggle('sub',seen);b.textContent=seen?'あそびかた':'はじめての人は「あそびかた」'}
 
 /* ---------- 状態 ---------- */
 function bestScore(){try{return +localStorage.getItem('sora-best')||0}catch(e){return 0}}
@@ -1651,6 +1698,7 @@ function markChar(){for(const b of $('charGrid').children)b.classList.toggle('se
 function openChars(){initAudio();stopMusic();if(ac&&ac.state==='suspended')ac.resume();state='char';show('ovChar');buildChars()}
 function start(){if(!ADV)return;if(NET)ADV.char=NET.role==='host'?chosen:myChar();initAudio();if(ac&&ac.state==='suspended')ac.resume();$('warn').classList.add('hidden');newGame();state='play';show(null);updCharge();startMusic('stage');G.sayCd=0;setTimeout(()=>{if(state==='play')say('start',true)},600)}
 function openMap(){
+  if(NET&&!TIPS.mvote){TIPS.mvote=1;try{localStorage.setItem('sora-tips',JSON.stringify(TIPS))}catch(e){}setTimeout(()=>{if(state==='map')toast('行きたい場所をタップして投票。全員そろうと3秒で出発します')},700)}
   if(NET&&NET.role==='guest')return;
   stopMusic();if(ac&&ac.state==='suspended')ac.resume();$('warn').classList.add('hidden');
   G=null;state='map';mapFly=null;
@@ -1726,7 +1774,7 @@ $('bPause').onclick=()=>{if(state!=='play')return;if(!NET){pause();return}
   if(Date.now()-(NET.leaveArm||0)<3000){toTitle();return}NET.leaveArm=Date.now();toast('もう一度押すと部屋を出ます')};
 function openNet(){initAudio();stopMusic();state='net';show('ovNet')}
 $('bTips').onclick=()=>{for(const k in TIPS)delete TIPS[k];try{localStorage.removeItem('sora-tips')}catch(e){}showBest();toast('次に遊ぶとき、案内がもう一度出ます')};
-$('bNet').onclick=()=>{netErr('');openNet()};$('bNetBack').onclick=toTitle;$('bMk').onclick=netCreate;$('bJoin').onclick=netJoin;
+$('bNet').onclick=()=>{netErr('');openNet()};$('bHow').onclick=()=>openHow(0);$('bHow2').onclick=()=>openHow(HOW.length-1);$('howNet').onclick=e=>{e.preventDefault();openHow(HOW.length-1)};$('howPrev').onclick=()=>howStep(-1);$('howNext').onclick=()=>howStep(1);$('howClose').onclick=closeHow;markHow();$('bNetBack').onclick=toTitle;$('bMk').onclick=netCreate;$('bJoin').onclick=netJoin;
 $('code').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')netJoin()});
 $('bReady').onclick=()=>{if(!NET)return;NET.rd=!NET.rd;pres({rd:NET.rd});renderWait()};
 $('bWStart').onclick=()=>{if(NET&&NET.role==='host')hostStart()};
