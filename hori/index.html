@@ -126,7 +126,6 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
       <li>全部掘れたら作品が完成。点数がいちばん高い人の勝ち。ひとりでは、間違い1回につき10秒たされます。</li>
     </ul>
   </div>
-  <button class="sub" id="howbtn">ピクロスのとき方を見る（はじめての人へ）</button>
 </div></div>
 
 <style>
@@ -160,7 +159,6 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
   <div id="wview"></div>
   <div id="wtally"></div>
   <button class="sub" id="wreset" hidden>成績をリセット</button>
-  <button class="sub" id="whow">みんなでピクロスのとき方を見る</button>
   <button class="go" id="wstart">はじめる</button>
   <button class="sub" id="wleave">部屋を出る</button>
 </div></div>
@@ -200,23 +198,6 @@ h2{font-size:18px;margin:22px 0 8px;font-weight:400;color:var(--acc)}
   <div id="tally"></div>
 </div></div>
 
-<style>
-#how{z-index:7}
-#how .in{text-align:center}
-#how h1{font-size:clamp(24px,6vw,34px);line-height:1.15;color:var(--acc);margin:10px 0 8px;font-weight:400}
-#howcv{width:min(100%,420px);height:auto;background:#2e1e12;border-radius:12px;image-rendering:pixelated}
-#howt{text-align:start;max-width:520px;margin:10px auto 0;font-size:16px}
-#howt b{color:var(--acc);font-weight:400}
-#howt ul{margin:4px 0;padding-inline-start:1.2em}
-#hown{color:var(--sub);font-size:14px;margin:8px 0 0}
-</style>
-<div class="ov" id="how" role="dialog" aria-label="ピクロスのとき方"><div class="in">
-  <h1 id="howh"></h1>
-  <canvas id="howcv" width="420" height="230"></canvas>
-  <div id="howt"></div>
-  <p id="hown"></p>
-  <div class="row2"><button id="howp">まえへ</button><button id="howx" class="pri">つぎへ</button><button id="howc">とじる</button></div>
-</div></div>
 
 <script>
 {
@@ -321,7 +302,7 @@ function newGame(spec){
   G={p,solo,role:spec.role,me:spec.me,gid:spec.gid||0,spec:{pz:spec.pz,pl:spec.pl},ev:[],evN:0,evSeen:0,pv:0,dug:p.a.map(r=>r.map(()=>0)),miss:p.a.map(r=>r.map(()=>0)),rowD:p.rc.map(c=>c.length?0:1),colD:p.cc.map(c=>c.length?0:1),left:p.fill,
     t:0,cd:3.2,over:0,fx:[],pops:[],
     pl:pl.map((q,i)=>Object.assign(q,{i,col:PCOL[i],nx:starts[i][0],ny:starts[i][1],x:starts[i][0],y:starts[i][1],tx:starts[i][0],ty:starts[i][1],dir:'up',mv:0,dg:0,dc:null,stun:0,score:0,ok:0,ng:0,ln:0,path:[],anim:0}))};
-  $('#tut').hidden=true;hudInit();['#title','#res','#wait','#how'].forEach(s=>$(s).classList.remove('on'));if(NET&&NET.role==='host')NET.how=null;howHost=false;held.length=0;stick=null;ptr=null;$('#stick').hidden=true;lastCd=4;resize();
+  $('#tut').hidden=true;hudInit();['#title','#res','#wait'].forEach(s=>$(s).classList.remove('on'));held.length=0;stick=null;ptr=null;$('#stick').hidden=true;lastCd=4;resize();
 }
 const pname=q=>q.i===G.me?'あなた':q.name+(q.cpu&&(G.role==='host'||G.role==='guest')?'・CPU':'');
 function hudInit(){$('#scores').innerHTML=G.pl.map(q=>`<div class="sc${q.i===G.me?' me':''}" style="--c:${q.col}"><i class="fc"></i><div><div class="nm">${pname(q)}</div><div class="pt">0</div></div></div>`).join('');
@@ -512,54 +493,6 @@ function tutTick(dt){if(!G||!G.p.tut){$('#tut').hidden=true;return}
   const TL=tutList();if(s.done>0){s.done-=dt;if(s.done<=0&&s.k<TL.length-1){s.k++;s.t=0;tutShow();resize()}return}
   if(s.t>.6&&TL[s.k].ok()){s.done=s.k===TL.length-1?1e9:1.3;if(s.k<TL.length-1)snd('line');tutShow()}}
 
-/* ---------- ピクロスのとき方（みんなで見るチュートリアル。部屋では親がページをめくり、みんなの画面に同じページが出る） ---------- */
-// 図：rows＝行の中身（#=掘るマス、.=まだ分からない、x=掘らないマス、*=決まったマス）、rc＝左の数字、cc＝上の数字、tag＝行の右の札
-const HOWP=[
- {h:'ピクロスってなに？',fig:{rows:['x#x#x','#####','#####','x###x','xx#xx'],rc:[[1,1],[5],[5],[3],[1]],cc:[[2],[4],[4],[4],[2]],done:1},
-  t:'<p>盤の<b>上</b>と<b>左</b>の数字がヒントです。ヒントから「掘るマス」を見つけて、全部掘ると<b>ドット絵</b>が出てきます。</p>'},
- {h:'数字は「つづけて掘るマスの数」',fig:{rows:['###xx','x###x','xx###'],rc:[[3],[3],[3]],tag:['○','○','○']},
-  t:'<p>左の「3」は、その行で<b>3マスつづけて</b>掘るという意味です。3マスがつづいていれば、場所は左でも右でもかまいません。どこになるかは、ほかの行や列のヒントで決まります。</p>'},
- {h:'数字が2つ以上あるとき',fig:{rows:['#x##x','#xx##','###xx'],rc:[[1,2],[1,2],[1,2]],tag:['○','○','×'],bad:[2]},
-  t:'<p>「1 2」は、<b>1マス → すき間 → 2マス</b>の順です。数字と数字の間には、<b>1マス以上のすき間</b>が入ります。すき間がない「3マスつづき」はまちがいです。</p>'},
- {h:'かさなりで決まるマス',fig:{rows:['####.','.####','.***.'],rc:[[4],[4],[4]],tag:['左','右','決定']},
-  t:'<p>5マスの行に「4」なら、<b>左によせても右によせても重なる3マス</b>は、かならず掘るマスです。大きい数字ほど、すぐに決まるマスがふえます。「5」なら全部です。</p>'},
- {h:'掘らないマスに気づく',fig:{rows:['#.#..','#x#xx'],rc:[[1,1],[1,1]],tag:['','完成']},
-  t:'<p>数字の分を全部掘ったら、その行の<b>残りは掘らないマス</b>です。ふつうの作品では自動で×がつきます。<b>「むずかしい」の作品は×がつかない</b>ので、自分で覚えておきましょう。まちがえて掘ると−30点です。</p>'},
- {h:'たてとよこを行ったり来たり',fig:{rows:['.....','*****','*****','..*..','.....'],rc:[[1,1],[5],[5],[3],[1]],cc:[[2],[4],[4],[4],[2]]},
-  t:'<p>まずは<b>大きい数字</b>の行や列から。ここでは「5」の2行と、「3」のまん中が決まります。決まったマスを手がかりに、<b>たての列とよこの行を交互に</b>見ると、少しずつ決まっていきます。</p>'},
- {h:'このゲームのきまり',fig:null,
-  t:'<ul><li>キャラで歩いて、足もとのマスを掘ります。正しいマスなら<b>＋10点</b></li><li>まちがえると<b>−30点</b>で、1秒動けません</li><li>行や列を最後に完成させた人は<b>＋20点</b></li><li>キャラどうしはすり抜けます。みんなで同じ盤を掘ります</li><li>全部掘れたら完成。<b>点数がいちばん高い人</b>の勝ちです</li></ul>'},
-];
-let howI=0,howHost=false;
-function howDraw(){const P=HOWP[howI],cv=$('#howcv'),x=cv.getContext('2d');$('#howh').textContent=P.h;$('#howt').innerHTML=P.t;cv.hidden=!P.fig;
-  $('#howp').disabled=howI===0;$('#howx').textContent=howI===HOWP.length-1?'おわり':'つぎへ';
-  const guest=NET&&NET.role==='guest'&&!howHost;$('#howp').hidden=$('#howx').hidden=guest;
-  $('#hown').textContent=(howI+1)+' / '+HOWP.length+(guest?'　親がページをめくります':NET&&NET.role==='host'&&howHost?'　みんなの画面にも同じページが出ています':'');
-  if(!P.fig)return;const F=P.fig,W=cv.width,H=cv.height,n=F.rows[0].length,rows=F.rows.length,kc=F.cc?Math.max(...F.cc.map(c=>c.length)):0,kr=Math.max(...F.rc.map(c=>c.length));
-  const cs=Math.floor(Math.min((W-40)/(n+kr*.7+(F.tag?2:0)+.6),(H-16)/(rows+kc*.7+.3))),bw=n*cs,lw=kr*.7*cs,tw=F.tag?2*cs:0,x0=Math.round((W-(lw+bw+tw))/2+lw),y0=Math.round((H-(rows*cs+kc*.7*cs))/2+kc*.7*cs);
-  x.clearRect(0,0,W,H);x.textAlign='center';x.textBaseline='middle';x.font=`${Math.round(cs*.5)}px "DotGothic16",sans-serif`;
-  F.rows.forEach((r,i)=>{const c=F.rc[i];c.forEach((v,k)=>{x.fillStyle='#fff1d6';x.fillText(v,x0-(c.length-k-.5)*cs*.7-cs*.15,y0+i*cs+cs/2)});
-    [...r].forEach((ch,j)=>{const X0=x0+j*cs,Y0=y0+i*cs;
-      x.fillStyle=ch==='#'?(F.done?'#e5484d':'#4a2f1d'):ch==='*'?'#ffcf3f':ch==='x'?'#a88660':'#e8c58e';x.fillRect(X0,Y0,cs,cs);
-      if(ch==='x'&&!F.done){x.strokeStyle='rgba(90,60,35,.8)';x.lineWidth=Math.max(2,cs*.08);const m=cs*.28;x.beginPath();x.moveTo(X0+m,Y0+m);x.lineTo(X0+cs-m,Y0+cs-m);x.moveTo(X0+cs-m,Y0+m);x.lineTo(X0+m,Y0+cs-m);x.stroke()}
-      if(F.done&&ch==='x'){x.fillStyle='#2e1e12';x.fillRect(X0,Y0,cs,cs)}});
-    if(F.tag&&F.tag[i]){x.fillStyle=F.bad&&F.bad.includes(i)?'#ff6b5a':'#8fd16a';x.font=`${Math.round(cs*.45)}px "DotGothic16",sans-serif`;x.fillText(F.tag[i],x0+bw+cs,y0+i*cs+cs/2);x.font=`${Math.round(cs*.5)}px "DotGothic16",sans-serif`}});
-  if(F.cc)F.cc.forEach((c,j)=>c.forEach((v,k)=>{x.fillStyle='#fff1d6';x.fillText(v,x0+j*cs+cs/2,y0-(c.length-k-.5)*cs*.7-cs*.1)}));
-  x.strokeStyle='#1a0f08';x.lineWidth=2;for(let i=0;i<=rows;i++){x.beginPath();x.moveTo(x0,y0+i*cs);x.lineTo(x0+bw,y0+i*cs);x.stroke()}for(let j=0;j<=n;j++){x.beginPath();x.moveTo(x0+j*cs,y0);x.lineTo(x0+j*cs,y0+rows*cs);x.stroke()}}
-function howOpen(i,host){howI=i||0;howHost=!!host;$('#how').classList.add('on');howDraw()}
-function howClose(){$('#how').classList.remove('on');if(howHost&&NET&&NET.role==='host'){NET.how=null;hostPresence()}howHost=false}
-function howGo(d){const n=howI+d;if(n<0)return;if(n>=HOWP.length){howClose();return}howI=n;howDraw();if(howHost&&NET&&NET.role==='host'){NET.how=howI;hostPresence()}}
-$('#howbtn').onclick=()=>howOpen(0,false);
-$('#whow').onclick=()=>{if(!NET||NET.role!=='host')return;NET.how=0;hostPresence();howOpen(0,true)};
-$('#howp').onclick=()=>howGo(-1);$('#howx').onclick=()=>howGo(1);
-$('#howc').onclick=()=>{if(NET&&NET.role==='guest')NET.howShut=NET.howPg;howClose()};
-addEventListener('keydown',e=>{if(!$('#how').classList.contains('on'))return;const g=NET&&NET.role==='guest'&&!howHost;
-  if(e.code==='Escape')$('#howc').click();else if(!g&&(e.code==='ArrowRight'||e.code==='Enter'))howGo(1);else if(!g&&e.code==='ArrowLeft')howGo(-1);else return;e.preventDefault();e.stopImmediatePropagation()},true);
-// 子：親が「みんなで見る」をしているあいだ、同じページを出す（自分でとじたら、次のページになるまで出さない）
-function howFromHost(pg){if(!NET||NET.role!=='guest')return;const on=$('#how').classList.contains('on');
-  if(!Number.isInteger(pg)||pg<0||pg>=HOWP.length){NET.howPg=null;NET.howShut=null;if(on&&!howHost)$('#how').classList.remove('on');return}
-  if(NET.howPg===pg)return;NET.howPg=pg;if(NET.howShut===pg)return;NET.howShut=null;howI=pg;howHost=false;$('#how').classList.add('on');howDraw()}
-
 /* ---------- loop ---------- */
 let last=performance.now(),lastCd=4;
 function tick(now){const dt=Math.min(.05,(now-last)/1000)*(G&&G.slow?.25:1);last=now;
@@ -609,7 +542,7 @@ function showRes(){artAnim();
     document.querySelectorAll('#rank .fc').forEach(e=>face(e,+e.dataset.c))}
   const T=G.role==='guest'?G.tally:TALLY;$('#tally').innerHTML=G.solo||G.p.tut?'':tallyHTML(T,myKey());tallyFaces('#tally');
   $('#res').classList.add('on')}
-function toTitle(){$('#how').classList.remove('on');howHost=false;netLeave();G=null;TALLY=null;puzList();$('#wait').classList.remove('on');$('#res').classList.remove('on');$('#title').classList.add('on');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,cv.width,cv.height)}
+function toTitle(){netLeave();G=null;TALLY=null;puzList();$('#wait').classList.remove('on');$('#res').classList.remove('on');$('#title').classList.add('on');X.setTransform(1,0,0,1,0,0);X.clearRect(0,0,cv.width,cv.height)}
 $('#start').onclick=()=>{snd('cnt');newGame(localSpec())};
 $('#again').onclick=()=>{if(G&&G.role==='host')hostToWait();else if(G&&G.role==='local')newGame({pz:G.spec.pz,pl:G.spec.pl,me:0,role:'local'});else newGame(localSpec())};
 $('#next').onclick=()=>{if(!G)return;const n=G.p.N,list=PUZ.map((p,i)=>i).filter(i=>PUZ[i].N===n&&!PUZ[i].tut&&PUZ[i].hard===G.p.hard),k=list[(list.indexOf(G.spec.pz)+1)%list.length];opt.pz=k;ls.set('opt',opt);newGame({pz:k,pl:G.spec.pl,me:0,role:'local'})};
@@ -720,7 +653,7 @@ function memList(){const ps=NET.room.peers(),now=Date.now();ps.forEach(p=>{if(!N
   ps.filter(p=>!p.sameTab&&p.presence&&p.presence.role==='guest').sort((a,b)=>NET.seen.get(a.peer)-NET.seen.get(b.peer)).forEach(p=>{if(out.length<MAXP)add(p.peer,p.presence.c)});
   return out}
 function hostPresence(){if(!NET||NET.role!=='host')return;
-  let o;if(NET.ph==='wait'){NET.mem=memList();NET.wn=Math.min(NET.wn,MAXP-NET.mem.length);o={role:'host',ph:'wait',mem:NET.mem,cfg:{pz:opt.pz,sz:opt.sz,wn:NET.wn,lv:opt.lv},tl:tallyOut(TALLY),gs:null,how:Number.isInteger(NET.how)?NET.how:null}}
+  let o;if(NET.ph==='wait'){NET.mem=memList();NET.wn=Math.min(NET.wn,MAXP-NET.mem.length);o={role:'host',ph:'wait',mem:NET.mem,cfg:{pz:opt.pz,sz:opt.sz,wn:NET.wn,lv:opt.lv},tl:tallyOut(TALLY),gs:null}}
   else o={role:'host',ph:'game',mem:NET.mem};
   const k=JSON.stringify(o);if(k===NET.lastP)return 0;NET.lastP=k;pres(o);return 1}
 function netPeers(){if(!NET)return;
@@ -742,8 +675,7 @@ function renderWait(){if(!NET||!$('#wait').classList.contains('on'))return;const
   const mine=W0.mem.find(m=>m[0]===me),myC=host?opt.c:mine?cleanC(mine[1]):opt.c,taken=new Set(W0.mem.filter(m=>m[0]!==me&&!(host&&m===W0.mem[0])).map(m=>cleanC(m[1])));
   $('#wchars').innerHTML=CH.map((c,i)=>`<button class="ch" data-v="${i}" aria-pressed="${i===myC}" ${taken.has(i)?'disabled':''}><i></i>${c[1]}</button>`).join('');
   document.querySelectorAll('#wchars .ch').forEach(b=>{face(b.querySelector('i'),+b.dataset.v);b.onclick=()=>{opt.c=+b.dataset.v;ls.set('opt',opt);if(host)hostPresence();else pres({c:opt.c});renderWait()}});
-  $('#wset').hidden=!host;$('#wstart').hidden=!host;$('#whow').hidden=!host;$('#wview').hidden=host;
-  if(!host)howFromHost((hostPeer()||{presence:{}}).presence.how);
+  $('#wset').hidden=!host;$('#wstart').hidden=!host;$('#wview').hidden=host;
   const T=host?TALLY:tallyIn((hostPeer()||{presence:{}}).presence.tl);$('#wtally').innerHTML=tallyHTML(T,me||(host?'host':''),'この部屋の成績');tallyFaces('#wtally');$('#wreset').hidden=!host||!T||!T.n;
   if(host){puzList('#wpuz');
     $('#wncpu').innerHTML=[0,1,2,3,4,5].map(k=>`<button data-v="${k}" aria-pressed="${k===NET.wn}" ${k>MAXP-NET.mem.length||PUZ[opt.pz].tut&&k?'disabled':''}>${k?k+'人':'なし'}</button>`).join('')+(PUZ[opt.pz].tut?'<p class="note" style="width:100%">れんしゅうでは、CPUは出ません。</p>':'');
@@ -840,7 +772,7 @@ addEventListener('keyup',e=>{const d=KM[e.code];if(d){const k=held.indexOf(d);if
 addEventListener('blur',()=>{held.length=0;stick=null});
 // 画面のどこでも：押したままずらすとスティック（上下左右のいちばん強い向きに歩く）、ずらさずに離すと足もとを掘る
 let ptr=null;const stEl=$('#stick');
-const playing=()=>G&&!G.over&&!['#title','#res','#wait','#how'].some(s=>$(s).classList.contains('on'));
+const playing=()=>G&&!G.over&&!['#title','#res','#wait'].some(s=>$(s).classList.contains('on'));
 function tapDig(){const q=ME();if(q.mv){q.digAfter=1}else startDig(q)}
 function stepNow(d){const q=ME();q.path=[];if(G.cd<=0&&!G.over&&!q.mv&&q.dg<=0&&q.stun<=0&&!stepTo(q,d))q.dir=d}
 $('#app').addEventListener('pointerdown',e=>{if(ptr||!playing()||e.target.closest('button'))return;if(e.pointerType==='mouse'&&e.button!==0)return;
