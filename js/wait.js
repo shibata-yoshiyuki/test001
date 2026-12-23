@@ -2,6 +2,10 @@
 // js/wait.js — 待機部屋：部屋を作る・入るとまずここ。キャラとなまえを選び、子は「準備OK」、親が「入室」で始める
 // the waiting room: who is here, choosing a character, ready, the host's start (the host's side of the messages is in net.js)
 // (loaded 8/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   enterWait() / renderWait() … 待機部屋を出す・一覧を描く
+//   chooseWaitChar() … キャラを選び直す（準備OKは取り消し）
+//   onStartClick() / startGame() … 親の「入室」（準備中の人がいれば2回押し）→ 全員のゲームを始める
 // ================================================================================================
 
 // 部屋を作ったら（入ったら）まず待機部屋。親が「入室」を押すと全員のゲームが始まる。始まったあとに入った人は待機部屋を通らずにゲームへ

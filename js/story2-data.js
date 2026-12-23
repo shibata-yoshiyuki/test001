@@ -3,6 +3,11 @@
 // the castle in the middle, four towns (north 風 / east 雷 / south 炎 / west 水), their dungeons and treasures,
 // the demon castle across the sea, and after the story: the sky island and the old city under the ground.
 // (loaded 5/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   STORY_NEW … 章・セリフ・場所のつながり・町の人
+//   RELICS … 秘宝（炎・風・雷・水・光・闇）のため攻撃の効き目。COMBOS … 合体技
+//   TOWERS … クリア後の天空の塔・深淵の迷宮（階・ボス）
+//   SEALS / GEAR … 秘宝で開く扉の台と、奥のごほうび（いのちのハート・風の靴・古代の地図・勇者の紋章）
 // ================================================================================================
 const KINGDOM_NAME = 'ドット王国';
 const STORY_NEW = {

@@ -2,6 +2,13 @@
 // js/combat.js — 攻撃・ため攻撃・合体技・弾・ダメージ・落ちている物（ケーキ・メロンソーダ・対戦の秘宝）
 // attacks for every weapon, shots flying, hitting enemies / players, picking things up
 // (loaded 10/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   fire() / fireCharged() / performAttack() … ふつうの攻撃・ため攻撃（秘宝）・攻撃の当たり方
+//   tryCombo() / doCombo() … 2人のため攻撃が重なったときの合体技
+//   hitEnemy() … 敵にダメージ。協力では、ボスと中ボスが秘宝を落とす（coopDropRelics）
+//   stepShots() … 飛んでいる弾を動かす
+//   spawnPickup() / stepPickups() / onPick() … 落ちている物と拾う決まり（協力：持っている秘宝は拾わず仲間に残す）
+//   damagePlayer() / onHit() / onRespawn() … プレイヤーへのダメージとダウン
 // ================================================================================================
 
 // ---- 攻撃 --------------------------------------------------------

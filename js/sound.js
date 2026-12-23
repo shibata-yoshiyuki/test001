@@ -4,6 +4,10 @@
 // Phones only allow sound after a touch, so the audio starts on the first tap / key press.
 // 音の設定（右下の「音」）：全部 → 効果音だけ → なし（ブラウザに覚える）
 // (loaded 2/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   sfx(名前) … 効果音（SFX の表）。bgm(名前) … BGM を切りかえる（SONGS の表。同じ名前ならそのまま）
+//   audioUnlock() … スマホで最初のタップのときに音を使えるようにする
+//   setSoundMode() … 右下の「音」（あり → 効果音だけ → なし）
 // ================================================================================================
 const SOUND_MODES = ['all', 'sfx', 'off'], SOUND_LABEL = { all: '音：あり', sfx: '音：効果音だけ', off: '音：なし' };
 let soundMode = (() => { try { const v = localStorage.getItem('dotwalk_sound'); return SOUND_MODES.includes(v) ? v : 'all'; } catch (e) { return 'all'; } })();

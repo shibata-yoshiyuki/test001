@@ -3,6 +3,10 @@
 // the save in localStorage, and the tables every place adds itself to (filled in by story2-data.js:
 // LINKS, AREA_KIND, FIELD_CH, FIELD_BACK, PLACE_NAME, NPC_DEFS, THEMES, SCENES). The island of co-op / battle is here.
 // (loaded 4/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   loadSave() / writeSave() … このブラウザに残すストーリーの記録（cleared は章ごとのビット）
+//   LINKS / AREA_KIND / PLACE_NAME / NPC_DEFS / SCENES … 場所の表。中身は story2-data.js が足す
+//   THEMES … 地面や木の色の組み合わせ
 // ================================================================================================
 // クリアの記録 c（章ごとの印。順番は自由）に、章 ch のクリアが入っているか
 function hasCh(c, ch) { return !!((c | 0) & (1 << (ch - 1))); }

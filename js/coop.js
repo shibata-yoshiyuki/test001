@@ -4,14 +4,26 @@
 // stairs to the next island. Treasures drop from the bosses. Everyone down: back to the 1st island, treasures gone.
 // The islands are made like the battle's (pvp.js setIsle), on the same place 'island'.
 // (loaded 14/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   COOP_KINDS / COOP_FOES … 島の種類（7つから4つ＋魔王の島）と、島ごとの中ボス・ボスの番号
+//   coopPace() … 敵の攻撃の間かく（1つ目の島 ×0.7、天空の島 ×0.6）
+//   coopNewRun() … 1回の挑戦の島の並びを決める（前回と同じ順番・同じ最初の島にしない）
+//   coopBuildMap() … 親：今の島を作って全員を並べる
+//   stepCoop() … 親：雑魚 → 中ボス → ボス → 階段 → 次の島、全滅とクリア
+//   coopDropRelics() … ボス・中ボスが秘宝を落とす。coopUI() … 上の表示とバナー（みんな）
+//   coopStart() / coopApplyDebug() / debugGiveRelics() … debug.html からの始め方
+// 【本人の決め（2026-12-21）】
+//   ・島をこえてもライフは回復しない（ダウンした人が起き上がるだけ。coopBuildMap の reviveAll）
+//   ・中ボスの硬さは元のまま（stepCoop の 'mobs' のところの mult）
+//   ・協力でも嵐の高原の風・水の島の川で流される（render.js。版 2026-12-21b）
 // ================================================================================================
 
 // ---- 決まりと記録 --------------------------------------------------
 const COOP_STAIRS_HOLD = 20000;                        // the stairs wait up to 20 s while a treasure someone can pick up still lies on the island
-const COOP_TOP = 5;
+const COOP_TOP = 5;                                    // 4 islands + 魔王's island (10–15 minutes for the whole run)
 // 敵の攻撃の間かく（1＝ふつう。小さいほど撃つ回数が少ない）。1つ目の島はやさしく、天空の島は弾が多いので少なく（2026-12-21）
 const COOP_PACE_FIRST = .7, COOP_PACE_SKY = .6;
-const coopPace = (stage, kind) => (stage <= 1 ? COOP_PACE_FIRST : 1) * (kind === 'sky' ? COOP_PACE_SKY : 1);                                    // 4 islands + 魔王's island (10–15 minutes for the whole run)
+const coopPace = (stage, kind) => (stage <= 1 ? COOP_PACE_FIRST : 1) * (kind === 'sky' ? COOP_PACE_SKY : 1);
 const COOP_KINDS = ['grass', 'lava', 'wind', 'ruin', 'water', 'sky', 'abyss'];   // the 4 first islands come from these (ISLE_KINDS)
 const COOP_SIZES = [...COOP_SIZES_, [84, 63]];        // smaller than the battle's: 1–4 / 5–7 / 8–10 players (pvp.js lets setIsle take them)
 const coopSizeFor = n => COOP_SIZES[n <= 4 ? 0 : n <= 7 ? 1 : 2];
@@ -81,7 +93,7 @@ function coopBuildMap(A, now) {
     if (o) { o.x = o.dx = sp.x; o.y = o.dy = sp.y; }
   }
   Object.assign(A, { phase: 'intro', until: now + 3500, bossName: '', left: 0, stairs: null, vents: [], panels: [] });
-  reviveAll(now);
+  reviveAll(now);                      // 本人の決め（2026-12-21）：島をこえてもライフは回復しない。ダウンしている人が起き上がるだけ
 }
 
 // ---- 進み方（親） ---------------------------------------------------
@@ -111,6 +123,7 @@ function stepCoop(now) {               // host, co-op only (SC = 'island')
     A.left = A.mobQ.length + here.length;
     if (!A.mobQ.length && !here.length) {                                  // all beaten: the mid-boss comes
       reviveAll(now);
+      // 中ボス：3人以上なら2体。体力の倍率は人数と島の番号で上がる（本人の決め 2026-12-21：この硬さは元のまま）
       const k = 1 + (n >= 3 ? 1 : 0), mult = (1 + .5 * (n - 1)) / k * (1.5 + .25 * (stage - 1)), names = [];
       for (let i = 0; i < k; i++) { const e = spawnEnemy(pickOne(F.mid), mult); if (e) names.push(ENEMY_TYPES[e.type].name); }
       A.bossName = [...new Set(names)].join('・'); A.phase = 'mid'; A.nextMob = now + 4000;

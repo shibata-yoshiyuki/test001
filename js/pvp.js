@@ -3,6 +3,12 @@
 // the number of knock-outs to win, items and treasures that fall on the island, treasures dropped when you are beaten, the winner
 // (no monsters since 2026-12-07b: only players fight)
 // (loaded 12/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   ISLE_SIZES … 対戦の島の広さ（人数で3段階）。COOP_SIZES_ … 協力の小さめの島（coop.js が使う）
+//   ISLE_KINDS … 島の種類（草原・溶岩・嵐の高原・雷の遺跡・水の島＝対戦と協力、天空・深淵・魔王＝協力だけ）
+//   ISLE_SHAPES … 島の形（大きな島・ふたつ島・湖の島・群島）
+//   setIsle() … 島の種類と形を決めて作る（協力も同じものを使う）
+//   PVP_WIN / stepPvp() / pvpWin() … 勝ちの回数と、島に落ちるアイテム・秘宝
 // ================================================================================================
 
 // ---- 島（広さ・種類・形） -------------------------------------------

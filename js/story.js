@@ -3,6 +3,13 @@
 // what happens in each place (waves / dungeon / boss room / tower), clears and wipe-outs, treasures, combos book,
 // the top chip and banners, dialogs, talking to people, walking between places, the guide arrow
 // (loaded 13/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   areaOf(場所) / AREAS … 場所ごとの進み具合（親だけが動かす）。協力の島も areaOf('island')
+//   stepAreas() / stepArea() … ストーリーのウェーブ・ダンジョン・ボス部屋。stepTower() … 天空の塔・深淵の迷宮
+//   stepVents() / stepPanels() … 足もとの炎・床の電気（協力・対戦の島でも使う）
+//   updateGameUI() … 親から届いた進み具合で上の表示を変える（協力は coop.js の coopUI）
+//   say() / doInteract() … 会話・話しかける。goTo() / checkExits() … 場所の移動
+//   trySeal() / claimGear() … 秘宝で開く扉とごほうび。setRelic() / cycleWeapon() … 秘宝の付けかえ
 // ================================================================================================
 
 // ---- 場所ごとの進行（親だけが動かす） ----------------------------

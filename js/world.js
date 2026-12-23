@@ -4,6 +4,12 @@
 // between places with withMap(); coastlines, villages, the castle; trees/rocks sprites;
 // collision (canStand / canStandE) and finding free spots
 // (loaded 6/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   buildWorld(場所) … その場所のマップを作る（決まった種から作るので全員同じ形）
+//   loadScene() / withMap() … 見ている場所を切りかえる／親がほかの場所のマップで一時的に計算する
+//   canStand() / canStandE() / walkable() … 立てるか・歩けるかの当たり判定
+//   spawnPoint() / randomLandSpot() / standableNear() … 人や物を置く場所さがし
+//   協力の島だけ：行けない陸を溶岩/海にする、川を明るい水色にする（2026-12-21）
 // ================================================================================================
 // host side
 function spawnPoint(slot) {          // in the map that is active right now (SC). P1-P5 in a row, P6-P10 just below

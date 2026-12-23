@@ -2,6 +2,10 @@
 // js/input.js — 操作：キーボード・攻撃ボタン・タップ移動・スティック・見え方
 // keyboard, on-screen buttons, tap to walk (tap again to stop), drag stick, zoom levels
 // (loaded 15/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   KEYMAP / ATTACK_KEYS … キーボードの割り当て（WASD・矢印、Space・J・Enter で攻撃、Q で秘宝）
+//   画面を押したままずらすと移動（DRAG_PX 以上動かしたら。タップだけでは動かない）
+//   VIEWS / resize() … 「見え方」の段階と、画面の大きさに合わせる処理
 // ================================================================================================
 
 // ---- キーボードとボタン ------------------------------------------

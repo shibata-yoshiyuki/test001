@@ -2,6 +2,12 @@
 // js/enemies.js — 敵・大きな魔物（中ボス）・ボスの動き
 // enemy spawning and moving, the bigger monsters (mid-bosses), each boss's attack pattern (the battle has no monsters)
 // (loaded 11/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   spawnEnemy(種類, 体力の倍率, ボスか, 強さ) … 敵を出す（協力・ストーリーの島の進み方から呼ばれる）
+//   moveEnemy() / flyEnemy() … 歩く敵・飛ぶ敵の動き
+//   midStep() … 中ボス（大きな魔物）の攻撃。bossStep() … ボスごとの攻撃パターン
+//   aiStep() / TOWER_BOSS_STEP … 天空の塔・深淵の迷宮の魔物とボス（協力の天空の島・深淵の地でも使う）
+//   stepEnemies() … 親：毎フレーム敵を動かす。reviveAll() … その場所でダウンしている人を起こす
 // ================================================================================================
 // ---- 敵の出現と動き ----------------------------------------------
 // 敵の弾を撃つ

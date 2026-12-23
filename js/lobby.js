@@ -2,6 +2,13 @@
 // js/lobby.js — 最初の画面（ロビー：部屋を作る／入る）、キャラとなまえ、ゲームを始める・部屋を出る、参加者一覧
 // the lobby, your character and name, create / join a room, entering and leaving play, fullscreen, the player list
 // (loaded 7/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   createRoom() / joinRoom() … 部屋を作る（親）・部屋コードで入る（子）。通信は PeerJS
+//   setName() / pickChar() … なまえとキャラ（ブラウザに覚える）
+//   enterPlay() / endRoom() / leaveButton() … ゲームの画面に入る・部屋を終える（親は2回押し）
+//   debugOpts() / applyDebug() … debug.html で選んだ始め方を読む
+//   renderList() … 左上の参加者一覧
+//   ICE_URL … 中継サーバー（Cloudflare TURN）の Worker の URL。空なら使わない
 // ================================================================================================
 
 // ---- 画面の切りかえ・キャラ・なまえ ------------------------------

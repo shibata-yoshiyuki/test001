@@ -3,6 +3,12 @@
 // the host decides everything (hits, enemies, items) and sends a snapshot to each player ~15 times a second;
 // players send their own position. In story mode each player only gets news of the place they are in
 // (loaded 9/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   onHostConnection() … 親：子からのつながりと、子から届くメッセージ（d.t の種類ごと）の受け取り
+//   netTick() … 1秒に約15回、親は全員に状態を送り、子は自分の位置を送る。ダウンからの復活もここ
+//   statOut() / farOut() / myState() … 送る形にまとめる
+//   GONE_MS … 抜けた人の続き（番号・撃破数・秘宝・場所）を覚えておく時間（5分）
+//   sendTo() / broadcast() / sendNote() … 1人に送る・全員に送る・1人だけにお知らせ
 // ================================================================================================
 // 親：プレイヤーの状態にキャラの特性（武器・ライフの上限）と寄り道のごほうびを入れる
 function setupStat(st, c, gear) {   // gear: the detours' rewards (story only)

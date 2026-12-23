@@ -2,6 +2,12 @@
 // js/data.js — 武器・アイテム・敵・ボス・キャラの画像などのデータ
 // characters, weapons (damage etc.), items, enemy types, bosses, and the images they use
 // (loaded 3/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   CHARS / CHAR_STATS … キャラの一覧と、キャラごとの武器・ライフ・速さ
+//   WEAPONS … 武器の威力・届く距離・間かく
+//   ITEMS / PVP_BUFFS … 落ちている物（ケーキ・メロンソーダ・対戦のアイテム）と、その効き目
+//   ENEMY_TYPES … 敵・中ボス・ボスの種類（体力・速さ・絵）。協力やストーリーはここの番号で敵を呼ぶ
+//   BOSS_NAMES / BOSS_HP … ボスの名前ともとの体力
 // ================================================================================================
 // To add a character: put <id>_walk.png (20x32 frames, 4x4) in assets/sprites and add a line here.
 const CHARS = [

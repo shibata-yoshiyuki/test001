@@ -3,6 +3,12 @@
 // settings (sizes, network timings), $ / pickOne helpers, page guards (no zoom), version check,
 // shared game state (me, other players, shots, pickups, enemies...), toast / banner messages, the game canvas
 // (loaded 1/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   TILE・MAX・LIFE_MAX など … マスの大きさ、部屋の人数（10人）、ライフ、無敵の時間、通信の間かく（SEND_MS）
+//   me / others / stats / enemies / shots / pickups … みんなで使う状態（stats は親だけが持つ「本当の」ライフ・撃破数など）
+//   mode … 'pvp'（対戦）・'coop'（協力）・'story'（ストーリー）
+//   banner() / toast() … 画面のまん中の大きなお知らせ・下の短いお知らせ
+//   cleanName() / nameOf() … なまえ（8文字まで）の整え方と表示
 // ================================================================================================
 
 // ---- 設定 --------------------------------------------------------

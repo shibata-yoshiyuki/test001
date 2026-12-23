@@ -2,6 +2,11 @@
 // js/render.js — 画面に描く・毎フレームの処理
 // drawing helpers (enemies, characters, pickups, hearts) and frame(): move, update, draw — 60 times a second
 // (loaded 16/17: may use anything from the files loaded before it)
+// 【このファイルの主なもの】
+//   windNow() / drift() … 風・川の流れで体が流される（協力でも流れる。本人の決め 2026-12-21b）
+//   drawEnemy() / drawChar() / drawPickup() など … 画面に描く部品
+//   drawDark() … 雷の遺跡・深淵の暗さ（協力の雷の遺跡は明るめ）。drawMinimap() … 古代の地図
+//   frame(now) … 1秒に60回：自分を動かす → 親は敵・弾・進み具合を進める → 全部を描く
 // ================================================================================================
 
 // ---- 流される（風の山道の風・滝の裏の洞窟の流れ・大怪鳥の羽ばたき） ----
@@ -535,7 +540,7 @@ function frame(now) {
       me.t += dt * (run ? 12 : 8);
     }
     if (!me.m) me.t = 0;
-    if (!me.down) {   // (co-op too since 2026-12-21: 嵐の高原の風・水の島の川で流される。対戦と同じ強さ)
+    if (!me.down) {   // 本人の決め（2026-12-21b）：協力でも嵐の高原の風・水の島の川で流される。強さは対戦と同じ（風38・川46、歩く48・走る96）
       const iron = mode === 'pvp' && (me.bu.ir || 0) > now;                                         // battle: iron boots, nothing pushes you
       const w = windNow(); if (w && w.on && !iron) drift(w.dx * 38, w.dy * 38, dt);              // the mountain wind (and 嵐の高原)
       const fr = FLOW[Math.floor(me.y / TILE)]; if (fr && !iron) drift(fr * 46, 0, dt);             // a stream in the cave (and 水の島)
