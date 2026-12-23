@@ -396,15 +396,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
   </div>
   <canvas class="mini" id="mini" hidden aria-label="古代の地図"></canvas>
   <div class="bossbar" id="bossbar" hidden><span id="boss-name"></span><div class="bb"><div id="boss-hp"></div></div><div class="brage" id="boss-rage"></div></div>
-  <button class="atk" id="atk" aria-label="攻撃（スペースキー）"><span id="atk-name">攻撃</span><small id="atk-sub"></small></button>
+  <button class="atk" id="atk" aria-label="攻撃"><span id="atk-name">攻撃</span><small id="atk-sub"></small></button>
   <div class="buffs" id="buffs" hidden></div>
   <pre class="size-log" id="size-log" hidden></pre>
   <div class="revive" id="revive" hidden><div class="rv-t" id="rv-t"></div><div class="rv-bar"><div id="rv-fill"></div></div></div>
-  <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（押すと次の秘宝へ。Qキーでも可）">秘宝：なし</button>
+  <button class="swap" id="swap" hidden aria-label="秘宝を付けかえる（押すと次の秘宝へ）">秘宝：なし</button>
   <div class="dialog" id="dialog" hidden role="dialog" aria-live="polite">
     <div class="dlg-name" id="dlg-name"></div>
     <div class="dlg-text" id="dlg-text"></div>
-    <div class="dlg-next">▼ タップ／スペースで次へ</div>
+    <div class="dlg-next">▼ タップで次へ</div>
   </div>
   <div class="hud-bottom">
     <label class="chip"><input type="checkbox" id="run" checked> 走る</label>
@@ -412,7 +412,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); ou
     <button class="chip" id="fs">全画面</button>
     <button class="chip" id="snd" aria-label="音の切りかえ（あり・効果音だけ・なし）">音：あり</button>
     <button class="chip" id="mapbtn" hidden aria-label="古代の地図を出す・しまう">地図</button>
-    <button class="chip" id="cbook" hidden aria-label="合体技図鑑（Cキー）">合体技</button>
+    <button class="chip" id="cbook" hidden aria-label="合体技図鑑">合体技</button>
     <button class="chip" id="leave">退出</button>
   </div>
 </section>
