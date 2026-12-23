@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>ドット王国 おそらでドッカン！</title>
-<meta name="claude:search" content="「ドット王国 おそらでドッカン！」。横スクロールのドット絵シューティングゲームの試作。最大4人でオンライン協力プレイができる。9人のキャラから1人を選び、雲に乗って空を飛び、刀・杖・弓・鞭・斧・ロケットなどキャラごとに違う撃ち方で、スライムやプロペラのコウモリ、風船のゴブリンを斬撃で倒して進む。カプセルを集めてゲージを進め、速さ・下撃ち・ななめ・必殺・お供・盾のパワーアップを選ぶ。ケーキの雲が浮かぶ高原の空を進み、地図から行きたい場所を選んで、プロペラの隊長（中ボス）と王冠をかぶった巨大スライムの船（ボス）と戦う。炎の火山・雷の遺跡・水の町の海と、最後の魔王の城まで。クラシックをピコピコ音にした曲。敵が落とす紙飛行機・たこ焼き・からくりの鳥・カメ・ほうきに乗りかえられる。ライフ制、スマホのドラッグ操作とPCのキーボード操作に対応。">
+<meta name="claude:search" content="「ドット王国 おそらでドッカン！」。横スクロールのドット絵シューティングゲームの試作。最大4人でオンライン協力プレイができる。9人のキャラから1人を選び、雲に乗って空を飛び、刀・杖・弓・鞭・斧・ロケットなどキャラごとに違う撃ち方で、スライムやプロペラのコウモリ、風船のゴブリンを斬撃で倒して進む。カプセルを集めてゲージを進め、速さ・下撃ち・ななめ・必殺・お供・盾のパワーアップを選ぶ。ケーキの雲が浮かぶ高原の空を進み、地図から行きたい場所を選んで、プロペラの隊長（中ボス）と王冠をかぶった巨大スライムの船（ボス）と戦う。炎の火山・雷の遺跡・水の町の海と、最後の魔王の城まで。クラシックをピコピコ音にした曲。敵が落とす紙飛行機・たこ焼き・からくりの鳥・カメ・ほうきに乗りかえられる。ライフ制。スマホで、画面を押したままずらして遊ぶ。">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -61,8 +61,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #gauge div.on.max::before{content:'× '}
 #gauge div.on.max{background:#3a3d6a;color:#ff9aa8;box-shadow:0 0 0 2px #e43b44;text-decoration:none}
 .dec{border-radius:50%;width:72px;height:72px;padding:0;font-size:15px;background:#ef7d57;color:#fff}
-#bDecide{position:absolute;right:2%;bottom:16%;opacity:.8;display:none}
-@media (pointer:coarse){#bDecide{display:block}}
+#bDecide{position:absolute;right:2%;bottom:16%;opacity:.8}
 body.portrait #bDecide{display:none}
 #bDecide2{width:96px;height:96px;font-size:18px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:min(100%,560px)}
@@ -229,6 +228,8 @@ body.portrait #bCharge{display:none!important}
 //   ・説明は読むページより、遊びながら説明が出る「れんしゅう」（2026-12-21）。6ページの「あそびかた」は外した
 //   ・れんしゅうではダウンしない（ライフ1で止まる）。れんしゅうのパワーアップは冒険に持ちこさない
 //   ・みんなでの強さ：人数で中ボス・ボス・箱の敵の体力が上がり、カプセルが少し多く出る
+//   ・基本はスマホで遊ぶので、画面に出す操作の説明はスマホ用だけ（2026-12-23）。PC のキー操作（矢印・X など）は動くが説明には出さない。
+//     そのため「決定」ボタンは PC でも出す
 // ================================================================================================
 {
 const W=384,H=216;
@@ -1663,7 +1664,6 @@ function updGauge(){if(!G)return;const cells=gCells(),m=G.p.pw.mode;
 function slower(){if(!G||!G.p.alive)return;if(G.p.pw.speed>0){G.p.pw.speed--;toast('おそく');sfx.capget();updGauge()}}
 /* ---------- はじめての人向けの案内（それぞれ1回だけ。ゲームは止めない） ---------- */
 const TIPS=(()=>{try{return JSON.parse(localStorage.getItem('sora-tips')||'{}')||{}}catch(e){return{}}})();
-const TOUCH=matchMedia('(pointer:coarse)').matches;
 let tipHL=[];
 function tip(id,html,hl){
   if(TIPS[id]||(G.tipUntil||0)>G.frame)return;
@@ -1675,9 +1675,9 @@ function hideTip(){$('tip').classList.add('hidden');for(const e of tipHL)e.class
 const gaugeOn=()=>$('gauge').querySelector('.on')||gCells()[0];
 function tipCheck(){
   if(!G||G.frame%20||G.tut)return;const p=G.p;
-  if(G.frame>=60)tip('move',TOUCH?'左側を<b>押したままずらす</b>と動きます。<br>弾は<b>自動</b>で出ます':'<b>矢印キー</b>（WASD）で動きます。<br>弾は<b>自動</b>で出ます');
+  if(G.frame>=60)tip('move','左側を<b>押したままずらす</b>と動きます。<br>弾は<b>自動</b>で出ます');
   if(G.items.some(it=>it.cap&&it.x<W-10))tip('cap','<b>赤いカプセル</b>を取ると、<br>下の<b>ゲージ</b>が光ります',[()=>$('gauge')]);
-  if(p.alive&&p.g>=0)tip('decide',TOUCH?'<b>「決定」</b>ボタンでパワーアップ！<br>ためると<b>強いもの</b>を選べます':'<b>「決定」</b>（<b>X</b>キー）でパワーアップ！<br>カプセルをためると光が右へ進み、<b>強いもの</b>を選べます',[gaugeOn,()=>TOUCH?$(document.body.classList.contains('portrait')?'bDecide2':'bDecide'):null]);
+  if(p.alive&&p.g>=0)tip('decide','<b>「決定」</b>ボタンでパワーアップ！<br>カプセルをためると光が右へ進み、<b>強いもの</b>を選べます',[gaugeOn,()=>$(document.body.classList.contains('portrait')?'bDecide2':'bDecide')]);
   if(G.items.some(it=>it.veh&&it.x<W-10))tip('veh','<b>乗り物</b>が落ちました。<br>取ると<b>乗りかえ</b>られます');
   if(p.pw.veh&&p.pw.veh!=='cloud'&&(G.tipUntil||0)<=G.frame)tip('vhp','ハートの横の<b>●●●</b>は乗り物の残り。<br><b>3回当たると</b>こわれます');
   if(G.net){
@@ -1707,7 +1707,7 @@ const dropCap=()=>addItem({x:W+8,y:40+Math.floor(G.rng()*130),t:0,cap:true});
 function redBats(n){for(let i=0;i<n;i++)G.en.push(E('bat',{x:W+10+i*26,y:40+((i*53+G.frame)%130),tx:205+i*18,st:0,red:true}))}
 function boxes(n){for(let i=0;i<n;i++)G.en.push(E('carrier',{x:W+10+i*40,y:60+((i*47)%100),by:60+((i*47)%100)}))}
 const TS=[
- {id:'move',each:1,txt:()=>TOUCH?'画面の<b>左側</b>（縦向きなら<b>下</b>）を押したまま指をずらすと動きます。<b>光る輪</b>まで行こう':'<b>矢印キー</b>（WASD）で動きます。<b>光る輪</b>まで行こう'},
+ {id:'move',each:1,txt:()=>'画面の<b>左側</b>（縦向きなら<b>下</b>）を押したまま指をずらすと動きます。<b>光る輪</b>まで行こう'},
  {id:'shoot',txt:()=>'弾は<b>自動</b>で出ます。前から来る<b>スライム</b>をたおそう',
   enter:T=>{const id=G.nextForm++;G.forms[id]={n:5,k:0};for(let i=0;i<5;i++)G.en.push(E('slime',{x:W+12+i*20,by:108,amp:30,ph:-i*0.55,form:id}))},
   done:T=>T.t>90&&!G.en.some(e=>e.type==='slime')},
@@ -1717,8 +1717,8 @@ const TS=[
  {id:'cap',each:1,hl:()=>[$('gauge')],txt:()=>'<b>赤く光る敵</b>をたおすと、<b>赤いカプセル</b>を落とします。取ってみよう'+(G.net?'<small>カプセルは先に取った人のもの</small>':''),
   enter:T=>redBats(G.np||1),
   tick:T=>{if(T.t%90===0&&!G.en.some(e=>e.red)&&!capOn())redBats(G.np||1)}},
- {id:'decide',each:1,hl:()=>[gaugeOn(),TOUCH?$(document.body.classList.contains('portrait')?'bDecide2':'bDecide'):null],
-  txt:()=>'下の<b>ゲージ</b>が光りました。'+(TOUCH?'<b>「決定」</b>ボタン':'<b>X</b>キー')+'を押すと、光っている枠の<b>パワーアップ</b>がつきます',
+ {id:'decide',each:1,hl:()=>[gaugeOn(),$(document.body.classList.contains('portrait')?'bDecide2':'bDecide')],
+  txt:()=>'下の<b>ゲージ</b>が光りました。<b>「決定」</b>ボタンを押すと、光っている枠の<b>パワーアップ</b>がつきます',
   tick:T=>{if(T.t%240===120&&!capOn())dropCap()}},
  {id:'save',each:1,hl:()=>[$('gauge')],txt:()=>'カプセルを取るたびに、光が<b>1つ右</b>へ。<b>3つ</b>取って「<b>ひろく</b>」まで進めてから決定しよう<small>ためるほど強いパワーアップ</small>',
   tick:T=>{if(T.t%70===10&&capOn()<(G.np||1)+1)dropCap()}},
@@ -1837,7 +1837,7 @@ function buildMap(){
   if(ADV.easy)$('mapTop').textContent+='　やさしい';
   if(NET){const vs=votes(),cd=HP().cd;$('mapTop').textContent+='　投票 '+vs.length+'/'+memOf().length+(cd?'　まもなく出発':'');$('bDepart').textContent=vs.some(v=>v[0]===myPeer()&&v[2]===mapSel)?'投票しました':'ここに投票';$('bMapTitle').textContent='部屋を出る'}
   else{$('bDepart').textContent='出発 ▶';$('bMapTitle').textContent='タイトルへ'}
-  if(!NET)$('mapTop').textContent+=TOUCH?'　場所をタップで選んで、もう一度タップで出発':'　場所をクリック（矢印キー）で選んで、もう一度で出発'
+  if(!NET)$('mapTop').textContent+='　場所をタップで選んで、もう一度タップで出発'
 }
 function pickNode(id){if(mapFly||state!=='map')return;if(id===mapSel){depart();return}mapSel=id;sfx.capget();buildMap();const mi=$('mapInfo');mi.classList.remove('pop');void mi.offsetWidth;mi.classList.add('pop')}
 cv.addEventListener('click',e=>{if(state!=='map')return;const r=cv.getBoundingClientRect(),gx=(e.clientX-r.left)/r.width*W,gy=(e.clientY-r.top)/r.height*H;
