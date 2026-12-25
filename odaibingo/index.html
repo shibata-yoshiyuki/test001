@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
 <style>
 /*
-  リンクフォースビンゴ大会（お題ビンゴ） 試作12（2026-12-25。招待リンクとQR・出る前と始める前の確認・ここで終わる・モニター表示・リーチの音。試作10で本番の通信 PeerJS を足した）
+  リンクフォースビンゴ大会（お題ビンゴ） 試作13（2026-12-25。同じキャラを選んだ人がいたら全員に見せる。試作12で招待リンクとQR・出る前と始める前の確認・ここで終わる・モニター表示・リーチの音。試作10で本番の通信 PeerJS を足した）
   キャラは部屋に入ってから選ぶ（2026-12-25 本人）。選ぶまでの名前は「えらび中」
   参加者はドット王国の9人。自分のキャラを選ぶと名前が入る。ビンゴ中はみんなのキャラのアイコン（リーチ・ビンゴ）が見える（2026-12-24 本人）
   キャラの絵は大運動会（ドット王国と同じ 20×32 の4コマ）から、名前も同じ
@@ -135,6 +135,9 @@ body.screen .chip{font-size:28px;padding:6px 24px}body.screen .called span{font-
 body.screen #vEnd{max-width:1000px;margin:0 auto;font-size:24px}body.screen #vEnd h2{font-size:32px}
 body.screen .ov .box{max-width:900px}body.screen .ov .big{font-size:110px}body.screen #bgText{font-size:40px;font-weight:800;margin:10px 0}
 @media (max-width:760px){.scr,body.screen #vPlay:not(.hidden){grid-template-columns:minmax(0,1fr)}body.screen #vPlay #who{grid-column:1;grid-row:auto}}
+.who .pl.dup{outline:4px solid var(--red2);background:light-dark(#fff3c4,#4a3a14);color:var(--ink)}.who .pl.dup b{color:var(--red2)}
+.dupBar{background:var(--gold);color:#2a1418;border-radius:14px;padding:12px 16px;margin:12px 0;font-weight:800}
+body.screen .dupBar{font-size:28px;text-align:center}
 .presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 </style>
 </head>
@@ -178,6 +181,7 @@ body.screen .ov .box{max-width:900px}body.screen .ov .big{font-size:110px}body.s
 
 <!-- 幹事：お題を決める／みんな：待つ -->
 <section id="vSetup" class="hidden">
+  <div class="dupBar hidden" role="status"></div>
   <div class="panel invite"><h2>みんなを呼ぶ</h2><div class="code"></div><div class="inLink"><div class="qr" role="img" aria-label="招待リンクのQRコード"></div><p class="note" style="margin:0 0 8px">スマホのカメラで読むと、この部屋に入れます</p><div class="row"><button class="gold bShare">招待リンクを送る</button><button class="bCopy">リンクをコピー</button></div></div></div>
   <div class="panel" id="setupHost">
     <h2>お題と候補ワードを決める</h2>
@@ -197,12 +201,13 @@ body.screen .ov .box{max-width:900px}body.screen .ov .big{font-size:110px}body.s
     <h2>幹事さんがお題を決めています</h2>
     <p class="note">少し待っていてね。</p>
   </div>
-  <div class="panel"><h2>部屋にいる人 <span id="nPeople"></span></h2><div class="who" id="people"></div><p class="err" id="dupNote"></p><details><summary>キャラを変える</summary><div class="chars" id="charPick2"></div></details></div>
+  <div class="panel"><h2>部屋にいる人 <span id="nPeople"></span></h2><div class="who" id="people"></div><details><summary>キャラを変える</summary><div class="chars" id="charPick2"></div></details></div>
   <div class="row"><button id="bLeave1">部屋を出る</button></div>
 </section>
 
 <!-- 入力 -->
 <section id="vInput" class="hidden">
+  <div class="dupBar hidden" role="status"></div>
   <div class="panel">
     <b id="inLeft"></b>
     <p class="note" style="margin:4px 0 0">マスを押して書いてね。「ひらがな」か「数字」か「アルファベットの大文字」で、短いワードほど当たりやすい。カタカナはひらがなに、小文字は大文字に直します。</p>
@@ -233,6 +238,7 @@ body.screen .ov .box{max-width:900px}body.screen .ov .big{font-size:110px}body.s
 
 <!-- モニター：お題を決める間と入力の間 -->
 <section id="vScreen" class="hidden">
+  <div class="dupBar hidden" role="status"></div>
   <div class="scr"><div><h2>この部屋に入ってね</h2><div class="code" id="sCode"></div><div class="qr" id="sQr"></div></div>
   <div><h2 id="sMsg"></h2><div class="who" id="sWho"></div></div></div>
   <div class="row"><button id="bLeave6">モニター表示をやめる</button></div>
@@ -257,7 +263,7 @@ body.screen .ov .box{max-width:900px}body.screen .ov .big{font-size:110px}body.s
 </div></div>
 
 <div class="ov hidden" id="ovChar"><div class="box">
-  <h2 style="margin:0 0 4px">自分のキャラを選んでね</h2>
+  <h2 style="margin:0 0 4px">自分を選んでください</h2>
   <p class="note" style="margin:0" id="charRoom"></p>
   <div class="chars" id="charPick"></div>
   <p style="margin:14px 0 0"><button id="bLeave5">部屋を出る</button></p>
@@ -340,7 +346,7 @@ function calledSet(st){return new Set((st.called||[]).map(c=>c.w))}
 
 /* ---------- 状態 ---------- */
 const S={c:'',view:'title',net:null,solo:false,pid:null,nm:'',role:'guest',st:null,card:null,lock:[],done:false,
-  peers:[],lastHostAt:0,hostLostAt:0,seenSeq:0,seenWins:0,cardKey:'',joinedAt:0,lastPub:'',cpu:[],screen:false,known:new Map()};
+  peers:[],lastHostAt:0,hostLostAt:0,seenSeq:0,seenWins:0,cardKey:'',joinedAt:0,lastPub:'',cpu:[],screen:false,known:new Map(),seenAt:new Map()};
 function myPid(){let p=SS.get('odaibingo_pid');if(!p){p='p'+Math.random().toString(36).slice(2,10);SS.set('odaibingo_pid',p)}return p}
 S.pid=myPid();
 const NOCH='えらび中';S.prevC=LS.get('odaibingo_c')||'';S.c='';S.nm=NOCH;
@@ -460,6 +466,9 @@ function onPeers(){if(!S.net)return;const list=S.net.room.peers()||[];
   const out=S.peers.filter(p=>p.left);S.peers=S.peers.filter(p=>!p.left&&!p.scr);
   if(S.role==='host'&&S.st){const st=S.st;
     if(st.ph==='setup'||st.ph==='input')for(const p of out){S.known.delete(p.pid);if(st.names[p.pid]){delete st.names[p.pid];if(st.chars)delete st.chars[p.pid];st.order=st.order.filter(x=>x!==p.pid);S.peerSig=''}}
+    const t=now();if(t-(S.seenTick||0)>4000)S.seenAt.clear();S.seenTick=t;for(const p of S.peers)S.seenAt.set(p.pid,t);
+    if(!S.solo&&(st.ph==='setup'||st.ph==='input'))for(const pid of st.order.slice()){if(pid===S.pid)continue;if(!S.seenAt.has(pid))S.seenAt.set(pid,t);
+      if(t-S.seenAt.get(pid)>20000&&!(st.ph==='input'&&S.known.has(pid))){delete st.names[pid];if(st.chars)delete st.chars[pid];st.order=st.order.filter(x=>x!==pid);S.seenAt.delete(pid);S.peerSig=''}}
     if(st.ph==='input')for(const p of S.peers)if(p.card&&p.card.filter(Boolean).length>6)S.known.set(p.pid,p)}
   let best=null;for(const p of S.peers)if(p.role==='host'&&p.st&&p.st.v===1&&better(p,best))best=p;
   if(S.role==='host'){
@@ -473,7 +482,7 @@ function rosterNow(){const m=new Map();
   m.set(S.pid,{pid:S.pid,nm:S.nm,c:S.c,card:S.card,done:S.done,at:S.joinedAt});
   if(S.solo)for(const c of S.cpu)m.set(c.pid,{pid:c.pid,nm:c.nm,c:c.c,card:c.card,done:true,at:0});
   for(const p of S.peers)if(!m.has(p.pid))m.set(p.pid,{pid:p.pid,nm:p.nm||'?',c:p.c||'',card:p.card,done:!!p.done,at:p.at||0});
-  if(S.st&&S.st.ph==='input')for(const p of S.known.values())if(!m.has(p.pid))m.set(p.pid,{pid:p.pid,nm:p.nm||'?',c:p.c||'',card:p.card,done:!!p.done,at:p.at||0});
+  if(S.st&&S.st.ph==='input')for(const p of S.known.values())if(!m.has(p.pid))m.set(p.pid,{pid:p.pid,nm:p.nm||'?',c:p.c||'',card:p.card,done:!!p.done,at:p.at||0,off:true});
   return [...m.values()]}
 function hostUpdate(){const st=S.st;if(!st)return;let ch=false;
   if(st.ph==='setup'||st.ph==='input'){const r=rosterNow();st.chars=st.chars||{};for(const p of r){if((st.chars[p.pid]||'')!==(p.c||'')){st.chars[p.pid]=p.c||'';ch=true}if(!st.names[p.pid]){st.names[p.pid]=p.nm;st.order.push(p.pid);ch=true}else if(st.names[p.pid]!==p.nm){st.names[p.pid]=p.nm;ch=true}}}
@@ -502,7 +511,7 @@ function makeCard(key){const st=S.st;const pre=shuffle(st.presets.slice()).slice
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 /* ---------- 描く ---------- */
-function render(){const st=S.st;charGate();
+function render(){const st=S.st;charGate();dupShow();
   if(!st){bgmWant('');if(S.view!=='vTitle')show('vTitle');return}
   $('hTopic').textContent=st.topic||'お題はまだ';$('hRoom').textContent=S.solo?'ひとりで':('部屋 '+st.code+(S.screen?'・モニター':S.role==='host'?'・あなたが幹事':''));
   const ph=st.ph==='end'&&now()<(S.endHoldUntil||0)?'play':st.ph;
@@ -511,11 +520,17 @@ function render(){const st=S.st;charGate();
   $('hostBar').classList.toggle('hidden',!(st.ph==='play'&&S.role==='host'));
   wake(S.screen||(st.ph==='play'&&S.role==='host'));bgmWant(ph==='setup'||ph==='input'?'wish':'jingle')}
 function plHTML(pid,badge,cls){const st=S.st,c=(st.chars||{})[pid];return '<span class="pl '+(cls||'')+(pid===S.pid?' me':'')+'">'+ico(c)+'<span>'+esc(st.names[pid]||'?')+'</span>'+(badge?'<b>'+esc(badge)+'</b>':'')+'</span>'}
-function peopleList(el){const st=S.st;el.innerHTML=st.order.map(pid=>plHTML(pid,pid===S.pid?'あなた':'')).join('');$('nPeople').textContent=st.order.length+'人';
-  const tk=takenBy();$('dupNote').textContent=tk.has(S.c)?'同じキャラの人がいます。「キャラを変える」から選び直してね':'';charPicks()}
+// 同じキャラを選んだ人（キャラ→人数。2人以上だけ）
+function dups(){const st=S.st,m=new Map();for(const pid of st.order){const c=(st.chars||{})[pid];if(c)m.set(c,(m.get(c)||0)+1)}for(const [c,n] of [...m])if(n<2)m.delete(c);return m}
+const dupTxt=d=>[...d].map(([c,n])=>'「'+(CHM[c]?CHM[c].name:'?')+'」を'+n+'人').join('、')+'が選んでいます';
+function dupShow(){const st=S.st,d=st&&!S.solo&&(st.ph==='setup'||st.ph==='input')?dups():new Map();
+  const t=!d.size?'':d.has(S.c)&&!S.screen?'あなたと同じ「'+S.nm+'」を選んだ人がいます。まちがえて選んだ人は、下の「部屋を出る」を押して、入り直してください。':dupTxt(d)+'。まちがえて選んだ人は、部屋を出て入り直してください。';
+  document.querySelectorAll('.dupBar').forEach(b=>{b.classList.toggle('hidden',!t);if(b.textContent!==t)b.textContent=t})}
+function peopleList(el){const st=S.st,d=dups();el.innerHTML=st.order.map(pid=>{const x=d.has((st.chars||{})[pid]);return plHTML(pid,(pid===S.pid?'あなた':'')+(x?(pid===S.pid?'・':'')+'かぶり':''),x?'dup':'')}).join('');$('nPeople').textContent=st.order.length+'人';
+  charPicks()}
 function renderScreen(){const st=S.st,u=inviteURL();$('sCode').textContent=st.code;$('sQr').classList.toggle('hidden',!u);if(u)drawQR($('sQr'),u);
   const dn=new Set(st.dn||[]),inp=st.ph==='input';$('sMsg').textContent=inp?'お題：'+st.topic+'　できた '+st.order.filter(p=>dn.has(p)).length+'/'+st.order.length+'人':'いま '+st.order.length+'人います';
-  $('sWho').innerHTML=st.order.map(pid=>plHTML(pid,inp&&dn.has(pid)?'できた':'',inp&&dn.has(pid)?'win':'')).join('')}
+  const d=dups();$('sWho').innerHTML=st.order.map(pid=>d.has((st.chars||{})[pid])?plHTML(pid,'かぶり','dup'):plHTML(pid,inp&&dn.has(pid)?'できた':'',inp&&dn.has(pid)?'win':'')).join('')}
 /* 招待リンク：本番のページだけ。claude.ai の中は番号だけ見せる */
 function inviteURL(){if(!S.net||(window.claude&&window.claude.use)||!/^http/.test(location.protocol))return '';return location.origin+location.pathname+'?room='+S.net.code+(location.hash==='#mock'?'#mock':'')}
 function drawQR(el,u){if(el.dataset.u===u)return;el.dataset.u=u;const q=qrcode(0,'M');q.addData(u);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:8,scalable:true})}
@@ -539,8 +554,8 @@ function renderInput(){const st=S.st;if(!S.card)return;$('inInvite').classList.t
   $('inCard').innerHTML=cardHTML(S.card,{lock:S.lock,btn:true});
   $('bDone').textContent=S.done?'直す':'できた';
   const h=S.role==='host';$('inHostBox').classList.toggle('hidden',!h);$('bStart').classList.toggle('hidden',!h);
-  if(h){const r=rosterNow().filter(p=>st.names[p.pid]);const d=r.filter(p=>p.done).length;$('inDone').textContent='できた '+d+'/'+r.length+'人';
-    $('inPeople').innerHTML=r.map(p=>'<li><span class="lico">'+ico(p.c)+esc(p.nm)+(p.pid===S.pid?'（あなた）':'')+'</span><span>'+(p.done?'できた':(p.card?'あと '+p.card.filter(w=>w==='').length+'マス':'まだ'))+'</span></li>').join('')}}
+  if(h){const dd=dups(),r=rosterNow().filter(p=>st.names[p.pid]);const d=r.filter(p=>p.done).length;$('inDone').textContent='できた '+d+'/'+r.length+'人';
+    $('inPeople').innerHTML=r.map(p=>'<li><span class="lico">'+ico(p.c)+esc(p.nm)+(p.pid===S.pid?'（あなた）':'')+(dd.has(p.c)?'<b style="color:var(--red2)">かぶり</b>':'')+'</span><span>'+(p.off?'通信切れ・':'')+(p.done?'できた':(p.card?'あと '+p.card.filter(w=>w==='').length+'マス':'まだ'))+'</span></li>').join('')}}
 function renderPlay(){const st=S.st;const vs=S.drumming?Math.min(S.visSeq||0,st.seq):st.seq;
   const cs=new Set(st.called.slice(0,vs).map(c=>c.w));const vw=st.wins.filter(x=>x.seq<=vs);const mine=st.cards[S.pid];
   $('watchNote').classList.toggle('hidden',!!mine||S.screen);$('bEndNow').classList.toggle('hidden',S.role!=='host'||st.ph!=='play');$('bLeave3').textContent=S.screen?'モニター表示をやめる':$('bLeave3').classList.contains('arm')?$('bLeave3').textContent:'部屋を出る';$('playCard').classList.toggle('hidden',!mine);
@@ -710,11 +725,11 @@ $('bClr').onclick=()=>{if(editI>=0){S.card[editI]='';publish();render()}closeShe
 $('bCancel').onclick=closeSheet;
 $('inCard').addEventListener('click',e=>{const b=e.target.closest('button.cell');if(b)openSheet(+b.dataset.i)});
 $('bDone').onclick=()=>{S.done=!S.done;publish();render();if(S.role==='host')hostUpdate()};
-$('bStart').onclick=()=>{if(S.solo){startPlay();return}const w=rosterNow().filter(p=>S.st.names[p.pid]&&!p.done);if(!w.length){startPlay();return}
-  ask('あと'+w.length+'人が書いています',w.map(p=>p.nm+(p.pid===S.pid?'（あなた）':'')).join('・')+'。始めると、もう書けません。始めますか？','始める','まだ待つ',startPlay)};
+$('bStart').onclick=()=>{if(S.solo){startPlay();return}const w=rosterNow().filter(p=>S.st.names[p.pid]&&!p.done);const d=dups();if(!w.length&&!d.size){startPlay();return}
+  ask(w.length?'あと'+w.length+'人が書いています':'同じキャラの人がいます',(w.length?w.map(p=>p.nm+(p.pid===S.pid?'（あなた）':'')).join('・')+'。始めると、もう書けません。':'')+(d.size?dupTxt(d)+'。':'')+'始めますか？','始める','まだ待つ',startPlay)};
 $('bEndNow').onclick=()=>{if(S.drumming)return;ask('ここで終わりますか？','いま当たっている人で終わりにして、結果を出します。','終わる','続ける',()=>{const st=S.st;if(!st||S.role!=='host'||st.ph!=='play')return;st.cut=1;st.ph='end';afterState();publish()})};
 $('bNext').onclick=drawNext;
-$('bToInput').onclick=toInput;
+$('bToInput').onclick=()=>{const d=S.solo?new Map():dups();if(!d.size){toInput();return}ask('同じキャラの人がいます',dupTxt(d)+'。このまま入力をはじめますか？','はじめる','まだ待つ',toInput)};
 $('sample').onchange=applySample;
 $('bAgain').onclick=()=>{const st=S.st;st.ph='setup';st.round=(st.round||1)+1;st.cards={};st.called=[];st.wins=[];st.seq=0;S.card=null;S.done=false;S.cardKey='';fillSetup(S.solo);afterState();publish()};
 for(const id of ['charPick','charPick2'])$(id).addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(b)pickChar(b.dataset.c)});
